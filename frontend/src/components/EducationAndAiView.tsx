@@ -1309,7 +1309,10 @@ export function EducationSmartClassroomPanel({
 
       {/* ================= TAB 1: BÀI TẬP & GIAO BÀI (DANH SÁCH GỌN → BẤM BÀI NÀO VÀO RIÊNG BÀI ĐÓ) ================= */}
       {subTab === "HOMEWORK" && (
-        <div className="space-y-4">
+        <div
+          key={`hw-view-${showCreateHwForm ? "create" : selectedHomework?.assignment_id || "list"}`}
+          className="space-y-4 ths-view-enter"
+        >
           {/* CHẾ ĐỘ 1: MÀN HÌNH SOẠN & GIAO BÀI TẬP MỚI (DÀNH CHO GIÁO VIÊN) */}
           {canAuthorMaterial && showCreateHwForm ? (
             <div className="space-y-4">
@@ -2558,7 +2561,10 @@ export function EducationSmartClassroomPanel({
 
       {/* ================= TAB 3: BÀI KIỂM TRA (DANH SÁCH GỌN → BẤM BÀI NÀO MỞ RIÊNG BÀI ĐÓ) ================= */}
       {subTab === "EXAM" && (
-        <div className="space-y-4">
+        <div
+          key={`exam-view-${showCreateExamForm ? "create" : selectedExam?.exam_id || "list"}`}
+          className="space-y-4 ths-view-enter"
+        >
           {/* CHẾ ĐỘ 1: MÀN HÌNH SOẠN ĐỀ KIỂM TRA MỚI (DÀNH CHO GIÁO VIÊN) */}
           {canAuthorMaterial && showCreateExamForm ? (
             <div className="space-y-4">

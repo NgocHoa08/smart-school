@@ -178,6 +178,7 @@ function AuthenticatedWorkspaceShell() {
   const [bootstrap, setBootstrap] = useState<any>(null);
   const [banner, setBanner] = useState<{ text: string; isError: boolean } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navProgressKey, setNavProgressKey] = useState(0);
 
   const [biData, setBiData] = useState<any>(null);
   const [sisData, setSisData] = useState<any>(null);
@@ -202,7 +203,53 @@ function AuthenticatedWorkspaceShell() {
 
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+    setNavProgressKey((k) => k + 1);
+  }, [location.pathname, profile?.sub]);
+
+  // Hiệu ứng gợn sóng (tactile click ripple) mượt 60fps cho toàn bộ nút bấm & phím menu
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+
+    const handlePointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0) return;
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button:not(:disabled):not([data-card-btn="true"]), a.ths-nav-key'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+
+      const rect = interactive.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const size = Math.min(220, Math.max(rect.width, rect.height) * 1.15);
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+
+      const bg = window.getComputedStyle(interactive).backgroundColor || "";
+      const rgbMatch = bg.match(/\d+/g);
+      const isLightBg =
+        rgbMatch && rgbMatch.length >= 3
+          ? (Number(rgbMatch[0]) * 299 + Number(rgbMatch[1]) * 587 + Number(rgbMatch[2]) * 114) / 1000 > 200
+          : false;
+
+      const ripple = document.createElement("span");
+      ripple.className = isLightBg ? "ths-ripple ths-ripple-dark" : "ths-ripple";
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${x}px`;
+      ripple.style.top = `${y}px`;
+
+      interactive.appendChild(ripple);
+      const cleanup = () => ripple.remove();
+      ripple.addEventListener("animationend", cleanup, { once: true });
+      window.setTimeout(cleanup, 500);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, { passive: true });
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, []);
 
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
@@ -659,7 +706,7 @@ function AuthenticatedWorkspaceShell() {
         onMouseEnter={() => prefetchRouteOnHover(route.path)}
         onFocus={() => prefetchRouteOnHover(route.path)}
         className={({ isActive }) =>
-          `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border transition-all ${
+          `ths-nav-key group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border ${
             isActive ? `${pal.activeBtn} font-semibold` : `${pal.inactiveBtn} font-semibold`
           }`
         }
@@ -667,7 +714,7 @@ function AuthenticatedWorkspaceShell() {
         {({ isActive }) => (
           <>
             <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+              className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                 isActive ? pal.activeIcon : pal.inactiveIcon
               }`}
             >
@@ -744,7 +791,7 @@ function AuthenticatedWorkspaceShell() {
             onMouseEnter={() => prefetchRouteOnHover("/account")}
             onFocus={() => prefetchRouteOnHover("/account")}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border transition-all font-semibold ${
+              `ths-nav-key flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border font-semibold ${
                 isActive ? accountPal.activeBtn : accountPal.inactiveBtn
               }`
             }
@@ -752,7 +799,7 @@ function AuthenticatedWorkspaceShell() {
             {({ isActive }) => (
               <>
                 <span
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                     isActive ? accountPal.activeIcon : accountPal.inactiveIcon
                   }`}
                 >
@@ -788,18 +835,25 @@ function AuthenticatedWorkspaceShell() {
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{sidebarContent}</aside>
 
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true">
           <div
             className="fixed inset-0 bg-slate-900/40"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 h-full">{sidebarContent}</div>
+          <div className="relative z-10 h-full ths-drawer-enter">{sidebarContent}</div>
         </div>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F4FAFF] via-white to-[#EAF6FF] border-b border-[#BAE6FD]">
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F4FAFF] via-white to-[#EAF6FF] border-b border-[#BAE6FD] relative overflow-hidden">
+          {navProgressKey > 1 && (
+            <span
+              key={navProgressKey}
+              aria-hidden="true"
+              className="ths-top-progress pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#4F46E5]"
+            />
+          )}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -889,8 +943,9 @@ function AuthenticatedWorkspaceShell() {
         {banner && (
           <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4">
             <div
+              key={banner.text}
               role="status"
-              className={`px-4 py-3 rounded-xl border text-sm flex items-center justify-between gap-3 ${
+              className={`ths-toast-enter px-4 py-3 rounded-xl border text-sm flex items-center justify-between gap-3 ${
                 banner.isError
                   ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
                   : "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
@@ -909,7 +964,8 @@ function AuthenticatedWorkspaceShell() {
         )}
 
         <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
-          <Routes>
+          <div key={`${location.pathname}:${profile?.sub || ""}`} className="ths-page-enter">
+            <Routes>
             <Route index element={<Navigate to={getHomeRouteForRole(profile?.primary_role)} replace />} />
 
             <Route
@@ -1060,9 +1116,10 @@ function AuthenticatedWorkspaceShell() {
               }
             />
 
-            <Route path="account" element={<AccountSecurityPage notify={notify} sisData={sisData} />} />
-            <Route path="*" element={<Navigate to={getHomeRouteForRole(profile?.primary_role)} replace />} />
-          </Routes>
+              <Route path="account" element={<AccountSecurityPage notify={notify} sisData={sisData} />} />
+              <Route path="*" element={<Navigate to={getHomeRouteForRole(profile?.primary_role)} replace />} />
+            </Routes>
+          </div>
         </main>
       </div>
     </div>

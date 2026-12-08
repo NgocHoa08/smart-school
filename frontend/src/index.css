@@ -41,8 +41,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Nút bấm thanh lịch, viền mỏng sắc nét chuẩn giao diện chuyên nghiệp */
+  /* Nút bấm thanh lịch, viền mỏng sắc nét kèm hiệu ứng nhấn đàn hồi & gợn sóng (ripple) */
   button:not([data-card-btn="true"]) {
+    position: relative;
+    overflow: hidden;
     font-weight: 600;
     letter-spacing: 0.005em;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -50,19 +52,26 @@
 
   button:not([data-card-btn="true"]) svg {
     stroke-width: 2;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   button:not(:disabled) {
-    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease,
-      box-shadow 120ms ease;
+    transition:
+      transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      box-shadow 180ms ease;
   }
 
-  button:not(:disabled):hover:not([data-card-btn="true"]) {
-    box-shadow: 0 2px 5px rgba(2, 132, 199, 0.12);
+  button:not(:disabled):hover:not([data-card-btn="true"]):not([role="tab"]) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px -2px rgba(2, 132, 199, 0.18);
   }
 
   button:not(:disabled):active {
-    transform: scale(0.985);
+    transform: translateY(0.5px) scale(0.965) !important;
+    transition-duration: 70ms;
   }
 
   /* Focus ring mảnh rõ ràng hỗ trợ tiếp cận bàn phím */
@@ -102,5 +111,209 @@
 
   table tbody tr:hover {
     background-color: #e6f4fe;
+  }
+}
+
+/* ================= HỆ THỐNG HIỆU ỨNG CHUYỂN TRANG · CHUYỂN TAB · BẤM NÚT (60FPS GPU) ================= */
+@keyframes ths-page-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ths-view-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ths-toast-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ths-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ths-modal-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ths-drawer-slide {
+  0% {
+    opacity: 0.6;
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ths-ripple-wave {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes ths-progress-sweep {
+  0% {
+    transform: scaleX(0.08);
+    opacity: 0.95;
+  }
+  65% {
+    transform: scaleX(0.82);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes ths-badge-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.ths-page-enter {
+  animation: ths-page-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ths-view-enter {
+  animation: ths-view-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ths-toast-enter {
+  animation: ths-toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ths-drawer-enter {
+  animation: ths-drawer-slide 230ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ths-badge-pop {
+  animation: ths-badge-pop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Thanh tiến trình mảnh chạy mượt trên đỉnh header khi chuyển trang / đổi vai trò */
+.ths-top-progress {
+  transform-origin: left center;
+  animation: ths-progress-sweep 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Hiệu ứng gợn sóng ánh sáng tại đúng tọa độ con trỏ khi bấm nút */
+.ths-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.78) 0%, rgba(186, 230, 253, 0.45) 55%, transparent 75%);
+  animation: ths-ripple-wave 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 1;
+}
+
+.ths-ripple-dark {
+  background: radial-gradient(circle, rgba(2, 132, 199, 0.32) 0%, rgba(56, 189, 248, 0.16) 55%, transparent 75%);
+}
+
+/* Hiệu ứng phím menu dọc bên trái: trượt nhẹ sang phải khi hover & nảy đàn hồi khi bấm */
+.ths-nav-key {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+.ths-nav-key:hover {
+  transform: translateX(3px);
+}
+
+.ths-nav-key:active {
+  transform: translateX(1px) scale(0.98);
+  transition-duration: 75ms;
+}
+
+.ths-nav-key .ths-nav-icon {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, color 160ms ease;
+}
+
+.ths-nav-key:hover .ths-nav-icon {
+  transform: scale(1.07);
+}
+
+/* Mọi cửa sổ Modal (Hồ sơ học sinh Bố Mẹ, Chỉnh sửa danh bạ...) tự động phóng mượt khi mở */
+[role="dialog"] {
+  animation: ths-backdrop-in 170ms ease-out;
+}
+
+[role="dialog"] > div {
+  animation: ths-modal-pop 230ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ths-page-enter,
+  .ths-view-enter,
+  .ths-toast-enter,
+  .ths-drawer-enter,
+  .ths-badge-pop,
+  .ths-top-progress,
+  [role="dialog"],
+  [role="dialog"] > div {
+    animation: none !important;
+  }
+
+  button:not(:disabled),
+  .ths-nav-key,
+  .ths-nav-key .ths-nav-icon {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .ths-ripple {
+    display: none !important;
   }
 }

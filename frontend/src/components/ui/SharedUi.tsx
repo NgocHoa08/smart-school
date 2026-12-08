@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 
 export const ROLE_VI_LABELS: Record<string, string> = {
@@ -189,67 +189,171 @@ export function SegmentedTabs<T extends string>({
 }) {
   const TAB_ACCENTS = [
     {
-      inactive: "bg-[#E0F2FE]/85 text-[#0C4A6E] border-[#7DD3FC] hover:bg-[#BAE6FD]/80 hover:border-[#38BDF8]",
-      active: "bg-[#0284C7] text-white border-[#0284C7] shadow-xs",
+      inactive: "bg-[#E0F2FE]/75 text-[#0C4A6E] border-[#7DD3FC] hover:bg-[#BAE6FD]/75 hover:border-[#38BDF8]",
+      activeFallback: "bg-[#0284C7] text-white border-[#0284C7]",
+      activeHex: "#0284C7",
       badgeInactive: "bg-[#0284C7] text-white",
       badgeActive: "bg-white text-[#075985]",
     },
     {
-      inactive: "bg-[#EEF2FF]/90 text-[#312E81] border-[#A5B4FC] hover:bg-[#E0E7FF] hover:border-[#818CF8]",
-      active: "bg-[#4F46E5] text-white border-[#4F46E5] shadow-xs",
+      inactive: "bg-[#EEF2FF]/80 text-[#312E81] border-[#A5B4FC] hover:bg-[#E0E7FF] hover:border-[#818CF8]",
+      activeFallback: "bg-[#4F46E5] text-white border-[#4F46E5]",
+      activeHex: "#4F46E5",
       badgeInactive: "bg-[#4F46E5] text-white",
       badgeActive: "bg-white text-[#312E81]",
     },
     {
-      inactive: "bg-[#ECFDF5] text-[#064E3B] border-[#6EE7B7] hover:bg-[#D1FAE5] hover:border-[#34D399]",
-      active: "bg-[#059669] text-white border-[#059669] shadow-xs",
+      inactive: "bg-[#ECFDF5]/90 text-[#064E3B] border-[#6EE7B7] hover:bg-[#D1FAE5] hover:border-[#34D399]",
+      activeFallback: "bg-[#059669] text-white border-[#059669]",
+      activeHex: "#059669",
       badgeInactive: "bg-[#059669] text-white",
       badgeActive: "bg-white text-[#064E3B]",
     },
     {
       inactive: "bg-[#FFFBEB] text-[#78350F] border-[#FCD34D] hover:bg-[#FEF3C7] hover:border-[#FBBF24]",
-      active: "bg-[#D97706] text-white border-[#D97706] shadow-xs",
+      activeFallback: "bg-[#D97706] text-white border-[#D97706]",
+      activeHex: "#D97706",
       badgeInactive: "bg-[#D97706] text-white",
       badgeActive: "bg-white text-[#78350F]",
     },
     {
       inactive: "bg-[#F5F3FF] text-[#4C1D95] border-[#C4B5FD] hover:bg-[#EDE9FE] hover:border-[#A78BFA]",
-      active: "bg-[#7C3AED] text-white border-[#7C3AED] shadow-xs",
+      activeFallback: "bg-[#7C3AED] text-white border-[#7C3AED]",
+      activeHex: "#7C3AED",
       badgeInactive: "bg-[#7C3AED] text-white",
       badgeActive: "bg-white text-[#4C1D95]",
     },
     {
       inactive: "bg-[#F0FDFA] text-[#134E4A] border-[#5EEAD4] hover:bg-[#CCFBF1] hover:border-[#2DD4BF]",
-      active: "bg-[#0D9488] text-white border-[#0D9488] shadow-xs",
+      activeFallback: "bg-[#0D9488] text-white border-[#0D9488]",
+      activeHex: "#0D9488",
       badgeInactive: "bg-[#0D9488] text-white",
       badgeActive: "bg-white text-[#134E4A]",
     },
   ];
 
+  const tablistRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMeasuredRef = useRef(false);
+  const prevActiveRef = useRef<T>(active);
+  const [pill, setPill] = useState<{
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    bg: string;
+    ready: boolean;
+    animate: boolean;
+  }>({ x: 0, y: 0, w: 0, h: 0, bg: "#0284C7", ready: false, animate: false });
+
+  const updatePillPosition = (shouldAnimate: boolean) => {
+    const activeIdx = Math.max(
+      0,
+      tabs.findIndex((t) => t.id === active)
+    );
+    const el = btnRefs.current[active];
+    if (!el) return;
+    const pal = TAB_ACCENTS[activeIdx % TAB_ACCENTS.length];
+    setPill({
+      x: el.offsetLeft,
+      y: el.offsetTop,
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+      bg: pal.activeHex,
+      ready: true,
+      animate: shouldAnimate,
+    });
+  };
+
+  useLayoutEffect(() => {
+    const isSwitch = hasMeasuredRef.current && prevActiveRef.current !== active;
+    updatePillPosition(isSwitch);
+
+    if (isSwitch && typeof window !== "undefined") {
+      const prevIdx = tabs.findIndex((t) => t.id === prevActiveRef.current);
+      const nextIdx = tabs.findIndex((t) => t.id === active);
+      const dir = nextIdx >= prevIdx ? 1 : -1;
+      const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+      if (!prefersReduced && tablistRef.current) {
+        let sib = tablistRef.current.nextElementSibling as HTMLElement | null;
+        while (sib) {
+          if (typeof sib.animate === "function") {
+            sib.animate(
+              [
+                { opacity: 0, transform: `translate3d(${dir * 14}px, 4px, 0)` },
+                { opacity: 1, transform: "none" },
+              ],
+              { duration: 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+            );
+          }
+          sib = sib.nextElementSibling as HTMLElement | null;
+        }
+      }
+    }
+
+    hasMeasuredRef.current = true;
+    prevActiveRef.current = active;
+  }, [active, tabs.length]);
+
+  useEffect(() => {
+    const container = tablistRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      updatePillPosition(false);
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [active, tabs]);
+
   return (
     <div
+      ref={tablistRef}
       role="tablist"
-      className="inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#BAE6FD] shadow-2xs mb-6"
+      className="relative inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#BAE6FD] shadow-2xs mb-6"
     >
+      {pill.ready && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 left-0 rounded-lg shadow-xs"
+          style={{
+            width: `${pill.w}px`,
+            height: `${pill.h}px`,
+            transform: `translate3d(${pill.x}px, ${pill.y}px, 0)`,
+            backgroundColor: pill.bg,
+            transition: pill.animate
+              ? "transform 250ms cubic-bezier(0.22, 1, 0.36, 1), width 250ms cubic-bezier(0.22, 1, 0.36, 1), height 250ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease"
+              : "none",
+          }}
+        />
+      )}
+
       {tabs.map((t, idx) => {
         const isSelected = active === t.id;
         const pal = TAB_ACCENTS[idx % TAB_ACCENTS.length];
         return (
           <button
             key={t.id}
+            ref={(node) => {
+              btnRefs.current[t.id] = node;
+            }}
             type="button"
             role="tab"
             aria-selected={isSelected}
             onClick={() => onChange(t.id)}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
-              isSelected ? pal.active : pal.inactive
+            className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+              isSelected
+                ? pill.ready
+                  ? "bg-transparent text-white border-transparent shadow-none"
+                  : pal.activeFallback
+                : pal.inactive
             }`}
           >
             <span>{t.label}</span>
             {t.badge !== undefined && Number(t.badge) > 0 && (
               <span
                 className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono leading-none ${
-                  isSelected ? pal.badgeActive : pal.badgeInactive
+                  isSelected ? `${pal.badgeActive} ths-badge-pop` : pal.badgeInactive
                 }`}
               >
                 {t.badge}

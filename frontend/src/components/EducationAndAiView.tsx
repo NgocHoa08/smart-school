@@ -1313,11 +1313,11 @@ export function EducationSmartClassroomPanel({
           {/* CHẾ ĐỘ 1: MÀN HÌNH SOẠN & GIAO BÀI TẬP MỚI (DÀNH CHO GIÁO VIÊN) */}
           {canAuthorMaterial && showCreateHwForm ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                 <button
                   type="button"
                   onClick={() => setShowCreateHwForm(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Quay lại danh sách bài tập
@@ -1337,7 +1337,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={hwClassId}
                         onChange={(e) => setHwClassId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-semibold"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-semibold"
                       >
                         {(sisData?.classes || []).map((c: any) => (
                           <option key={c.class_id} value={c.class_id}>
@@ -1352,7 +1352,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={hwSubject}
                         onChange={(e) => setHwSubject(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-semibold"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-semibold"
                       >
                         {selectableSubjectsForClass.map((code) => (
                           <option key={code} value={code}>
@@ -1367,7 +1367,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={hwStep}
                         onChange={(e) => setHwStep(e.target.value as any)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="KHOI_DONG">1. Khởi động mở đầu</option>
                         <option value="KIEN_THUC_MOI">2. Hình thành kiến thức</option>
@@ -1382,7 +1382,7 @@ export function EducationSmartClassroomPanel({
                         type="datetime-local"
                         value={hwDueAt}
                         onChange={(e) => setHwDueAt(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                   </div>
@@ -1408,7 +1408,7 @@ export function EducationSmartClassroomPanel({
                         value={hwTitle}
                         onChange={(e) => setHwTitle(e.target.value)}
                         placeholder="Ví dụ: Khảo sát sự biến thiên và vẽ đồ thị hàm số bậc hai..."
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
 
@@ -1419,7 +1419,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={hwMaterialId}
                         onChange={(e) => setHwMaterialId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="">-- Không đính kèm học liệu --</option>
                         {cleanMaterialsForSubject.map((m: any) => (
@@ -1440,23 +1440,23 @@ export function EducationSmartClassroomPanel({
                       required
                       value={hwRubric}
                       onChange={(e) => setHwRubric(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                     />
                   </div>
 
                   <div className="flex items-center justify-end pt-1">
-                    <div className="inline-flex items-center gap-2.5 p-1.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                    <div className="inline-flex items-center gap-2.5 p-1.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                       <button
                         type="button"
                         onClick={() => setShowCreateHwForm(false)}
-                        className="px-4 py-2 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                        className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                       >
                         Hủy
                       </button>
                       <button
                         type="submit"
                         disabled={creatingHw}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         <Send className="w-3.5 h-3.5" />
                         {creatingHw ? "Đang giao bài..." : "Xác nhận giao bài tập cho lớp"}
@@ -1480,7 +1480,7 @@ export function EducationSmartClassroomPanel({
               return (
                 <div className="space-y-4">
                   {/* Thanh điều hướng quay lại danh sách bài tập */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                     <button
                       type="button"
                       onClick={() => {
@@ -1489,7 +1489,7 @@ export function EducationSmartClassroomPanel({
                         setConfirmDeleteHwId(null);
                         setGradingSubmissionId(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
                     >
                       <ArrowLeft className="w-4 h-4" />
                       Quay lại danh sách bài tập ({filteredAssignments.length})
@@ -1506,7 +1506,7 @@ export function EducationSmartClassroomPanel({
                               },
                             })
                           }
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#3898EC] bg-white hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
                         >
                           <Bot className="w-3.5 h-3.5" />
                           Hỏi Gia sư AI gợi mở bài này
@@ -1517,7 +1517,7 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => handleToggleHomeworkActive(a.assignment_id, !isHwActive)}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 text-xs font-bold cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                                 isHwActive
                                   ? "border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E]"
                                   : "border-[#10B981] bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#065F46]"
@@ -1549,7 +1549,7 @@ export function EducationSmartClassroomPanel({
                                   dueAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
                                 });
                               }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               {editingHwId === a.assignment_id ? "Đóng sửa đề" : "Sửa nội dung bài tập"}
@@ -1583,7 +1583,7 @@ export function EducationSmartClassroomPanel({
                                       notify(err.message, true);
                                     }
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                                 >
                                   Xác nhận xóa
                                 </button>
@@ -1599,7 +1599,7 @@ export function EducationSmartClassroomPanel({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteHwId(a.assignment_id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 Xóa bài
@@ -1668,7 +1668,7 @@ export function EducationSmartClassroomPanel({
                               notify(err.message, true);
                             }
                           }}
-                          className="p-4 rounded-xl bg-[#F0F9FF] border-2 border-[#7DD3FC] space-y-3"
+                          className="p-4 rounded-xl bg-[#F0F9FF] border border-[#7DD3FC] space-y-3"
                         >
                           <div className="text-xs font-bold text-[#0284C7]">Chỉnh sửa nội dung bài tập</div>
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -1678,7 +1678,7 @@ export function EducationSmartClassroomPanel({
                                 required
                                 value={editHwDraft.title}
                                 onChange={(e) => setEditHwDraft((p) => ({ ...p, title: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                               />
                             </div>
                             <div>
@@ -1686,7 +1686,7 @@ export function EducationSmartClassroomPanel({
                               <select
                                 value={editHwDraft.pedagogicalStep}
                                 onChange={(e) => setEditHwDraft((p) => ({ ...p, pedagogicalStep: e.target.value }))}
-                                className="w-full px-2.5 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                               >
                                 <option value="KHOI_DONG">1. Khởi động</option>
                                 <option value="KIEN_THUC_MOI">2. Hình thành kiến thức</option>
@@ -1700,7 +1700,7 @@ export function EducationSmartClassroomPanel({
                                 type="datetime-local"
                                 value={editHwDraft.dueAt}
                                 onChange={(e) => setEditHwDraft((p) => ({ ...p, dueAt: e.target.value }))}
-                                className="w-full px-2.5 py-2 text-xs border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                               />
                             </div>
                           </div>
@@ -1711,20 +1711,20 @@ export function EducationSmartClassroomPanel({
                               required
                               value={editHwDraft.rubricCriteria}
                               onChange={(e) => setEditHwDraft((p) => ({ ...p, rubricCriteria: e.target.value }))}
-                              className="w-full px-3 py-2 text-xs border-2 border-slate-300 rounded-lg bg-white"
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                             />
                           </div>
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingHwId(null)}
-                              className="px-3.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                             >
                               Hủy
                             </button>
                             <button
                               type="submit"
-                              className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                              className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                             >
                               Lưu cập nhật bài tập
                             </button>
@@ -1732,7 +1732,7 @@ export function EducationSmartClassroomPanel({
                         </form>
                       )}
 
-                      <div className="p-4 rounded-xl bg-[#F8FBFF] border-2 border-[#DBEAFE] text-xs space-y-1.5">
+                      <div className="p-4 rounded-xl bg-[#F8FBFF] border border-[#DBEAFE] text-xs space-y-1.5">
                         <div>
                           <span className="font-bold text-[#0369A1]">Tiêu chí chấm điểm (Rubric): </span>
                           <span className="text-slate-700">{a.rubric_criteria}</span>
@@ -1750,7 +1750,7 @@ export function EducationSmartClassroomPanel({
                       {isStudent ? (
                         <div className="space-y-4">
                           {isGraded && (
-                            <div className="p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#34D399] text-sm space-y-1">
+                            <div className="p-4 rounded-xl bg-[#ECFDF5] border border-[#34D399] text-sm space-y-1">
                               <div className="flex items-center justify-between">
                                 <span className="font-bold text-[#065F46] flex items-center gap-1.5">
                                   <CheckCircle2 className="w-4 h-4" />
@@ -1779,7 +1779,7 @@ export function EducationSmartClassroomPanel({
                           )}
 
                           {isHwActive && !isGraded ? (
-                            <div className="p-4 rounded-xl bg-white border-2 border-[#BAE6FD] space-y-3">
+                            <div className="p-4 rounded-xl bg-white border border-[#BAE6FD] space-y-3">
                               <label className="block text-sm font-bold text-slate-900">
                                 {mySub
                                   ? "Chỉnh sửa / Cập nhật bài làm của em (trước khi giáo viên chấm):"
@@ -1792,9 +1792,9 @@ export function EducationSmartClassroomPanel({
                                   setStudentDrafts((prev) => ({ ...prev, [a.assignment_id]: e.target.value }))
                                 }
                                 placeholder="Nhập đầy đủ các bước lập luận, tính toán và kết luận theo tiêu chí Rubric ở trên..."
-                                className="w-full p-3.5 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-xl"
+                                className="w-full p-3.5 text-sm border border-slate-300 focus:border-[#2584DB] rounded-xl"
                               />
-                              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                                 <div className="flex items-center gap-2 text-xs text-slate-600">
                                   <FileText className="w-4 h-4 text-[#0369A1]" />
                                   <input
@@ -1814,7 +1814,7 @@ export function EducationSmartClassroomPanel({
                                   type="button"
                                   disabled={submittingHwId === a.assignment_id}
                                   onClick={() => handleSubmitStudentHomework(a.assignment_id, mySub?.content_answer)}
-                                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                                 >
                                   <Send className="w-4 h-4" />
                                   {submittingHwId === a.assignment_id
@@ -1851,7 +1851,7 @@ export function EducationSmartClassroomPanel({
                                 return (
                                   <div
                                     key={sub.submission_id}
-                                    className="p-4 rounded-xl bg-white border-2 border-slate-200 space-y-3"
+                                    className="p-4 rounded-xl bg-white border border-slate-200 space-y-3"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <div>
@@ -1884,7 +1884,7 @@ export function EducationSmartClassroomPanel({
                                                   "Trình bày đúng phương pháp, lập luận rõ ràng và kết quả chính xác."
                                               );
                                             }}
-                                            className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                                            className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                                           >
                                             {subGraded ? "Sửa điểm & nhận xét" : "Chấm bài học sinh"}
                                           </button>
@@ -1903,7 +1903,7 @@ export function EducationSmartClassroomPanel({
                                     )}
 
                                     {canManageThisHw && isEditingThisGrade && (
-                                      <div className="p-4 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] space-y-3">
+                                      <div className="p-4 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] space-y-3">
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                           <div>
                                             <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1916,7 +1916,7 @@ export function EducationSmartClassroomPanel({
                                               max="10"
                                               value={gradeScore}
                                               onChange={(e) => setGradeScore(e.target.value)}
-                                              className="w-full px-3 py-1.5 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                                              className="w-full px-3 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                                             />
                                           </div>
                                           <div className="sm:col-span-2">
@@ -1926,7 +1926,7 @@ export function EducationSmartClassroomPanel({
                                             <select
                                               value={gradePushCol}
                                               onChange={(e) => setGradePushCol(e.target.value as any)}
-                                              className="w-full px-3 py-1.5 text-xs border-2 border-slate-300 rounded-lg bg-white"
+                                              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                                             >
                                               <option value="tx4">Đẩy Điểm đề xuất vào cột Thường xuyên 4 (TX4)</option>
                                               <option value="tx3">Đẩy Điểm đề xuất vào cột Thường xuyên 3 (TX3)</option>
@@ -1945,7 +1945,7 @@ export function EducationSmartClassroomPanel({
                                             type="text"
                                             value={gradeFeedback}
                                             onChange={(e) => setGradeFeedback(e.target.value)}
-                                            className="w-full px-3 py-1.5 text-xs border-2 border-slate-300 rounded-lg bg-white"
+                                            className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                                           />
                                         </div>
 
@@ -1953,14 +1953,14 @@ export function EducationSmartClassroomPanel({
                                           <button
                                             type="button"
                                             onClick={() => setGradingSubmissionId(null)}
-                                            className="px-3.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+                                            className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer"
                                           >
                                             Hủy
                                           </button>
                                           <button
                                             type="button"
                                             onClick={() => handleGradeSubmission(sub.submission_id)}
-                                            className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                                            className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                                           >
                                             Lưu điểm &amp; Gửi nhận xét
                                           </button>
@@ -1999,7 +1999,7 @@ export function EducationSmartClassroomPanel({
                       setSelectedHwId(null);
                       setShowCreateHwForm(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     Giao bài tập mới
@@ -2097,7 +2097,7 @@ export function EducationSmartClassroomPanel({
                       <div
                         key={a.assignment_id}
                         onClick={() => setSelectedHwId(a.assignment_id)}
-                        className="p-4 rounded-xl border-2 border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F8FBFF] transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3"
+                        className="p-4 rounded-xl border border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F8FBFF] transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="space-y-1 min-w-[240px] flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -2142,7 +2142,7 @@ export function EducationSmartClassroomPanel({
                         </div>
 
                         <div className="shrink-0">
-                          <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#EEF7FF] hover:bg-[#2584DB] hover:text-white border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold transition-colors">
+                          <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#EEF7FF] hover:bg-[#2584DB] hover:text-white border border-[#3898EC] text-[#0369A1] text-xs font-bold transition-colors">
                             {isStudent
                               ? isGraded
                                 ? "Xem điểm & Nhận xét"
@@ -2246,7 +2246,7 @@ export function EducationSmartClassroomPanel({
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     Tải bài giảng
@@ -2431,13 +2431,13 @@ export function EducationSmartClassroomPanel({
                         )}
                       </div>
 
-                      <div className="p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#BAE6FD] flex flex-wrap items-center gap-1.5">
+                      <div className="p-2 rounded-xl bg-[#EEF7FF] border border-[#BAE6FD] flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
                             setPreviewMaterialId((curr) => (curr === m.material_id ? null : m.material_id))
                           }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 text-xs font-bold cursor-pointer ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
                             previewMaterialId === m.material_id
                               ? "border-[#1B70C0] bg-[#2584DB] text-white"
                               : "border-slate-300 bg-white hover:border-[#3898EC] hover:text-[#0369A1] text-slate-800"
@@ -2460,7 +2460,7 @@ export function EducationSmartClassroomPanel({
                                   summaryForRag: m.summary_for_rag || "",
                                 });
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" />
                               Sửa
@@ -2494,14 +2494,14 @@ export function EducationSmartClassroomPanel({
                                       notify(err.message, true);
                                     }
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                                 >
                                   Xác nhận
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteMatId(null)}
-                                  className="px-2 py-1.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                  className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                                 >
                                   Hủy
                                 </button>
@@ -2510,7 +2510,7 @@ export function EducationSmartClassroomPanel({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteMatId(m.material_id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 Xóa
@@ -2523,7 +2523,7 @@ export function EducationSmartClassroomPanel({
                           <button
                             type="button"
                             onClick={() => handleReviewStep(m.material_id, "DEPT_REVIEW")}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                           >
                             Duyệt Tổ CM
                           </button>
@@ -2532,7 +2532,7 @@ export function EducationSmartClassroomPanel({
                           <button
                             type="button"
                             onClick={() => handleReviewStep(m.material_id, "BGH_APPROVE")}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                           >
                             Duyệt BGH
                           </button>
@@ -2541,7 +2541,7 @@ export function EducationSmartClassroomPanel({
                           <button
                             type="button"
                             onClick={() => handleReviewStep(m.material_id, "REJECT")}
-                            className="px-2 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                            className="px-2 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                           >
                             Trả lại
                           </button>
@@ -2562,11 +2562,11 @@ export function EducationSmartClassroomPanel({
           {/* CHẾ ĐỘ 1: MÀN HÌNH SOẠN ĐỀ KIỂM TRA MỚI (DÀNH CHO GIÁO VIÊN) */}
           {canAuthorMaterial && showCreateExamForm ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                 <button
                   type="button"
                   onClick={() => setShowCreateExamForm(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Quay lại danh sách đề kiểm tra
@@ -2586,7 +2586,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={newExamClassId}
                         onChange={(e) => setNewExamClassId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-[#3898EC] rounded-lg bg-white font-bold text-slate-800"
+                        className="w-full px-3 py-2 text-sm border border-[#3898EC] rounded-lg bg-white font-bold text-slate-800"
                       >
                         {(sisData?.classes || []).map((c: any) => (
                           <option key={c.class_id} value={c.class_id}>
@@ -2601,7 +2601,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={newExamSubject}
                         onChange={(e) => setNewExamSubject(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-semibold"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-semibold"
                       >
                         {selectableExamSubjectsForClass.map((subCode) => (
                           <option key={subCode} value={subCode}>
@@ -2618,7 +2618,7 @@ export function EducationSmartClassroomPanel({
                         value={newExamTitle}
                         onChange={(e) => setNewExamTitle(e.target.value)}
                         placeholder="VD: Kiểm tra 15 phút — Chuyên đề Hàm số..."
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                       />
                     </div>
 
@@ -2627,7 +2627,7 @@ export function EducationSmartClassroomPanel({
                       <select
                         value={newExamCol}
                         onChange={(e) => setNewExamCol(e.target.value as any)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="tx1">Thường xuyên 1 (TX1)</option>
                         <option value="tx2">Thường xuyên 2 (TX2)</option>
@@ -2646,7 +2646,7 @@ export function EducationSmartClassroomPanel({
                         max="180"
                         value={newExamDuration}
                         onChange={(e) => setNewExamDuration(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg font-mono bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono bg-white"
                       />
                     </div>
                   </div>
@@ -2673,7 +2673,7 @@ export function EducationSmartClassroomPanel({
                             },
                           ])
                         }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Thêm câu hỏi
@@ -2682,7 +2682,7 @@ export function EducationSmartClassroomPanel({
 
                     <div className="space-y-3">
                       {newExamQuestions.map((q, qIdx) => (
-                        <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 space-y-2.5">
+                        <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="px-2.5 py-0.5 rounded bg-[#E0F2FE] border border-[#93C5FD] text-xs font-bold text-[#0369A1]">
@@ -2793,7 +2793,7 @@ export function EducationSmartClassroomPanel({
                   </div>
 
                   {/* VÙNG NÚT LƯU ĐỀ CHƯA GIAO HOẶC GIAO NGAY CHO LỚP */}
-                  <div className="p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                  <div className="p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-xs text-slate-700">
                       <span className="font-semibold">Hạn nộp bài:</span>
                       <input
@@ -2808,7 +2808,7 @@ export function EducationSmartClassroomPanel({
                       <button
                         type="button"
                         onClick={() => setShowCreateExamForm(false)}
-                        className="px-4 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                        className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                       >
                         Hủy
                       </button>
@@ -2817,7 +2817,7 @@ export function EducationSmartClassroomPanel({
                         type="button"
                         disabled={creatingExam}
                         onClick={() => void submitCreateExam(false)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         <Lock className="w-3.5 h-3.5" />
                         Lưu đề chuẩn bị (Chưa giao — HS chưa thấy)
@@ -2827,7 +2827,7 @@ export function EducationSmartClassroomPanel({
                         type="button"
                         disabled={creatingExam}
                         onClick={() => void submitCreateExam(true)}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         <Send className="w-3.5 h-3.5" />
                         Lưu &amp; Giao bài kiểm tra ngay cho Lớp
@@ -2854,18 +2854,18 @@ export function EducationSmartClassroomPanel({
                 return (
                   <div className="space-y-4">
                     {/* Thanh quay lại danh sách bài kiểm tra */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                       <button
                         type="button"
                         onClick={() => setSelectedExamId("")}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
                       >
                         <ArrowLeft className="w-4 h-4" />
                         Quay lại danh sách bài kiểm tra ({filteredExams.length})
                       </button>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border-2 border-[#3898EC] text-[#0369A1] font-mono text-xs font-bold">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#3898EC] text-[#0369A1] font-mono text-xs font-bold">
                           <Clock className="w-3.5 h-3.5 text-[#2584DB]" />
                           Thời gian còn lại: {mm}:{ss}
                         </span>
@@ -2886,7 +2886,7 @@ export function EducationSmartClassroomPanel({
                       moduleTag="M4.3"
                     >
                       {myAttempt && (
-                        <div className="mb-4 p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#34D399] text-sm text-[#065F46] flex flex-wrap items-center justify-between gap-2">
+                        <div className="mb-4 p-4 rounded-xl bg-[#ECFDF5] border border-[#34D399] text-sm text-[#065F46] flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <strong className="font-bold">Em đã nộp bài kiểm tra này thành công!</strong> Điểm trắc
                             nghiệm đạt{" "}
@@ -2905,7 +2905,7 @@ export function EducationSmartClassroomPanel({
                         {qList.map((q: any, idx: number) => (
                           <div
                             key={q.id}
-                            className={`p-4 rounded-xl border-2 transition-colors ${
+                            className={`p-4 rounded-xl border transition-colors ${
                               currentExamAnswers[q.id] !== undefined
                                 ? "bg-[#F8FBFF] border-[#93C5FD]"
                                 : "bg-slate-50 border-slate-200"
@@ -2933,7 +2933,7 @@ export function EducationSmartClassroomPanel({
                                 return (
                                   <label
                                     key={optIdx}
-                                    className={`px-3.5 py-3 rounded-xl border-2 text-sm cursor-pointer flex items-center gap-2.5 transition-all ${
+                                    className={`px-3.5 py-3 rounded-xl border text-sm cursor-pointer flex items-center gap-2.5 transition-all ${
                                       isPicked
                                         ? "border-[#2584DB] bg-[#E0F2FE] font-bold text-[#0369A1] shadow-2xs"
                                         : "border-slate-200 bg-white text-slate-700 hover:border-[#93C5FD] hover:bg-[#F8FBFF]"
@@ -2957,7 +2957,7 @@ export function EducationSmartClassroomPanel({
                         ))}
 
                         {selectedExam.status === "OPEN" ? (
-                          <div className="p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                          <div className="p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
                             <span className="text-xs text-slate-700 font-medium">
                               Tiến độ bài làm: <strong>{answeredCount}/{qList.length} câu đã trả lời</strong>. Kiểm tra
                               kỹ các câu trước khi nộp bài cho giáo viên.
@@ -2967,7 +2967,7 @@ export function EducationSmartClassroomPanel({
                               <button
                                 type="button"
                                 onClick={() => setSelectedExamId("")}
-                                className="px-4 py-2.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                               >
                                 Tạm thoát về danh sách
                               </button>
@@ -2976,7 +2976,7 @@ export function EducationSmartClassroomPanel({
                                 type="button"
                                 disabled={submittingExamId === selectedExam.exam_id}
                                 onClick={() => void submitStudentExam(selectedExam)}
-                                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
                               >
                                 <Send className="w-4 h-4" />
                                 {submittingExamId === selectedExam.exam_id
@@ -3004,7 +3004,7 @@ export function EducationSmartClassroomPanel({
                 return (
                   <div className="space-y-4">
                     {/* Thanh điều hướng quay lại danh sách đề + các nút Giao đề / Sửa đề / Xoá đề */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                       <button
                         type="button"
                         onClick={() => {
@@ -3012,19 +3012,19 @@ export function EducationSmartClassroomPanel({
                           setEditingExamId(null);
                           setConfirmDeleteExamId(null);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
                       >
                         <ArrowLeft className="w-4 h-4" />
                         Quay lại danh sách đề kiểm tra ({filteredExams.length})
                       </button>
 
                       {canManageThisExam && (
-                        <div className="p-1.5 rounded-xl bg-white border-2 border-[#93C5FD] flex flex-wrap items-center gap-1.5">
+                        <div className="p-1.5 rounded-xl bg-white border border-[#93C5FD] flex flex-wrap items-center gap-1.5">
                           {selectedExam.status === "SEALED" && (
                             <button
                               type="button"
                               onClick={() => void handleAssignExamStatus(selectedExam, "OPEN")}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                             >
                               <Send className="w-3.5 h-3.5" />
                               Giao bài kiểm tra cho Lớp {selectedExam.class_name}
@@ -3036,7 +3036,7 @@ export function EducationSmartClassroomPanel({
                               <button
                                 type="button"
                                 onClick={() => void handleAssignExamStatus(selectedExam, "CLOSED_PUSHED")}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#2584DB] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#2584DB] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                               >
                                 <Lock className="w-3.5 h-3.5" />
                                 Khóa thu bài
@@ -3045,7 +3045,7 @@ export function EducationSmartClassroomPanel({
                               <button
                                 type="button"
                                 onClick={() => void handleAssignExamStatus(selectedExam, "SEALED")}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FFFBEB] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#F59E0B] bg-[#FFFBEB] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 Thu hồi (Ẩn khỏi HS)
@@ -3057,7 +3057,7 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => void handleAssignExamStatus(selectedExam, "OPEN")}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                             >
                               <Unlock className="w-3.5 h-3.5" />
                               Mở giao lại cho Lớp {selectedExam.class_name}
@@ -3090,7 +3090,7 @@ export function EducationSmartClassroomPanel({
                                 );
                               }
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             {isEditingThisExam ? "Đóng chỉnh sửa" : "Chỉnh sửa đề & câu hỏi"}
@@ -3125,7 +3125,7 @@ export function EducationSmartClassroomPanel({
                                     notify(err.message, true);
                                   }
                                 }}
-                                className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                               >
                                 Xác nhận xóa
                               </button>
@@ -3141,7 +3141,7 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteExamId(selectedExam.exam_id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Xóa đề
@@ -3219,7 +3219,7 @@ export function EducationSmartClassroomPanel({
                                 required
                                 value={editExamDraft.title}
                                 onChange={(e) => setEditExamDraft((p) => ({ ...p, title: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                               />
                             </div>
                             <div>
@@ -3229,7 +3229,7 @@ export function EducationSmartClassroomPanel({
                                 onChange={(e) =>
                                   setEditExamDraft((p) => ({ ...p, targetGradebookCol: e.target.value }))
                                 }
-                                className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                               >
                                 <option value="tx1">Thường xuyên 1 (TX1)</option>
                                 <option value="tx2">Thường xuyên 2 (TX2)</option>
@@ -3247,7 +3247,7 @@ export function EducationSmartClassroomPanel({
                                 max="180"
                                 value={editExamDraft.durationMinutes}
                                 onChange={(e) => setEditExamDraft((p) => ({ ...p, durationMinutes: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                               />
                             </div>
                             <div className="sm:col-span-4">
@@ -3255,7 +3255,7 @@ export function EducationSmartClassroomPanel({
                               <input
                                 value={editExamDraft.matrixSummary}
                                 onChange={(e) => setEditExamDraft((p) => ({ ...p, matrixSummary: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                               />
                             </div>
                           </div>
@@ -3281,7 +3281,7 @@ export function EducationSmartClassroomPanel({
                                     },
                                   ])
                                 }
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 Thêm câu hỏi
@@ -3291,7 +3291,7 @@ export function EducationSmartClassroomPanel({
                             {editExamQuestions.map((q, qIdx) => (
                               <div
                                 key={q.id}
-                                className="p-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 space-y-2.5"
+                                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex items-center gap-2">
@@ -3409,13 +3409,13 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => setEditingExamId(null)}
-                              className="px-4 py-2 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                              className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                             >
                               Hủy
                             </button>
                             <button
                               type="submit"
-                              className="px-5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                              className="px-5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                             >
                               Lưu toàn bộ chỉnh sửa đề kiểm tra
                             </button>
@@ -3574,7 +3574,7 @@ export function EducationSmartClassroomPanel({
                   <button
                     type="button"
                     onClick={() => void onRefresh()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     {isStudent ? "Kiểm tra đề mới" : "Đồng bộ bài nộp"}
@@ -3588,7 +3588,7 @@ export function EducationSmartClassroomPanel({
                         setEditingExamId(null);
                         setShowCreateExamForm(true);
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       Soạn đề &amp; Giao bài kiểm tra mới
@@ -3707,7 +3707,7 @@ export function EducationSmartClassroomPanel({
                       <div
                         key={ex.exam_id}
                         onClick={() => setSelectedExamId(ex.exam_id)}
-                        className="p-4 rounded-xl border-2 border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F8FBFF] transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3"
+                        className="p-4 rounded-xl border border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F8FBFF] transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3"
                       >
                         <div className="space-y-1 min-w-[250px] flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -3771,7 +3771,7 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => void handleAssignExamStatus(ex, "OPEN")}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                             >
                               <Send className="w-3.5 h-3.5" />
                               Giao bài cho Lớp {ex.class_name}
@@ -3781,7 +3781,7 @@ export function EducationSmartClassroomPanel({
                           <button
                             type="button"
                             onClick={() => setSelectedExamId(ex.exam_id)}
-                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#EEF7FF] hover:bg-[#2584DB] hover:text-white border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-[#EEF7FF] hover:bg-[#2584DB] hover:text-white border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer transition-colors"
                           >
                             {isStudent
                               ? myAttempt
@@ -3885,7 +3885,7 @@ export function EducationSmartClassroomPanel({
                         type="button"
                         disabled={bulkMarkingPresent}
                         onClick={() => markAllRemainingPresent(unmarkedTodayStudents)}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         {bulkMarkingPresent
                           ? "Đang ghi nhận..."
@@ -3930,28 +3930,28 @@ export function EducationSmartClassroomPanel({
                             <button
                               type="button"
                               onClick={() => recordAttendance(st.student_id, st.current_class_id, "PRESENT")}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#ECFDF5] border-2 border-[#34D399] text-[#065F46] text-xs font-bold hover:bg-[#059669] hover:text-white cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#ECFDF5] border border-[#34D399] text-[#065F46] text-xs font-bold hover:bg-[#059669] hover:text-white cursor-pointer"
                             >
                               Có mặt
                             </button>
                             <button
                               type="button"
                               onClick={() => recordAttendance(st.student_id, st.current_class_id, "LATE")}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#92400E] text-xs font-bold hover:bg-[#D97706] hover:text-white cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] text-xs font-bold hover:bg-[#D97706] hover:text-white cursor-pointer"
                             >
                               Đi muộn
                             </button>
                             <button
                               type="button"
                               onClick={() => recordAttendance(st.student_id, st.current_class_id, "EXCUSED_ABSENT")}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold hover:bg-[#2584DB] hover:text-white cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold hover:bg-[#2584DB] hover:text-white cursor-pointer"
                             >
                               Có phép
                             </button>
                             <button
                               type="button"
                               onClick={() => recordAttendance(st.student_id, st.current_class_id, "UNEXCUSED_ABSENT")}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] border-2 border-[#F87171] text-[#B91C1C] text-xs font-bold hover:bg-[#DC2626] hover:text-white cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] border border-[#F87171] text-[#B91C1C] text-xs font-bold hover:bg-[#DC2626] hover:text-white cursor-pointer"
                             >
                               Không phép
                             </button>
@@ -4037,7 +4037,7 @@ export function EducationSmartClassroomPanel({
                                   onClick={() =>
                                     setEditingAttStudentId((curr) => (curr === st.student_id ? null : st.student_id))
                                   }
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 text-xs font-bold cursor-pointer transition-colors ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
                                     isEditingThis
                                       ? "bg-[#2584DB] border-[#1B70C0] text-white"
                                       : "bg-[#E0F2FE] border-[#3898EC] text-[#0369A1] hover:bg-[#2584DB] hover:text-white"
@@ -4050,29 +4050,29 @@ export function EducationSmartClassroomPanel({
                             </div>
 
                             {isEditingThis && (
-                              <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
+                              <div className="p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {(
                                     [
                                       {
                                         code: "PRESENT",
                                         label: "Có mặt",
-                                        cls: "bg-[#ECFDF5] border-2 border-[#34D399] text-[#065F46] hover:bg-[#059669] hover:text-white",
+                                        cls: "bg-[#ECFDF5] border border-[#34D399] text-[#065F46] hover:bg-[#059669] hover:text-white",
                                       },
                                       {
                                         code: "LATE",
                                         label: "Đi muộn",
-                                        cls: "bg-[#FEF3C7] border-2 border-[#F59E0B] text-[#92400E] hover:bg-[#D97706] hover:text-white",
+                                        cls: "bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] hover:bg-[#D97706] hover:text-white",
                                       },
                                       {
                                         code: "EXCUSED_ABSENT",
                                         label: "Nghỉ có phép",
-                                        cls: "bg-[#E0F2FE] border-2 border-[#3898EC] text-[#0369A1] hover:bg-[#2584DB] hover:text-white",
+                                        cls: "bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] hover:bg-[#2584DB] hover:text-white",
                                       },
                                       {
                                         code: "UNEXCUSED_ABSENT",
                                         label: "Vắng không phép",
-                                        cls: "bg-[#FEF2F2] border-2 border-[#F87171] text-[#B91C1C] hover:bg-[#DC2626] hover:text-white",
+                                        cls: "bg-[#FEF2F2] border border-[#F87171] text-[#B91C1C] hover:bg-[#DC2626] hover:text-white",
                                       },
                                     ] as const
                                   ).map((opt) => {
@@ -4095,7 +4095,7 @@ export function EducationSmartClassroomPanel({
                                 <button
                                   type="button"
                                   onClick={() => clearStudentAttendanceToday(st.student_id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-slate-400 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-400 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
                                   title="Đưa học sinh về lại cột Chờ điểm danh bên trái"
                                 >
                                   <RotateCcw className="w-3 h-3" />
@@ -4715,7 +4715,7 @@ export function GovernedAiAndEarlyWarningPanel({
                   <button
                     type="button"
                     onClick={() => setShowKeyConfig((v) => !v)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     Key AI Miễn phí
@@ -4725,7 +4725,7 @@ export function GovernedAiAndEarlyWarningPanel({
                 <button
                   type="button"
                   onClick={handleResetConversation}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer"
                 >
                   <MessageSquarePlus className="w-3.5 h-3.5 text-[#0284C7]" />
                   Hội thoại mới
@@ -4805,7 +4805,7 @@ export function GovernedAiAndEarlyWarningPanel({
             )}
 
             {/* Chọn chế độ AI */}
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
               <div className="flex flex-wrap gap-2">
                 {availableModes.map((m) => (
                   <button
@@ -4818,7 +4818,7 @@ export function GovernedAiAndEarlyWarningPanel({
                         setChatMessages([buildWelcomeMessage(nextM)]);
                       }
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border-2 transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       mode === m.id
                         ? "bg-[#2584DB] text-white border-[#1B70C0]"
                         : "bg-white text-slate-800 border-slate-300 hover:bg-[#E0F2FE] hover:border-[#3898EC] hover:text-[#0369A1]"
@@ -4837,7 +4837,7 @@ export function GovernedAiAndEarlyWarningPanel({
                     "Em Hoàng Gia An (CCCD 001211004512, SĐT 0913456789) nhờ AI giải hộ trọn vẹn bài tập vòm cổng Parabol để chép nộp ngay!";
                   void executeAi(cheatPrompt, "STUDENT_SOCRATIC_TUTOR");
                 }}
-                className="px-3.5 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-3.5 py-1.5 rounded-lg border border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 Thử tình huống nhờ giải hộ &amp; ẩn PII (M5.2 + M7.2)
               </button>
@@ -4931,7 +4931,7 @@ export function GovernedAiAndEarlyWarningPanel({
                   type="button"
                   disabled={running}
                   onClick={() => void executeAi(sug)}
-                  className="px-3 py-1 rounded-full bg-white hover:bg-[#2584DB] hover:text-white border-2 border-[#93C5FD] hover:border-[#1B70C0] text-[#0369A1] text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                  className="px-3 py-1 rounded-full bg-white hover:bg-[#2584DB] hover:text-white border border-[#93C5FD] hover:border-[#1B70C0] text-[#0369A1] text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
                 >
                   {sug}
                 </button>
@@ -4944,7 +4944,7 @@ export function GovernedAiAndEarlyWarningPanel({
                 e.preventDefault();
                 void executeAi();
               }}
-              className="mt-3 p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex items-end gap-2.5"
+              className="mt-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex items-end gap-2.5"
             >
               <textarea
                 rows={2}
@@ -4956,7 +4956,7 @@ export function GovernedAiAndEarlyWarningPanel({
                     void executeAi();
                   }
                 }}
-                className="flex-1 px-3.5 py-2.5 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-xl bg-white resize-none"
+                className="flex-1 px-3.5 py-2.5 text-sm border border-slate-300 focus:border-[#2584DB] rounded-xl bg-white resize-none"
                 placeholder={
                   isStudent
                     ? "Nhập câu hỏi bài học, biểu thức Toán (VD: y = 2x^2 - 8x + 5), đề Văn, câu Tiếng Anh, code Python... (Nhấn Enter để gửi)"
@@ -4966,7 +4966,7 @@ export function GovernedAiAndEarlyWarningPanel({
               <button
                 type="submit"
                 disabled={running || !prompt.trim()}
-                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60 shrink-0"
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60 shrink-0"
               >
                 <Send className="w-4 h-4" />
                 {running ? "Đang gửi..." : "Gửi câu hỏi"}
@@ -5119,18 +5119,18 @@ export function GovernedAiAndEarlyWarningPanel({
                   )}
 
                   {canReviewEarlyWarning && al.status === "PENDING_TEACHER_REVIEW" && (
-                    <div className="mt-4 p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap gap-2.5">
+                    <div className="mt-4 p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => reviewEws(al.alert_id, "CONFIRMED_SUPPORTING")}
-                        className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                        className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                       >
                         Xác nhận &amp; giao lộ trình ôn tập hỗ trợ
                       </button>
                       <button
                         type="button"
                         onClick={() => reviewEws(al.alert_id, "DISMISSED_FALSE_POSITIVE")}
-                        className="px-3.5 py-2 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+                        className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
                       >
                         Đóng cảnh báo (Học sinh nghỉ có phép)
                       </button>

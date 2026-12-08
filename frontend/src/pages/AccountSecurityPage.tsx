@@ -99,15 +99,13 @@ export function AccountSecurityPage({
             : "Quản lý thông tin phiên đăng nhập hiện tại, kiểm tra cô lập dữ liệu đơn vị và liên kết định danh VNeID mức 2."
         }
         actions={
-          <div className="p-1.5 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
-            <button
-              type="button"
-              onClick={handleSignOutCurrent}
-              className="px-4 py-2 rounded-lg border-2 border-[#F87171] bg-white hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
-            >
-              Đăng xuất phiên hiện tại
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSignOutCurrent}
+            className="px-4 py-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-semibold cursor-pointer transition-colors"
+          >
+            Đăng xuất phiên hiện tại
+          </button>
         }
       />
 
@@ -132,7 +130,7 @@ export function AccountSecurityPage({
               <div className="space-y-6">
                 {studentRecords.map((st: any) => (
                   <div key={st.student_id} className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-[#EEF7FF] border-2 border-[#BAE6FD] flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-4 rounded-xl bg-[#EEF7FF] border border-[#BAE6FD] flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-xl bg-[#2584DB] text-white flex items-center justify-center shrink-0">
                           <GraduationCap className="w-6 h-6" />
@@ -188,7 +186,7 @@ export function AccountSecurityPage({
 
                     {/* Khối Thông tin Bố & Mẹ song song */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-2xl bg-[#F0F9FF] border-2 border-[#7DD3FC] space-y-2.5">
+                      <div className="p-4 rounded-xl bg-[#F0F9FF] border border-[#93C5FD] space-y-2.5">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#BAE6FD]">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#2584DB] text-white text-xs font-bold">
                             Thông tin Bố
@@ -222,7 +220,7 @@ export function AccountSecurityPage({
                         </div>
                       </div>
 
-                      <div className="p-4 rounded-2xl bg-[#ECFDF5]/80 border-2 border-[#6EE7B7] space-y-2.5">
+                      <div className="p-4 rounded-xl bg-[#ECFDF5]/80 border border-[#6EE7B7] space-y-2.5">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#A7F3D0]">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#059669] text-white text-xs font-bold">
                             Thông tin Mẹ
@@ -348,11 +346,11 @@ export function AccountSecurityPage({
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono bg-white"
                 />
               </div>
-              <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] space-y-2">
+              <div className="space-y-2 pt-1">
                 <button
                   type="submit"
                   disabled={verifyingVneid}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-sm font-semibold cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   <ShieldCheck className="w-4 h-4" />
                   {verifyingVneid ? "Đang xác minh..." : "Xác minh VNeID mức 2"}
@@ -361,7 +359,7 @@ export function AccountSecurityPage({
                   type="button"
                   disabled={verifyingVneid}
                   onClick={(e) => handleVneidVerify(e, true)}
-                  className="w-full py-2 px-4 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="w-full py-2 px-4 rounded-lg border border-[#7DD3FC] bg-[#F0F9FF] hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-semibold cursor-pointer disabled:opacity-60"
                 >
                   Kiểm thử dự phòng khi cổng VNeID bận (Graceful Fallback)
                 </button>

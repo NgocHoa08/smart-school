@@ -469,7 +469,7 @@ export function ClassTimetableView({
     <div className="space-y-4">
       {/* Thanh thông tin con dành riêng cho Phụ huynh kiểm tra lịch học */}
       {isParentMode && parentChild && (
-        <div className="p-4 rounded-xl bg-[#E0F2FE] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-[#E0F2FE] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-bold text-[#0369A1] flex flex-wrap items-center gap-2">
               <CalendarDays className="w-4 h-4 text-[#2584DB]" />
@@ -493,12 +493,12 @@ export function ClassTimetableView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border-2 border-[#93C5FD]">
+          <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#93C5FD]">
             {parentChildrenList.length > 1 && onSelectParentChild && (
               <select
                 value={parentChild.student_id}
                 onChange={(e) => onSelectParentChild(e.target.value)}
-                className="px-3 py-1.5 text-xs border-2 border-[#3898EC] rounded-lg bg-[#EEF7FF] text-[#0369A1] font-bold cursor-pointer"
+                className="px-3 py-1.5 text-xs border border-[#3898EC] rounded-lg bg-[#EEF7FF] text-[#0369A1] font-bold cursor-pointer"
               >
                 {parentChildrenList.map((c: any) => (
                   <option key={c.student_id} value={c.student_id}>
@@ -511,7 +511,7 @@ export function ClassTimetableView({
               <button
                 type="button"
                 onClick={onRequestLeaveForChild}
-                className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
               >
                 Xin nghỉ phép cho con
               </button>
@@ -581,7 +581,7 @@ export function ClassTimetableView({
       </div>
 
       {/* Khung Lịch học Hôm nay nổi bật để Học sinh & Phụ huynh nắm ngay trong 2 giây */}
-      <div className="p-4 rounded-xl bg-[#F0F8FF] border-2 border-[#93C5FD] space-y-2.5">
+      <div className="p-4 rounded-xl bg-[#F0F8FF] border border-[#93C5FD] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-bold text-[#0369A1] flex items-center gap-2">
             <Clock className="w-4 h-4 text-[#2584DB]" />
@@ -665,7 +665,7 @@ export function ClassTimetableView({
                   setSelectedClassId(e.target.value);
                   setEditingSlotId(null);
                 }}
-                className="px-3 py-1.5 text-xs border-2 border-[#3898EC] rounded-lg bg-[#EEF7FF] text-[#0369A1] font-bold cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 text-xs border border-[#3898EC] rounded-lg bg-[#EEF7FF] text-[#0369A1] font-bold cursor-pointer disabled:opacity-50"
               >
                 {classesList.map((c: any) => (
                   <option key={c.class_id} value={c.class_id}>
@@ -679,7 +679,7 @@ export function ClassTimetableView({
               <button
                 type="button"
                 onClick={() => setOnlyMyTeachingSlots((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                   onlyMyTeachingSlots
                     ? "bg-[#2584DB] border-[#1B70C0] text-white"
                     : "bg-white border-[#3898EC] text-[#0369A1] hover:bg-[#E0F2FE]"
@@ -693,7 +693,7 @@ export function ClassTimetableView({
             <button
               type="button"
               onClick={() => setViewMode((m) => (m === "GRID" ? "LIST" : "GRID"))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:border-[#3898EC] hover:text-[#0369A1] text-slate-800 text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:border-[#3898EC] hover:text-[#0369A1] text-slate-800 text-xs font-bold cursor-pointer"
             >
               {viewMode === "GRID" ? (
                 <>
@@ -719,7 +719,7 @@ export function ClassTimetableView({
                     openAddSlotModal();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {showAddForm || editingSlotId ? "Đóng biểu mẫu" : "Thêm tiết học"}
@@ -732,7 +732,7 @@ export function ClassTimetableView({
         {canEdit && (showAddForm || editingSlotId) && (
           <form
             onSubmit={handleSaveSlot}
-            className="p-4 bg-[#F0F9FF] border-b-2 border-[#7DD3FC] space-y-3"
+            className="p-4 bg-[#F0F9FF] border- border-[#7DD3FC] space-y-3"
           >
             <div className="flex items-center justify-between">
               <div className="text-xs font-bold text-[#0369A1] flex items-center gap-1.5">
@@ -757,7 +757,7 @@ export function ClassTimetableView({
                       roomCode: cls?.room_code || p.roomCode,
                     }));
                   }}
-                  className="w-full px-2.5 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   {classesList.map((c: any) => (
                     <option key={c.class_id} value={c.class_id}>
@@ -772,7 +772,7 @@ export function ClassTimetableView({
                 <select
                   value={slotDraft.dayOfWeek}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, dayOfWeek: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   {DAY_OF_WEEK_LABELS.map((d) => (
                     <option key={d.day} value={String(d.day)}>
@@ -787,7 +787,7 @@ export function ClassTimetableView({
                 <select
                   value={slotDraft.periodNo}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, periodNo: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   {PERIOD_META.map((p) => (
                     <option key={p.period} value={String(p.period)}>
@@ -802,7 +802,7 @@ export function ClassTimetableView({
                 <select
                   value={slotDraft.subjectCode}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, subjectCode: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   {Object.entries(TIMETABLE_SUBJECT_NAMES).map(([code, name]) => (
                     <option key={code} value={code}>
@@ -817,7 +817,7 @@ export function ClassTimetableView({
                 <select
                   value={slotDraft.teacherId}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, teacherId: e.target.value }))}
-                  className="w-full px-2.5 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                  className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                 >
                   {staffTeachers.map((t: any) => (
                     <option key={t.user_id} value={t.user_id}>
@@ -837,7 +837,7 @@ export function ClassTimetableView({
                   value={slotDraft.roomCode}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, roomCode: e.target.value }))}
                   placeholder="VD: P.201-SMART, LAB-AI-01"
-                  className="w-full px-2.5 py-1.5 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                  className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                 />
               </div>
             </div>
@@ -851,24 +851,24 @@ export function ClassTimetableView({
                   value={slotDraft.lessonNote}
                   onChange={(e) => setSlotDraft((p) => ({ ...p, lessonNote: e.target.value }))}
                   placeholder="VD: Kiểm tra 15 phút đầu giờ · Mang máy tính cầm tay / đồng phục thể thao..."
-                  className="w-full px-3 py-1.5 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                  className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
                 />
               </div>
 
-              <div className="inline-flex items-center gap-2 p-1.5 rounded-xl bg-[#E6F3FE] border-2 border-[#93C5FD]">
+              <div className="inline-flex items-center gap-2 p-1.5 rounded-xl bg-[#E6F3FE] border border-[#93C5FD]">
                 <button
                   type="button"
                   onClick={() => {
                     setShowAddForm(false);
                     setEditingSlotId(null);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   {editingSlotId ? "Lưu cập nhật lịch học" : "Lưu tiết học mới"}
                 </button>
@@ -936,7 +936,7 @@ export function ClassTimetableView({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse min-w-[880px]">
               <thead>
-                <tr className="bg-slate-50 border-b-2 border-[#DBEAFE] text-slate-700">
+                <tr className="bg-slate-50 border- border-[#DBEAFE] text-slate-700">
                   <th className="py-3 px-3 w-28 font-bold text-[#0369A1] bg-[#EEF7FF] border-r border-[#DBEAFE]">
                     Tiết / Giờ học
                   </th>
@@ -970,7 +970,7 @@ export function ClassTimetableView({
                   return (
                     <React.Fragment key={pm.period}>
                       {showAfternoonDivider && (
-                        <tr className="bg-[#EEF7FF] border-y-2 border-[#BAE6FD]">
+                        <tr className="bg-[#EEF7FF] border- border-[#BAE6FD]">
                           <td
                             colSpan={filterDay === "ALL" ? 7 : 2}
                             className="py-1.5 px-3 text-[11px] font-bold text-[#0369A1] tracking-wide uppercase"
@@ -1006,7 +1006,7 @@ export function ClassTimetableView({
                                       type="button"
                                       data-card-btn="true"
                                       onClick={() => openAddSlotModal(d.day, pm.period)}
-                                      className="w-full min-h-[68px] rounded-xl border border-dashed border-slate-300 hover:border-2 hover:border-[#3898EC] hover:bg-[#EEF7FF] text-slate-400 hover:text-[#0369A1] flex items-center justify-center gap-1 text-[11px] font-bold transition-colors cursor-pointer"
+                                      className="w-full min-h-[68px] rounded-xl border border-dashed border-slate-300 hover:border hover:border-[#3898EC] hover:bg-[#EEF7FF] text-slate-400 hover:text-[#0369A1] flex items-center justify-center gap-1 text-[11px] font-bold transition-colors cursor-pointer"
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                       Xếp tiết
@@ -1189,18 +1189,18 @@ export function ClassTimetableView({
                           {canEdit && (
                             <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100">
                               {isConfirmDel ? (
-                                <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
+                                <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5]">
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteSlot(slot)}
-                                    className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                                   >
                                     Xác nhận xóa
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteSlotId(null)}
-                                    className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                                   >
                                     Hủy
                                   </button>
@@ -1210,7 +1210,7 @@ export function ClassTimetableView({
                                   <button
                                     type="button"
                                     onClick={() => openEditSlotForm(slot)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                                   >
                                     <Pencil className="w-3 h-3" />
                                     Sửa
@@ -1218,7 +1218,7 @@ export function ClassTimetableView({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteSlotId(slot.slot_id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                     Xóa

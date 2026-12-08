@@ -440,7 +440,7 @@ export function PeopleDirectoryAdminPanel({
 
   if (!isAuthorized) {
     return (
-      <div className="p-6 bg-[#FEF2F2] border-2 border-[#FECACA] rounded-xl text-sm text-[#991B1B] flex items-start gap-3">
+      <div className="p-6 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-sm text-[#991B1B] flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
         <div>
           <div className="font-bold">Không có quyền truy cập khu vực chỉnh sửa thông tin mọi người</div>
@@ -474,7 +474,7 @@ export function PeopleDirectoryAdminPanel({
                 type="button"
                 onClick={() => void loadDirectory()}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#F0F9FF] border-2 border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-[#F0F9FF] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 Làm mới
@@ -487,7 +487,7 @@ export function PeopleDirectoryAdminPanel({
       <div className="space-y-5">
         {/* Thống kê nhanh toàn bộ thành viên trong trường */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+          <div className="bg-[#E0F2FE] border border-[#38BDF8] rounded-xl p-4 shadow-2xs">
             <div className="text-xs font-bold text-[#075985]">Tổng thành viên trường</div>
             <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#0369A1]">
               {data?.summary?.totalPeople ?? allPeople.length}
@@ -497,7 +497,7 @@ export function PeopleDirectoryAdminPanel({
             </div>
           </div>
 
-          <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+          <div className="bg-[#EEF2FF] border border-[#818CF8] rounded-xl p-4 shadow-2xs">
             <div className="text-xs font-bold text-[#3730A3]">BGH, Giáo viên &amp; NV</div>
             <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#312E81]">
               {data?.summary?.staffCount ?? 0}
@@ -505,7 +505,7 @@ export function PeopleDirectoryAdminPanel({
             <div className="mt-1 text-[11px] font-semibold text-[#3730A3]">Cán bộ quản lý, GV, giáo vụ, y tế</div>
           </div>
 
-          <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+          <div className="bg-[#D1FAE5] border border-[#34D399] rounded-xl p-4 shadow-2xs">
             <div className="text-xs font-bold text-[#065F46]">Học sinh toàn trường</div>
             <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#064E3B]">
               {data?.summary?.studentCount ?? 0}
@@ -513,7 +513,7 @@ export function PeopleDirectoryAdminPanel({
             <div className="mt-1 text-[11px] font-semibold text-[#065F46]">Đồng bộ SSoT SIS &amp; Sổ điểm</div>
           </div>
 
-          <div className="bg-[#FEF3C7] border-2 border-[#FBBF24] rounded-xl p-4 shadow-2xs">
+          <div className="bg-[#FEF3C7] border border-[#FBBF24] rounded-xl p-4 shadow-2xs">
             <div className="text-xs font-bold text-[#92400E]">Phụ huynh liên kết</div>
             <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#78350F]">
               {data?.summary?.parentCount ?? 0}
@@ -521,7 +521,7 @@ export function PeopleDirectoryAdminPanel({
             <div className="mt-1 text-[11px] font-semibold text-[#92400E]">Tài khoản Cổng Phụ huynh</div>
           </div>
 
-          <div className="bg-[#F3E8FF] border-2 border-[#A78BFA] rounded-xl p-4 col-span-2 lg:col-span-1 shadow-2xs">
+          <div className="bg-[#F3E8FF] border border-[#A78BFA] rounded-xl p-4 col-span-2 lg:col-span-1 shadow-2xs">
             <div className="text-xs font-bold text-[#5B21B6]">Trạng thái tài khoản</div>
             <div className="mt-1.5 flex items-baseline gap-2">
               <span className="text-2xl font-extrabold font-mono text-[#059669]">
@@ -547,7 +547,7 @@ export function PeopleDirectoryAdminPanel({
                 type="button"
                 onClick={() => void loadDirectory()}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 Tải lại danh bạ
@@ -627,7 +627,7 @@ export function PeopleDirectoryAdminPanel({
                     <th className="py-3.5 px-4">Vai trò &amp; Nhóm</th>
                     <th className="py-3.5 px-4">Chi tiết hồ sơ (Tổ / Lớp / Gia đình)</th>
                     <th className="py-3.5 px-4">Trạng thái &amp; Bảo mật</th>
-                    <th className="py-3.5 px-4 text-right bg-[#BFDBFE] text-[#1E3A8A] font-extrabold border-l-2 border-[#60A5FA]">
+                    <th className="py-3.5 px-4 text-right bg-[#BFDBFE] text-[#1E3A8A] font-extrabold border- border-[#60A5FA]">
                       Thao tác Admin / HT
                     </th>
                   </tr>
@@ -683,7 +683,7 @@ export function PeopleDirectoryAdminPanel({
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div>
                             <span
-                              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border-2 shadow-2xs ${getRoleBadgeClasses(
+                              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border shadow-2xs ${getRoleBadgeClasses(
                                 person.primary_role
                               )}`}
                             >
@@ -826,12 +826,12 @@ export function PeopleDirectoryAdminPanel({
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#E6F3FE]/55 border-l-2 border-[#93C5FD]">
-                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white border-2 border-[#93C5FD] shadow-2xs">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#E6F3FE]/55 border- border-[#93C5FD]">
+                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white border border-[#93C5FD] shadow-2xs">
                             <button
                               type="button"
                               onClick={() => openEditModal(person)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#1E3A8A] bg-[#2584DB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#1E3A8A] bg-[#2584DB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer transition-colors"
                             >
                               <Pencil className="w-3 h-3" />
                               Sửa thông tin
@@ -842,7 +842,7 @@ export function PeopleDirectoryAdminPanel({
                                 disabled={revokingId === person.user_id}
                                 onClick={() => void handleRevokeSessions(person)}
                                 title="Thu hồi khẩn cấp toàn bộ phiên đăng nhập của người dùng này"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#92400E] bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#92400E] bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
                               >
                                 <LogOut className="w-3 h-3" />
                                 Thu hồi phiên
@@ -868,8 +868,8 @@ export function PeopleDirectoryAdminPanel({
           aria-modal="true"
           aria-labelledby="edit-person-modal-title"
         >
-          <div className="bg-white rounded-2xl border-2 border-[#93C5FD] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#EEF7FF] border-b-2 border-[#BAE6FD] flex items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-[#93C5FD] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 bg-[#EEF7FF] border- border-[#BAE6FD] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-lg bg-[#2584DB] text-white flex items-center justify-center shrink-0">
                   <UserCog className="w-5 h-5" />
@@ -911,7 +911,7 @@ export function PeopleDirectoryAdminPanel({
                       required
                       value={draft.fullName}
                       onChange={(e) => setDraft((p) => (p ? { ...p, fullName: e.target.value } : p))}
-                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                      className="w-full px-3 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                     />
                   </div>
 
@@ -925,7 +925,7 @@ export function PeopleDirectoryAdminPanel({
                           required
                           value={draft.username}
                           onChange={(e) => setDraft((p) => (p ? { ...p, username: e.target.value } : p))}
-                          className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                          className="w-full px-3 py-2 text-sm font-mono border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
 
@@ -938,7 +938,7 @@ export function PeopleDirectoryAdminPanel({
                           value={draft.email}
                           onChange={(e) => setDraft((p) => (p ? { ...p, email: e.target.value } : p))}
                           placeholder="nguoidung@chuvanan.edu.vn"
-                          className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                          className="w-full px-3 py-2 text-sm font-mono border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
 
@@ -950,7 +950,7 @@ export function PeopleDirectoryAdminPanel({
                           value={draft.phoneMasked}
                           onChange={(e) => setDraft((p) => (p ? { ...p, phoneMasked: e.target.value } : p))}
                           placeholder="VD: 0912***889 hoặc 0912345678"
-                          className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                          className="w-full px-3 py-2 text-sm font-mono border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
 
@@ -962,7 +962,7 @@ export function PeopleDirectoryAdminPanel({
                           value={draft.primaryRole}
                           disabled={isEditingSelf}
                           onChange={(e) => setDraft((p) => (p ? { ...p, primaryRole: e.target.value } : p))}
-                          className="w-full px-3 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
                         >
                           {ALL_ROLE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -985,7 +985,7 @@ export function PeopleDirectoryAdminPanel({
                           value={draft.status}
                           disabled={isEditingSelf}
                           onChange={(e) => setDraft((p) => (p ? { ...p, status: e.target.value } : p))}
-                          className="w-full px-3 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
                         >
                           <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
                           <option value="LOCKED">Tạm khóa (LOCKED — tự động thu hồi phiên)</option>
@@ -1027,7 +1027,7 @@ export function PeopleDirectoryAdminPanel({
                         value={draft.moetStaffCode}
                         onChange={(e) => setDraft((p) => (p ? { ...p, moetStaffCode: e.target.value } : p))}
                         placeholder="VD: GV-CVA-012"
-                        className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1036,7 +1036,7 @@ export function PeopleDirectoryAdminPanel({
                         value={draft.departmentName}
                         onChange={(e) => setDraft((p) => (p ? { ...p, departmentName: e.target.value } : p))}
                         placeholder="VD: Tổ Toán - Tin"
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1045,7 +1045,7 @@ export function PeopleDirectoryAdminPanel({
                         value={draft.qualification}
                         onChange={(e) => setDraft((p) => (p ? { ...p, qualification: e.target.value } : p))}
                         placeholder="VD: Thạc sĩ Sư phạm"
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1053,7 +1053,7 @@ export function PeopleDirectoryAdminPanel({
                       <select
                         value={draft.digitalAiCertStatus}
                         onChange={(e) => setDraft((p) => (p ? { ...p, digitalAiCertStatus: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="COMPLETED_QD3439">Đạt chuẩn AI QĐ 3439</option>
                         <option value="IN_TRAINING_QD3439">Đang bồi dưỡng AI</option>
@@ -1066,7 +1066,7 @@ export function PeopleDirectoryAdminPanel({
                         onChange={(e) =>
                           setDraft((p) => (p ? { ...p, professionalStandardLevel: e.target.value } : p))
                         }
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="EXCELLENT">Xuất sắc</option>
                         <option value="GOOD">Tốt</option>
@@ -1079,7 +1079,7 @@ export function PeopleDirectoryAdminPanel({
                         value={draft.caCertSerial}
                         onChange={(e) => setDraft((p) => (p ? { ...p, caCertSerial: e.target.value } : p))}
                         placeholder="VNPT-CA-..."
-                        className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                   </div>
@@ -1099,7 +1099,7 @@ export function PeopleDirectoryAdminPanel({
                         required
                         value={draft.moetStudentCode}
                         onChange={(e) => setDraft((p) => (p ? { ...p, moetStudentCode: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1107,7 +1107,7 @@ export function PeopleDirectoryAdminPanel({
                       <select
                         value={draft.classId}
                         onChange={(e) => setDraft((p) => (p ? { ...p, classId: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         {classes.map((c) => (
                           <option key={c.class_id} value={c.class_id}>
@@ -1122,7 +1122,7 @@ export function PeopleDirectoryAdminPanel({
                         type="date"
                         value={draft.dateOfBirth}
                         onChange={(e) => setDraft((p) => (p ? { ...p, dateOfBirth: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1130,7 +1130,7 @@ export function PeopleDirectoryAdminPanel({
                       <select
                         value={draft.gender}
                         onChange={(e) => setDraft((p) => (p ? { ...p, gender: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="Nam">Nam</option>
                         <option value="Nữ">Nữ</option>
@@ -1144,7 +1144,7 @@ export function PeopleDirectoryAdminPanel({
                         max="100"
                         value={draft.policyExemptionPct}
                         onChange={(e) => setDraft((p) => (p ? { ...p, policyExemptionPct: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                     <div>
@@ -1152,7 +1152,7 @@ export function PeopleDirectoryAdminPanel({
                       <select
                         value={draft.studentLifecycleStatus}
                         onChange={(e) => setDraft((p) => (p ? { ...p, studentLifecycleStatus: e.target.value } : p))}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="ACTIVE">Đang theo học (ACTIVE)</option>
                         <option value="RESERVED">Bảo lưu (RESERVED)</option>
@@ -1168,7 +1168,7 @@ export function PeopleDirectoryAdminPanel({
                         value={draft.familyAddress}
                         onChange={(e) => setDraft((p) => (p ? { ...p, familyAddress: e.target.value } : p))}
                         placeholder="Nhập địa chỉ thường trú gia đình..."
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                     </div>
                   </div>
@@ -1342,7 +1342,7 @@ export function PeopleDirectoryAdminPanel({
                         <select
                           value={draft.guardianRelationship}
                           onChange={(e) => setDraft((p) => (p ? { ...p, guardianRelationship: e.target.value } : p))}
-                          className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                         >
                           <option value="Bố đẻ">Bố đẻ</option>
                           <option value="Mẹ đẻ">Mẹ đẻ</option>
@@ -1365,7 +1365,7 @@ export function PeopleDirectoryAdminPanel({
                   value={draft.reason}
                   onChange={(e) => setDraft((p) => (p ? { ...p, reason: e.target.value } : p))}
                   placeholder="VD: Điều chỉnh lại họ tên, số điện thoại liên hệ hoặc phân công công tác theo quyết định mới..."
-                  className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 />
               </div>
 
@@ -1374,14 +1374,14 @@ export function PeopleDirectoryAdminPanel({
                   type="button"
                   onClick={closeEditModal}
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   {saving ? "Đang lưu thay đổi..." : "Lưu thay đổi hồ sơ"}
                 </button>

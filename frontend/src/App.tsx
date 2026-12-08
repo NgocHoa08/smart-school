@@ -574,74 +574,74 @@ function AuthenticatedWorkspaceShell() {
     }
   > = {
     "/executive": {
-      inactiveBtn: "bg-[#E0F2FE] border-[#60A5FA] text-slate-900 hover:bg-[#BAE6FD] hover:border-[#0284C7]",
+      inactiveBtn: "bg-[#E8F5FE] border-[#93C5FD]/80 text-slate-900 hover:bg-[#D8EEFE] hover:border-[#38BDF8]",
       inactiveIcon: "bg-[#0284C7] text-white",
-      inactiveSub: "text-[#075985]",
-      activeBtn: "bg-[#0284C7] border-[#075985] text-white shadow-md ring-2 ring-[#7DD3FC]",
+      inactiveSub: "text-[#0369A1]",
+      activeBtn: "bg-[#0284C7] border-[#0369A1] text-white shadow-sm",
       activeIcon: "bg-white text-[#0284C7]",
       activeSub: "text-[#E0F2FE]",
     },
     "/sis-transcript": {
-      inactiveBtn: "bg-[#EEF2FF] border-[#818CF8] text-slate-900 hover:bg-[#E0E7FF] hover:border-[#4F46E5]",
+      inactiveBtn: "bg-[#EEF2FF] border-[#A5B4FC]/80 text-slate-900 hover:bg-[#E0E7FF] hover:border-[#818CF8]",
       inactiveIcon: "bg-[#4F46E5] text-white",
-      inactiveSub: "text-[#3730A3]",
-      activeBtn: "bg-[#4F46E5] border-[#312E81] text-white shadow-md ring-2 ring-[#A5B4FC]",
+      inactiveSub: "text-[#4338CA]",
+      activeBtn: "bg-[#4F46E5] border-[#4338CA] text-white shadow-sm",
       activeIcon: "bg-white text-[#4F46E5]",
       activeSub: "text-[#E0E7FF]",
     },
     "/lms-smartclass": {
-      inactiveBtn: "bg-[#E0F7FA] border-[#22D3EE] text-slate-900 hover:bg-[#BAE6FD] hover:border-[#0369A1]",
+      inactiveBtn: "bg-[#E6F8FB] border-[#67E8F9]/90 text-slate-900 hover:bg-[#CFFAFE] hover:border-[#22D3EE]",
       inactiveIcon: "bg-[#0369A1] text-white",
-      inactiveSub: "text-[#0C4A6E]",
-      activeBtn: "bg-[#0369A1] border-[#082F49] text-white shadow-md ring-2 ring-[#7DD3FC]",
+      inactiveSub: "text-[#0369A1]",
+      activeBtn: "bg-[#0369A1] border-[#075985] text-white shadow-sm",
       activeIcon: "bg-white text-[#0369A1]",
       activeSub: "text-[#E0F2FE]",
     },
     "/ai-ews": {
-      inactiveBtn: "bg-[#F3E8FF] border-[#A78BFA] text-slate-900 hover:bg-[#E9D5FF] hover:border-[#7C3AED]",
+      inactiveBtn: "bg-[#F5F0FF] border-[#C4B5FD]/85 text-slate-900 hover:bg-[#EDE9FE] hover:border-[#A78BFA]",
       inactiveIcon: "bg-[#7C3AED] text-white",
-      inactiveSub: "text-[#5B21B6]",
-      activeBtn: "bg-[#7C3AED] border-[#4C1D95] text-white shadow-md ring-2 ring-[#C4B5FD]",
+      inactiveSub: "text-[#6D28D9]",
+      activeBtn: "bg-[#7C3AED] border-[#6D28D9] text-white shadow-sm",
       activeIcon: "bg-white text-[#7C3AED]",
       activeSub: "text-[#F3E8FF]",
     },
     "/parent-finance": {
-      inactiveBtn: "bg-[#D1FAE5] border-[#34D399] text-slate-900 hover:bg-[#A7F3D0] hover:border-[#059669]",
+      inactiveBtn: "bg-[#E6FAF0] border-[#6EE7B7]/85 text-slate-900 hover:bg-[#D1FAE5] hover:border-[#34D399]",
       inactiveIcon: "bg-[#059669] text-white",
-      inactiveSub: "text-[#065F46]",
-      activeBtn: "bg-[#059669] border-[#064E3B] text-white shadow-md ring-2 ring-[#6EE7B7]",
+      inactiveSub: "text-[#047857]",
+      activeBtn: "bg-[#059669] border-[#047857] text-white shadow-sm",
       activeIcon: "bg-white text-[#059669]",
       activeSub: "text-[#D1FAE5]",
     },
     "/mail-feedback": {
-      inactiveBtn: "bg-[#FEF3C7] border-[#FBBF24] text-slate-900 hover:bg-[#FDE68A] hover:border-[#D97706]",
+      inactiveBtn: "bg-[#FFF7DC] border-[#FCD34D] text-slate-900 hover:bg-[#FEF08A]/70 hover:border-[#F59E0B]",
       inactiveIcon: "bg-[#D97706] text-white",
-      inactiveSub: "text-[#92400E]",
-      activeBtn: "bg-[#D97706] border-[#78350F] text-white shadow-md ring-2 ring-[#FCD34D]",
+      inactiveSub: "text-[#B45309]",
+      activeBtn: "bg-[#D97706] border-[#B45309] text-white shadow-sm",
       activeIcon: "bg-white text-[#B45309]",
       activeSub: "text-[#FEF3C7]",
     },
     "/people-directory": {
-      inactiveBtn: "bg-[#CCFBF1] border-[#2DD4BF] text-slate-900 hover:bg-[#99F6E4] hover:border-[#0D9488]",
+      inactiveBtn: "bg-[#E6FBF7] border-[#5EEAD4] text-slate-900 hover:bg-[#CCFBF1] hover:border-[#2DD4BF]",
       inactiveIcon: "bg-[#0D9488] text-white",
-      inactiveSub: "text-[#115E59]",
-      activeBtn: "bg-[#0D9488] border-[#134E4A] text-white shadow-md ring-2 ring-[#5EEAD4]",
+      inactiveSub: "text-[#0F766E]",
+      activeBtn: "bg-[#0D9488] border-[#0F766E] text-white shadow-sm",
       activeIcon: "bg-white text-[#0D9488]",
       activeSub: "text-[#CCFBF1]",
     },
     "/admin-security": {
-      inactiveBtn: "bg-[#DBEAFE] border-[#60A5FA] text-slate-900 hover:bg-[#BFDBFE] hover:border-[#1D4ED8]",
+      inactiveBtn: "bg-[#E8F1FF] border-[#93C5FD] text-slate-900 hover:bg-[#DBEAFE] hover:border-[#60A5FA]",
       inactiveIcon: "bg-[#1D4ED8] text-white",
       inactiveSub: "text-[#1E40AF]",
-      activeBtn: "bg-[#1D4ED8] border-[#1E3A8A] text-white shadow-md ring-2 ring-[#93C5FD]",
+      activeBtn: "bg-[#1D4ED8] border-[#1E40AF] text-white shadow-sm",
       activeIcon: "bg-white text-[#1D4ED8]",
       activeSub: "text-[#DBEAFE]",
     },
     "/account": {
-      inactiveBtn: "bg-[#E0F2FE] border-[#38BDF8] text-slate-900 hover:bg-[#BAE6FD] hover:border-[#0284C7]",
+      inactiveBtn: "bg-[#E8F5FE] border-[#93C5FD]/80 text-slate-900 hover:bg-[#D8EEFE] hover:border-[#38BDF8]",
       inactiveIcon: "bg-[#0284C7] text-white",
-      inactiveSub: "text-[#075985]",
-      activeBtn: "bg-[#0284C7] border-[#075985] text-white shadow-md ring-2 ring-[#7DD3FC]",
+      inactiveSub: "text-[#0369A1]",
+      activeBtn: "bg-[#0284C7] border-[#0369A1] text-white shadow-sm",
       activeIcon: "bg-white text-[#0284C7]",
       activeSub: "text-[#E0F2FE]",
     },
@@ -659,15 +659,15 @@ function AuthenticatedWorkspaceShell() {
         onMouseEnter={() => prefetchRouteOnHover(route.path)}
         onFocus={() => prefetchRouteOnHover(route.path)}
         className={({ isActive }) =>
-          `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border-2 transition-all shadow-2xs ${
-            isActive ? `${pal.activeBtn} font-bold` : `${pal.inactiveBtn} font-bold`
+          `group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border transition-all ${
+            isActive ? `${pal.activeBtn} font-semibold` : `${pal.inactiveBtn} font-semibold`
           }`
         }
       >
         {({ isActive }) => (
           <>
             <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-2xs transition-colors ${
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                 isActive ? pal.activeIcon : pal.inactiveIcon
               }`}
             >
@@ -676,7 +676,7 @@ function AuthenticatedWorkspaceShell() {
             <span className="min-w-0 flex-1 leading-snug">
               <span className="block truncate">{copy.title}</span>
               <span
-                className={`block text-xs truncate mt-0.5 font-medium ${
+                className={`block text-xs truncate mt-0.5 font-normal ${
                   isActive ? pal.activeSub : pal.inactiveSub
                 }`}
               >
@@ -692,10 +692,10 @@ function AuthenticatedWorkspaceShell() {
   const accountPal = NAV_KEY_PALETTES["/account"];
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#F0F7FF] border-r-2 border-[#93C5FD] w-72 select-none">
-      <div className="px-4 py-4 bg-gradient-to-r from-[#0369A1] to-[#2584DB] border-b-2 border-[#0284C7] flex items-center justify-between gap-2 text-white">
+    <div className="flex flex-col h-full bg-[#F4F9FF] border-r border-[#BAE6FD] w-72 select-none">
+      <div className="px-4 py-4 bg-gradient-to-r from-[#0369A1] to-[#2584DB] border-b border-white/15 flex items-center justify-between gap-2 text-white">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-white text-[#0369A1] flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs">
+          <div className="w-9 h-9 rounded-lg bg-white text-[#0369A1] flex items-center justify-center font-extrabold text-sm shrink-0">
             THS
           </div>
           <div className="min-w-0">
@@ -719,24 +719,24 @@ function AuthenticatedWorkspaceShell() {
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Điều hướng phân hệ">
         {academicPermitted.length > 0 && (
           <div>
-            <div className="px-2 mb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0369A1]">
+            <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
               {profile?.primary_role === "STUDENT" ? "Học tập" : "Chuyên môn & Điều hành"}
             </div>
-            <div className="space-y-2">{academicPermitted.map((r) => renderNavItem(r))}</div>
+            <div className="space-y-1.5">{academicPermitted.map((r) => renderNavItem(r))}</div>
           </div>
         )}
 
         {communityPermitted.length > 0 && (
           <div>
-            <div className="px-2 mb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0369A1]">
+            <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
               Nghiệp vụ & Phối hợp
             </div>
-            <div className="space-y-2">{communityPermitted.map((r) => renderNavItem(r))}</div>
+            <div className="space-y-1.5">{communityPermitted.map((r) => renderNavItem(r))}</div>
           </div>
         )}
 
         <div>
-          <div className="px-2 mb-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0369A1]">
+          <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
             Tài khoản cá nhân
           </div>
           <NavLink
@@ -744,7 +744,7 @@ function AuthenticatedWorkspaceShell() {
             onMouseEnter={() => prefetchRouteOnHover("/account")}
             onFocus={() => prefetchRouteOnHover("/account")}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border-2 transition-all shadow-2xs font-bold ${
+              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm border transition-all font-semibold ${
                 isActive ? accountPal.activeBtn : accountPal.inactiveBtn
               }`
             }
@@ -752,7 +752,7 @@ function AuthenticatedWorkspaceShell() {
             {({ isActive }) => (
               <>
                 <span
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 shadow-2xs ${
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                     isActive ? accountPal.activeIcon : accountPal.inactiveIcon
                   }`}
                 >
@@ -765,16 +765,16 @@ function AuthenticatedWorkspaceShell() {
         </div>
       </nav>
 
-      <div className="p-3 border-t-2 border-[#BAE6FD] bg-white">
-        <div className="px-2.5 py-2 rounded-xl bg-[#F0F9FF] border border-[#BAE6FD]">
-          <div className="text-sm font-bold text-slate-900 truncate">{profile?.full_name}</div>
-          <div className="text-xs text-[#0284C7] font-bold mt-0.5">{formatRoleName(profile?.primary_role)}</div>
+      <div className="p-3 border-t border-[#BAE6FD] bg-white">
+        <div className="px-2.5 py-2 rounded-xl bg-[#F4F9FF] border border-[#CDE6FE]">
+          <div className="text-sm font-semibold text-slate-900 truncate">{profile?.full_name}</div>
+          <div className="text-xs text-[#0284C7] font-semibold mt-0.5">{formatRoleName(profile?.primary_role)}</div>
           <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{profile?.email}</div>
         </div>
         <button
           type="button"
           onClick={handleSignOut}
-          className="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 border-[#991B1B] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          className="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-[#DC2626] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           Đăng xuất khỏi hệ thống
@@ -799,7 +799,7 @@ function AuthenticatedWorkspaceShell() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F0F9FF] via-white to-[#E0F2FE] border-b-2 border-[#7DD3FC] shadow-2xs">
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F4FAFF] via-white to-[#EAF6FF] border-b border-[#BAE6FD]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -812,36 +812,36 @@ function AuthenticatedWorkspaceShell() {
               </button>
 
               <div className="flex items-center gap-2 text-sm text-slate-800 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center shrink-0 shadow-2xs">
+                <span className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center shrink-0">
                   <Building2 className="w-4 h-4" />
                 </span>
-                <span className="font-extrabold text-[#0C4A6E] truncate">
+                <span className="font-bold text-[#0C4A6E] truncate">
                   {profile?.school_name || sisData?.school?.school_name || "Trường học số"}
                 </span>
                 {(profile?.moet_school_code || sisData?.school?.moet_school_code) && (
-                  <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-md bg-[#0369A1] text-white font-mono font-bold text-xs shadow-2xs">
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#0369A1] text-white font-mono font-semibold text-xs">
                     {profile?.moet_school_code || sisData?.school?.moet_school_code}
                   </span>
                 )}
                 {databaseMode.startsWith("CLOUD_SUPABASE") && (
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D1FAE5] text-[#064E3B] border-2 border-[#34D399] text-xs font-bold shadow-2xs">
-                    <span className="w-2 h-2 rounded-full bg-[#059669]" />
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#6EE7B7] text-xs font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
                     Cloud Supabase trực tuyến
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl bg-[#DBEAFE] border-2 border-[#60A5FA] shadow-2xs">
+            <div className="flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl bg-[#F0F8FF] border border-[#BAE6FD]">
               <div className="hidden sm:flex items-center gap-1.5">
-                <label htmlFor="quick-role-select" className="text-xs font-extrabold text-[#1E3A8A]">
+                <label htmlFor="quick-role-select" className="text-xs font-semibold text-[#0369A1]">
                   Đổi nhanh vai trò:
                 </label>
                 <select
                   id="quick-role-select"
                   value={profile?.email || ""}
                   onChange={(e) => handleQuickSwitchAccount(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white text-slate-900 text-xs font-bold cursor-pointer max-w-[235px]"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-slate-900 text-xs font-semibold cursor-pointer max-w-[235px]"
                 >
                   {(bootstrap?.demoUsers || []).map((u: any) => (
                     <option key={u.user_id} value={u.email}>
@@ -863,10 +863,10 @@ function AuthenticatedWorkspaceShell() {
                   type="button"
                   onClick={toggleWanMode}
                   title="Chuyển đổi chế độ Mạng nội bộ Offline LAN cho lớp học"
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border-2 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     isOfflineLan
-                      ? "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]"
-                      : "bg-white text-[#0369A1] border-[#3898EC] hover:bg-[#E0F2FE]"
+                      ? "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]"
+                      : "bg-white text-[#0369A1] border-[#7DD3FC] hover:bg-[#E0F2FE]"
                   }`}
                 >
                   {isOfflineLan ? (
@@ -877,7 +877,7 @@ function AuthenticatedWorkspaceShell() {
                   <span>{isOfflineLan ? "Mạng nội bộ LAN" : "Internet ổn định"}</span>
                 </button>
               ) : isOfflineLan ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border-2 bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]">
                   <WifiOff className="w-3.5 h-3.5 text-[#92400E]" />
                   <span>Mạng nội bộ LAN</span>
                 </span>

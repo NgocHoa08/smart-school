@@ -96,33 +96,33 @@ export function formatRoleName(role?: string | null): string {
 export function getRoleBadgeClasses(role?: string | null): string {
   switch (role) {
     case "PRINCIPAL":
-      return "bg-[#1D4ED8] text-white border-[#1E3A8A]";
+      return "bg-[#1D4ED8] text-white border-[#1D4ED8]";
     case "VICE_PRINCIPAL":
-      return "bg-[#0284C7] text-white border-[#075985]";
+      return "bg-[#0284C7] text-white border-[#0284C7]";
     case "SCHOOL_ADMIN":
-      return "bg-[#7C3AED] text-white border-[#4C1D95]";
+      return "bg-[#7C3AED] text-white border-[#7C3AED]";
     case "HEAD_OF_DEPT":
-      return "bg-[#4F46E5] text-white border-[#312E81]";
+      return "bg-[#4F46E5] text-white border-[#4F46E5]";
     case "HOMEROOM_TEACHER":
-      return "bg-[#0D9488] text-white border-[#134E4A]";
+      return "bg-[#0D9488] text-white border-[#0D9488]";
     case "SUBJECT_TEACHER":
-      return "bg-[#0369A1] text-white border-[#082F49]";
+      return "bg-[#0369A1] text-white border-[#0369A1]";
     case "STUDENT":
-      return "bg-[#059669] text-white border-[#064E3B]";
+      return "bg-[#059669] text-white border-[#059669]";
     case "PARENT":
-      return "bg-[#D97706] text-white border-[#78350F]";
+      return "bg-[#D97706] text-white border-[#D97706]";
     case "REGISTRAR":
-      return "bg-[#CFFAFE] text-[#155E75] border-[#06B6D4]";
+      return "bg-[#CFFAFE] text-[#155E75] border-[#67E8F9]";
     case "CLERK_SEAL":
-      return "bg-[#FFE4E6] text-[#9F1239] border-[#F43F5E]";
+      return "bg-[#FFE4E6] text-[#9F1239] border-[#FDA4AF]";
     case "ACCOUNTANT":
-      return "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]";
+      return "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]";
     case "SCHOOL_NURSE":
-      return "bg-[#FCE7F3] text-[#9D174D] border-[#EC4899]";
+      return "bg-[#FCE7F3] text-[#9D174D] border-[#F9A8D4]";
     case "ASSET_MANAGER":
-      return "bg-[#E0E7FF] text-[#312E81] border-[#6366F1]";
+      return "bg-[#E0E7FF] text-[#312E81] border-[#A5B4FC]";
     default:
-      return "bg-[#E2E8F0] text-slate-800 border-slate-400";
+      return "bg-[#F1F5F9] text-slate-700 border-slate-300";
   }
 }
 
@@ -133,11 +133,11 @@ export function StatusBadge({ code, customLabel }: { code?: string | null; custo
   };
 
   const toneClasses: Record<string, string> = {
-    success: "bg-[#D1FAE5] text-[#064E3B] border-[#34D399]",
-    warning: "bg-[#FEF3C7] text-[#78350F] border-[#FBBF24]",
-    danger: "bg-[#FEE2E2] text-[#7F1D1D] border-[#F87171]",
-    info: "bg-[#DBEAFE] text-[#1E3A8A] border-[#60A5FA]",
-    neutral: "bg-[#E2E8F0] text-slate-800 border-slate-400",
+    success: "bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]",
+    warning: "bg-[#FFFBEB] text-[#92400E] border-[#FCD34D]",
+    danger: "bg-[#FEF2F2] text-[#991B1B] border-[#FCA5A5]",
+    info: "bg-[#EFF6FF] text-[#1E40AF] border-[#93C5FD]",
+    neutral: "bg-slate-100 text-slate-700 border-slate-300",
   };
 
   const dotClasses: Record<string, string> = {
@@ -145,12 +145,12 @@ export function StatusBadge({ code, customLabel }: { code?: string | null; custo
     warning: "bg-[#D97706]",
     danger: "bg-[#DC2626]",
     info: "bg-[#2563EB]",
-    neutral: "bg-slate-600",
+    neutral: "bg-slate-500",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border-2 shadow-2xs ${toneClasses[mapped.tone]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${toneClasses[mapped.tone]}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClasses[mapped.tone]}`} />
       {customLabel || mapped.label}
@@ -168,10 +168,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#E0F2FE] via-[#F0F9FF] to-white border-2 border-[#7DD3FC] shadow-2xs mb-6">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-xl bg-gradient-to-r from-[#EAF6FF] via-[#F5FAFF] to-white border border-[#BAE6FD] shadow-2xs mb-6">
       <div>
-        <h1 className="text-xl font-extrabold text-[#0C4A6E] tracking-tight">{title}</h1>
-        <p className="text-sm text-slate-700 font-medium mt-1 max-w-3xl">{description}</p>
+        <h1 className="text-xl font-bold text-[#0C4A6E] tracking-tight">{title}</h1>
+        <p className="text-sm text-slate-600 mt-1 max-w-3xl">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -189,38 +189,38 @@ export function SegmentedTabs<T extends string>({
 }) {
   const TAB_ACCENTS = [
     {
-      inactive: "bg-[#E0F2FE] text-[#0C4A6E] border-[#38BDF8] hover:bg-[#BAE6FD] hover:border-[#0284C7]",
-      active: "bg-[#0284C7] text-white border-[#075985] shadow-md ring-2 ring-[#7DD3FC]",
+      inactive: "bg-[#E0F2FE]/85 text-[#0C4A6E] border-[#7DD3FC] hover:bg-[#BAE6FD]/80 hover:border-[#38BDF8]",
+      active: "bg-[#0284C7] text-white border-[#0284C7] shadow-xs",
       badgeInactive: "bg-[#0284C7] text-white",
       badgeActive: "bg-white text-[#075985]",
     },
     {
-      inactive: "bg-[#EEF2FF] text-[#312E81] border-[#818CF8] hover:bg-[#E0E7FF] hover:border-[#4F46E5]",
-      active: "bg-[#4F46E5] text-white border-[#312E81] shadow-md ring-2 ring-[#A5B4FC]",
+      inactive: "bg-[#EEF2FF]/90 text-[#312E81] border-[#A5B4FC] hover:bg-[#E0E7FF] hover:border-[#818CF8]",
+      active: "bg-[#4F46E5] text-white border-[#4F46E5] shadow-xs",
       badgeInactive: "bg-[#4F46E5] text-white",
       badgeActive: "bg-white text-[#312E81]",
     },
     {
-      inactive: "bg-[#D1FAE5] text-[#064E3B] border-[#34D399] hover:bg-[#A7F3D0] hover:border-[#059669]",
-      active: "bg-[#059669] text-white border-[#064E3B] shadow-md ring-2 ring-[#6EE7B7]",
+      inactive: "bg-[#ECFDF5] text-[#064E3B] border-[#6EE7B7] hover:bg-[#D1FAE5] hover:border-[#34D399]",
+      active: "bg-[#059669] text-white border-[#059669] shadow-xs",
       badgeInactive: "bg-[#059669] text-white",
       badgeActive: "bg-white text-[#064E3B]",
     },
     {
-      inactive: "bg-[#FEF3C7] text-[#78350F] border-[#FBBF24] hover:bg-[#FDE68A] hover:border-[#D97706]",
-      active: "bg-[#D97706] text-white border-[#78350F] shadow-md ring-2 ring-[#FCD34D]",
+      inactive: "bg-[#FFFBEB] text-[#78350F] border-[#FCD34D] hover:bg-[#FEF3C7] hover:border-[#FBBF24]",
+      active: "bg-[#D97706] text-white border-[#D97706] shadow-xs",
       badgeInactive: "bg-[#D97706] text-white",
       badgeActive: "bg-white text-[#78350F]",
     },
     {
-      inactive: "bg-[#F3E8FF] text-[#4C1D95] border-[#A78BFA] hover:bg-[#E9D5FF] hover:border-[#7C3AED]",
-      active: "bg-[#7C3AED] text-white border-[#4C1D95] shadow-md ring-2 ring-[#C4B5FD]",
+      inactive: "bg-[#F5F3FF] text-[#4C1D95] border-[#C4B5FD] hover:bg-[#EDE9FE] hover:border-[#A78BFA]",
+      active: "bg-[#7C3AED] text-white border-[#7C3AED] shadow-xs",
       badgeInactive: "bg-[#7C3AED] text-white",
       badgeActive: "bg-white text-[#4C1D95]",
     },
     {
-      inactive: "bg-[#CCFBF1] text-[#134E4A] border-[#2DD4BF] hover:bg-[#99F6E4] hover:border-[#0D9488]",
-      active: "bg-[#0D9488] text-white border-[#134E4A] shadow-md ring-2 ring-[#5EEAD4]",
+      inactive: "bg-[#F0FDFA] text-[#134E4A] border-[#5EEAD4] hover:bg-[#CCFBF1] hover:border-[#2DD4BF]",
+      active: "bg-[#0D9488] text-white border-[#0D9488] shadow-xs",
       badgeInactive: "bg-[#0D9488] text-white",
       badgeActive: "bg-white text-[#134E4A]",
     },
@@ -229,7 +229,7 @@ export function SegmentedTabs<T extends string>({
   return (
     <div
       role="tablist"
-      className="inline-flex flex-wrap items-center gap-2.5 p-2.5 rounded-2xl bg-white border-2 border-[#93C5FD] shadow-xs mb-6"
+      className="inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#BAE6FD] shadow-2xs mb-6"
     >
       {tabs.map((t, idx) => {
         const isSelected = active === t.id;
@@ -241,7 +241,7 @@ export function SegmentedTabs<T extends string>({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onChange(t.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border-2 transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${
               isSelected ? pal.active : pal.inactive
             }`}
           >
@@ -278,21 +278,21 @@ export function SectionCard({
   noPadding?: boolean;
 }) {
   return (
-    <section className="bg-white border-2 border-[#93C5FD] rounded-2xl overflow-hidden shadow-xs">
-      <div className="px-5 py-4 bg-gradient-to-r from-[#E0F2FE] via-[#EEF7FF] to-[#F8FBFF] border-b-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+    <section className="bg-white border border-[#BAE6FD] rounded-xl overflow-hidden shadow-2xs">
+      <div className="px-5 py-3.5 bg-gradient-to-r from-[#EAF6FF] via-[#F2F9FF] to-white border-b border-[#CDE6FE] flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-extrabold text-[#0C4A6E]">{title}</h2>
+            <h2 className="text-base font-bold text-[#0C4A6E]">{title}</h2>
             {moduleTag && (
-              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono text-white bg-[#0284C7] border border-[#075985] shadow-2xs">
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold font-mono text-white bg-[#0284C7]">
                 {moduleTag}
               </span>
             )}
           </div>
-          {subtitle && <p className="text-sm text-slate-700 font-medium mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-sm text-slate-600 mt-0.5">{subtitle}</p>}
         </div>
         {headerRight && (
-          <div className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#60A5FA] shadow-2xs flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {headerRight}
           </div>
         )}
@@ -371,10 +371,10 @@ export function FilterBar({
 
   return (
     <div
-      className={`p-3.5 rounded-xl bg-[#E0F2FE]/80 border-2 border-[#60A5FA] flex flex-wrap items-center justify-between gap-2.5 ${className}`}
+      className={`p-3 rounded-xl bg-[#F0F8FF] border border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2.5 ${className}`}
     >
       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0284C7] border border-[#075985] px-2.5 py-1.5 rounded-lg shadow-2xs">
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#0284C7] px-2.5 py-1.5 rounded-lg">
           <SlidersHorizontal className="w-3.5 h-3.5" />
           Bộ lọc
         </span>
@@ -386,7 +386,7 @@ export function FilterBar({
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border-2 border-[#60A5FA] focus:border-[#0284C7] rounded-lg bg-white text-slate-900 font-semibold placeholder:text-slate-500 shadow-2xs"
+            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-[#93C5FD] focus:border-[#0284C7] rounded-lg bg-white text-slate-900 placeholder:text-slate-400"
           />
         </div>
 
@@ -398,10 +398,10 @@ export function FilterBar({
               aria-label={sel.ariaLabel || sel.id}
               value={sel.value}
               onChange={(e) => sel.onChange(e.target.value)}
-              className={`px-3 py-1.5 text-xs sm:text-sm border-2 rounded-lg font-bold cursor-pointer shadow-2xs transition-colors ${
+              className={`px-3 py-1.5 text-xs sm:text-sm border rounded-lg font-medium cursor-pointer transition-colors ${
                 isFiltered
-                  ? "bg-[#1D4ED8] text-white border-[#1E3A8A]"
-                  : "bg-white text-[#0C4A6E] border-[#60A5FA] hover:bg-[#F0F9FF] hover:border-[#0284C7]"
+                  ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                  : "bg-white text-[#0C4A6E] border-[#93C5FD] hover:bg-[#F0F9FF] hover:border-[#38BDF8]"
               }`}
             >
               {sel.options.map((opt) => (
@@ -417,7 +417,7 @@ export function FilterBar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#B91C1C] bg-[#FEE2E2] hover:bg-[#DC2626] hover:text-white text-[#991B1B] text-xs font-bold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-semibold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Xóa lọc
@@ -426,7 +426,7 @@ export function FilterBar({
       </div>
 
       {resultCount !== undefined && totalCount !== undefined && (
-        <span className="px-3.5 py-1.5 rounded-full bg-[#0369A1] border-2 border-[#075985] text-xs text-white font-bold shrink-0 shadow-2xs">
+        <span className="px-3 py-1 rounded-full bg-[#0369A1] text-xs text-white font-semibold shrink-0">
           Hiển thị <strong className="text-[#FDE047] font-mono">{resultCount}</strong> /{" "}
           <span className="font-mono">{totalCount}</span> mục
         </span>

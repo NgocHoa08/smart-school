@@ -503,17 +503,17 @@ export function ParentFinanceHealthPanel({
                         />
                       </div>
                     </div>
-                    <div className="flex gap-2 p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                    <div className="flex gap-2 p-2 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                       <input
                         required
                         value={leaveReason}
                         onChange={(e) => setLeaveReason(e.target.value)}
                         placeholder="Nhập lý do xin nghỉ học..."
-                        className="flex-1 px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                        className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                       />
                       <button
                         type="submit"
-                        className="px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer shrink-0"
+                        className="px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer shrink-0"
                       >
                         Gửi đơn phép
                       </button>
@@ -584,14 +584,14 @@ export function ParentFinanceHealthPanel({
                               <button
                                 type="button"
                                 onClick={() => reviewRequest(r.request_id, "APPROVED")}
-                                className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                                className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                               >
                                 Duyệt đơn
                               </button>
                               <button
                                 type="button"
                                 onClick={() => reviewRequest(r.request_id, "REJECTED")}
-                                className="px-3 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                className="px-3 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                               >
                                 Từ chối
                               </button>
@@ -669,7 +669,7 @@ export function ParentFinanceHealthPanel({
                             <button
                               type="button"
                               onClick={() => toggleConsent(c.student_id, c.purpose_code, !effectiveGranted)}
-                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                                 effectiveGranted
                                   ? "bg-[#ECFDF5] text-[#065F46] border-[#34D399] hover:bg-[#059669] hover:text-white"
                                   : "bg-[#FEF2F2] text-[#B91C1C] border-[#F87171] hover:bg-[#DC2626] hover:text-white"
@@ -834,7 +834,7 @@ export function ParentFinanceHealthPanel({
                       <button
                         type="button"
                         onClick={() => payVietQr(inv.invoice_id)}
-                        className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                        className="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                       >
                         Thanh toán VietQR
                       </button>
@@ -951,7 +951,7 @@ export function ParentFinanceHealthPanel({
                           <button
                             type="button"
                             onClick={() => resolveMaintenance(a.asset_id)}
-                            className="px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                           >
                             Nghiệm thu xong
                           </button>
@@ -959,7 +959,7 @@ export function ParentFinanceHealthPanel({
                           <button
                             type="button"
                             onClick={() => reportQrTicket(a.asset_id)}
-                            className="px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
                           >
                             Báo bảo trì
                           </button>
@@ -1170,25 +1170,25 @@ export function AdminArchitectureAndSecurityPanel({
         title="Quản trị hệ thống & An toàn thông tin"
         description="Giám sát cô lập dữ liệu giữa các trường học, đối soát liên thông Bộ GDĐT, phân vùng mạng VLAN và kiểm tra nhật ký bất biến."
         actions={
-          <div className="flex flex-wrap gap-2 p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+          <div className="flex flex-wrap gap-2 p-2 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
             <button
               type="button"
               onClick={simulateMalwareQuarantine}
-              className="px-3 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
             >
               Kiểm thử chặn tệp giả mạo (.exe)
             </button>
             <button
               type="button"
               onClick={simulateTenantSpoofing}
-              className="px-3 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer"
             >
               Kiểm thử chặn giả mạo trường
             </button>
             <button
               type="button"
               onClick={simulateDbaTamperWorm}
-              className="px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
             >
               Kiểm thử khóa chống xóa nhật ký
             </button>
@@ -1262,7 +1262,7 @@ export function AdminArchitectureAndSecurityPanel({
                   <button
                     type="button"
                     onClick={runMoetRecon}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Đối soát CSDL ngành
@@ -1317,7 +1317,7 @@ export function AdminArchitectureAndSecurityPanel({
                           <button
                             type="button"
                             onClick={() => replayDlq(ev.event_id)}
-                            className="px-3 py-1 rounded-lg bg-[#D97706] hover:bg-[#B45309] border-2 border-[#92400E] text-white font-bold cursor-pointer"
+                            className="px-3 py-1 rounded-lg bg-[#D97706] hover:bg-[#B45309] border border-[#92400E] text-white font-bold cursor-pointer"
                           >
                             Đồng bộ lại
                           </button>
@@ -1339,7 +1339,7 @@ export function AdminArchitectureAndSecurityPanel({
                   <button
                     type="button"
                     onClick={runDrDrill}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                   >
                     Diễn tập khôi phục DR
                   </button>

@@ -552,7 +552,7 @@ export function GmailFeedbackPortalPanel({
                 type="button"
                 onClick={handleManualRefresh}
                 disabled={refreshingInbox}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshingInbox ? "animate-spin" : ""}`} />
                 {refreshingInbox ? "Đang đồng bộ..." : "Làm mới hộp thư"}
@@ -611,7 +611,7 @@ export function GmailFeedbackPortalPanel({
 
           {/* CẢNH BÁO RÕ RÀNG NẾU CHƯA GẮN MẬT KHẨU ỨNG DỤNG GOOGLE 16 KÝ TỰ */}
           {(!myCfg?.is_active || !myCfg?.smtp_live_ready) && staffTab === "INBOX" && (
-            <div className="p-4 rounded-xl bg-[#FEF3C7] border-2 border-[#F59E0B] flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 rounded-xl bg-[#FEF3C7] border border-[#F59E0B] flex flex-wrap items-center justify-between gap-3">
               <div className="text-xs text-[#92400E] space-y-1 max-w-3xl">
                 <strong className="text-sm flex items-center gap-1.5 text-[#78350F]">
                   <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
@@ -629,7 +629,7 @@ export function GmailFeedbackPortalPanel({
               <button
                 type="button"
                 onClick={() => setStaffTab("GMAIL_SETUP")}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer shrink-0"
               >
                 <KeyRound className="w-3.5 h-3.5" />
                 Nhập Mật khẩu ứng dụng 16 ký tự ngay
@@ -647,7 +647,7 @@ export function GmailFeedbackPortalPanel({
                   moduleTag="M1.1 · M1.2 · SMTP"
                 >
                   <form onSubmit={(e) => handleSaveGmailConfig(e, false)} className="space-y-4">
-                    <div className="p-3.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="text-sm font-bold text-[#0369A1]">
                           Hiển thị tên &amp; Gmail cho Học sinh, Phụ huynh lựa chọn
@@ -662,7 +662,7 @@ export function GmailFeedbackPortalPanel({
                           isSetupDirtyRef.current = true;
                           setIsActive((v) => !v);
                         }}
-                        className={`px-4 py-2 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                        className={`px-4 py-2 rounded-lg text-xs font-bold border cursor-pointer ${
                           isActive
                             ? "bg-[#059669] border-[#065F46] text-white"
                             : "bg-white border-slate-300 text-slate-700"
@@ -686,7 +686,7 @@ export function GmailFeedbackPortalPanel({
                             setGmailAddress(e.target.value);
                           }}
                           placeholder="VD: hoa2282005hhh@gmail.com"
-                          className="w-full px-3.5 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                          className="w-full px-3.5 py-2 text-sm font-mono border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
 
@@ -703,14 +703,14 @@ export function GmailFeedbackPortalPanel({
                             setDisplayTitle(e.target.value);
                           }}
                           placeholder="VD: Hiệu trưởng — Tiếp nhận góp ý chất lượng giảng dạy & cơ sở vật chất"
-                          className="w-full px-3.5 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                          className="w-full px-3.5 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
                     </div>
 
                     {/* KHUNG BẮT BUỘC CHÚ Ý: GOOGLE APP PASSWORD 16 KÝ TỰ ĐỂ BẮN SMTP THẬT */}
                     <div
-                      className={`p-4 rounded-xl border-2 space-y-3 ${
+                      className={`p-4 rounded-xl border space-y-3 ${
                         myCfg?.smtp_live_ready
                           ? "bg-[#ECFDF5]/60 border-[#34D399]"
                           : "bg-[#FFFBEB] border-[#F59E0B]"
@@ -777,7 +777,7 @@ export function GmailFeedbackPortalPanel({
                             ? "•••••••••••••••• (Đã lưu — Để trống nếu giữ nguyên hoặc nhập mã 16 ký tự mới để thay)"
                             : "Dán mã 16 chữ cái từ Google App Passwords vào đây (VD: abcd efgh ijkl mnop)"
                         }
-                        className="w-full px-3.5 py-2.5 text-xs font-mono border-2 border-[#3898EC] rounded-lg bg-white"
+                        className="w-full px-3.5 py-2.5 text-xs font-mono border border-[#3898EC] rounded-lg bg-white"
                       />
 
                       <label className="flex items-center gap-2 text-xs font-medium text-slate-700 pt-0.5 cursor-pointer">
@@ -796,12 +796,12 @@ export function GmailFeedbackPortalPanel({
                       </label>
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="submit"
                           disabled={savingConfig}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                         >
                           <MailCheck className="w-4 h-4" />
                           {savingConfig ? "Đang xác thực & lưu..." : "Lưu & Kích hoạt Gmail"}
@@ -811,7 +811,7 @@ export function GmailFeedbackPortalPanel({
                           type="button"
                           disabled={testingSmtp || !myCfg?.gmail_address}
                           onClick={handleTestSmtp}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-50"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {testingSmtp ? "Đang gửi thử..." : "Gửi Email kiểm thử về Gmail của tôi"}
@@ -823,7 +823,7 @@ export function GmailFeedbackPortalPanel({
                           type="button"
                           disabled={savingConfig}
                           onClick={(e) => handleSaveGmailConfig(e as any, true)}
-                          className="px-3 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                         >
                           Gỡ App Password
                         </button>
@@ -840,7 +840,7 @@ export function GmailFeedbackPortalPanel({
                   subtitle="Giao diện thẻ lựa chọn người nhận mà Học sinh và Phụ huynh nhìn thấy"
                 >
                   <div
-                    className={`p-4 rounded-xl border-2 space-y-2 ${
+                    className={`p-4 rounded-xl border space-y-2 ${
                       isActive ? "border-[#2584DB] bg-[#EEF7FF]" : "border-dashed border-slate-300 bg-slate-50 opacity-65"
                     }`}
                   >
@@ -857,7 +857,7 @@ export function GmailFeedbackPortalPanel({
                     </div>
                     <div className="text-xs text-slate-700">{displayTitle || "Tiếp nhận phản ánh"}</div>
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border-2 border-[#3898EC] font-mono text-xs font-bold text-[#0369A1]">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border border-[#3898EC] font-mono text-xs font-bold text-[#0369A1]">
                         <Mail className="w-3.5 h-3.5 text-[#2584DB]" />
                         {gmailAddress || "chua-nhap-gmail@gmail.com"}
                       </span>
@@ -920,7 +920,7 @@ export function GmailFeedbackPortalPanel({
                       <button
                         type="button"
                         onClick={() => setThreadScopeFilter("FOR_ME")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                           threadScopeFilter === "FOR_ME"
                             ? "bg-[#2584DB] border-[#1B70C0] text-white"
                             : "bg-white border-slate-300 text-slate-700"
@@ -931,7 +931,7 @@ export function GmailFeedbackPortalPanel({
                       <button
                         type="button"
                         onClick={() => setThreadScopeFilter("ALL_SCHOOL")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                           threadScopeFilter === "ALL_SCHOOL"
                             ? "bg-[#2584DB] border-[#1B70C0] text-white"
                             : "bg-white border-slate-300 text-slate-700"
@@ -985,7 +985,7 @@ export function GmailFeedbackPortalPanel({
                     return (
                       <div
                         key={t.thread_id}
-                        className="p-5 rounded-xl border-2 border-[#DBEAFE] bg-white space-y-3.5 shadow-2xs"
+                        className="p-5 rounded-xl border border-[#DBEAFE] bg-white space-y-3.5 shadow-2xs"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
@@ -1035,7 +1035,7 @@ export function GmailFeedbackPortalPanel({
                             </div>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] text-xs space-y-1">
+                          <div className="p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] text-xs space-y-1">
                             <div className="font-bold text-[#0369A1] flex items-center gap-1.5">
                               <Mail className="w-3.5 h-3.5 text-[#2584DB]" />
                               <span>Mail nhận phản hồi:</span>
@@ -1102,7 +1102,7 @@ export function GmailFeedbackPortalPanel({
                                   }));
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                             >
                               <MessageSquareReply className="w-3.5 h-3.5" />
                               {(t.replies || []).length > 0
@@ -1115,7 +1115,7 @@ export function GmailFeedbackPortalPanel({
                                 type="button"
                                 disabled={resendingThreadId === t.thread_id}
                                 onClick={() => handleResendThreadSmtp(t)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#059669] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#059669] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-xs font-bold cursor-pointer"
                               >
                                 <RotateCw
                                   className={`w-3.5 h-3.5 ${resendingThreadId === t.thread_id ? "animate-spin" : ""}`}
@@ -1132,14 +1132,14 @@ export function GmailFeedbackPortalPanel({
                               })}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               Mở Gmail Web trả lời trực tiếp
                             </a>
                           </div>
                         ) : (
-                          <div className="p-4 rounded-xl bg-[#EEF7FF] border-2 border-[#3898EC] space-y-3">
+                          <div className="p-4 rounded-xl bg-[#EEF7FF] border border-[#3898EC] space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               <span className="font-bold text-[#0369A1]">
                                 Gửi thư phản hồi từ Gmail{" "}
@@ -1169,7 +1169,7 @@ export function GmailFeedbackPortalPanel({
                                 setReplyDrafts((prev) => ({ ...prev, [t.thread_id]: e.target.value }))
                               }
                               placeholder="Nhập nội dung phản hồi chi tiết gửi về email của Phụ huynh / Học sinh..."
-                              className="w-full p-3 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-xl bg-white"
+                              className="w-full p-3 text-sm border border-slate-300 focus:border-[#2584DB] rounded-xl bg-white"
                             />
 
                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1191,7 +1191,7 @@ export function GmailFeedbackPortalPanel({
                                 <button
                                   type="button"
                                   onClick={() => setActiveReplyThreadId(null)}
-                                  className="px-3.5 py-2 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                                 >
                                   Hủy
                                 </button>
@@ -1204,7 +1204,7 @@ export function GmailFeedbackPortalPanel({
                                   })}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                   Gửi qua cửa sổ Gmail Web
@@ -1214,7 +1214,7 @@ export function GmailFeedbackPortalPanel({
                                   type="button"
                                   disabled={sendingReplyThreadId === t.thread_id}
                                   onClick={() => handleSendReplyToMail(t)}
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                                 >
                                   <Send className="w-3.5 h-3.5" />
                                   {sendingReplyThreadId === t.thread_id
@@ -1257,7 +1257,7 @@ export function GmailFeedbackPortalPanel({
           />
 
           {!anySchoolSmtpReady && (
-            <div className="p-3.5 rounded-xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-xs text-[#92400E] flex items-start gap-2.5">
+            <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#F59E0B] text-xs text-[#92400E] flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <strong>Lưu ý kết nối Gmail thật:</strong> Hiệu trưởng / Giáo viên hiện đã điền địa chỉ Gmail nhưng{" "}
@@ -1277,7 +1277,7 @@ export function GmailFeedbackPortalPanel({
             >
               <div className="space-y-4">
                 {/* Bộ lọc nhanh nhóm Hiệu trưởng / Giáo viên */}
-                <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="p-2.5 rounded-xl bg-[#EEF7FF] border border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {(
                       [
@@ -1290,7 +1290,7 @@ export function GmailFeedbackPortalPanel({
                         key={grp.id}
                         type="button"
                         onClick={() => setRecipientGroupFilter(grp.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
                           recipientGroupFilter === grp.id
                             ? "bg-[#2584DB] border-[#1B70C0] text-white"
                             : "bg-white border-slate-300 text-slate-800 hover:border-[#3898EC]"
@@ -1306,7 +1306,7 @@ export function GmailFeedbackPortalPanel({
                     value={recipientSearch}
                     onChange={(e) => setRecipientSearch(e.target.value)}
                     placeholder="Tìm tên thầy cô, môn dạy, địa chỉ Gmail..."
-                    className="px-3 py-1.5 text-xs border-2 border-slate-300 rounded-lg bg-white min-w-[240px]"
+                    className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white min-w-[240px]"
                   />
                 </div>
 
@@ -1327,7 +1327,7 @@ export function GmailFeedbackPortalPanel({
                           type="button"
                           data-card-btn="true"
                           onClick={() => setSelectedRecipientId(rec.user_id)}
-                          className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+                          className={`text-left p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
                             isSelected
                               ? "border-[#2584DB] bg-[#E6F3FE] shadow-xs"
                               : "border-slate-200 bg-white hover:border-[#3898EC] hover:bg-[#F8FBFF]"
@@ -1356,7 +1356,7 @@ export function GmailFeedbackPortalPanel({
                               </div>
 
                               <span
-                                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
                                   isSelected
                                     ? "bg-[#2584DB] border-[#1B70C0] text-white"
                                     : "bg-white border-slate-300 text-transparent"
@@ -1372,7 +1372,7 @@ export function GmailFeedbackPortalPanel({
                           {/* DÒNG MAIL BÊN DƯỚI TÊN — NỔI BẬT RÕ RÀNG */}
                           <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border-2 font-mono text-xs font-bold ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border font-mono text-xs font-bold ${
                                 isSelected
                                   ? "bg-white border-[#2584DB] text-[#0369A1]"
                                   : "bg-[#F0F9FF] border-[#BAE6FD] text-[#0369A1]"
@@ -1401,7 +1401,7 @@ export function GmailFeedbackPortalPanel({
                 {/* Biểu mẫu nhập nội dung phản ánh & địa chỉ Mail nhận phản hồi */}
                 <form
                   onSubmit={handleSubmitFeedback}
-                  className="mt-4 pt-5 border-t-2 border-[#DBEAFE] space-y-4"
+                  className="mt-4 pt-5 border- border-[#DBEAFE] space-y-4"
                 >
                   <div className="text-sm font-bold text-[#0369A1] flex flex-wrap items-center gap-2">
                     <UserCheck className="w-4 h-4 text-[#2584DB]" />
@@ -1424,7 +1424,7 @@ export function GmailFeedbackPortalPanel({
                         value={senderReplyEmail}
                         onChange={(e) => setSenderReplyEmail(e.target.value)}
                         placeholder="Nhập chính xác Gmail của bạn..."
-                        className="w-full px-3 py-2 text-sm font-mono border-2 border-[#3898EC] rounded-lg bg-white"
+                        className="w-full px-3 py-2 text-sm font-mono border border-[#3898EC] rounded-lg bg-white"
                       />
                     </div>
 
@@ -1433,7 +1433,7 @@ export function GmailFeedbackPortalPanel({
                       <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value)}
-                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                       >
                         {Object.entries(FEEDBACK_CATEGORIES).map(([code, label]) => (
                           <option key={code} value={code}>
@@ -1449,7 +1449,7 @@ export function GmailFeedbackPortalPanel({
                         <select
                           value={selectedStudentId}
                           onChange={(e) => setSelectedStudentId(e.target.value)}
-                          className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-medium"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium"
                         >
                           {linkedStudents.map((stu: any) => (
                             <option key={stu.student_id} value={stu.student_id}>
@@ -1469,7 +1469,7 @@ export function GmailFeedbackPortalPanel({
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="VD: Góp ý về lịch học buổi chiều / Trao đổi tình hình học tập của con..."
-                      className="w-full px-3.5 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                     />
                   </div>
 
@@ -1481,11 +1481,11 @@ export function GmailFeedbackPortalPanel({
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="Nhập nội dung phản ánh, kiến nghị hoặc câu hỏi gửi tới Thầy/Cô / Hiệu trưởng..."
-                      className="w-full p-3.5 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-xl bg-white"
+                      className="w-full p-3.5 text-sm border border-slate-300 focus:border-[#2584DB] rounded-xl bg-white"
                     />
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                  <div className="p-2.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-slate-700">
                       Thư trả lời từ Giáo viên / Hiệu trưởng sẽ được gửi thẳng về:{" "}
                       <strong className="font-mono text-[#0369A1]">{senderReplyEmail || "..."}</strong>
@@ -1501,7 +1501,7 @@ export function GmailFeedbackPortalPanel({
                           })}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           Soạn thẳng bằng Gmail Web
@@ -1511,7 +1511,7 @@ export function GmailFeedbackPortalPanel({
                       <button
                         type="submit"
                         disabled={submittingThread || !selectedRecipient}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                       >
                         <Send className="w-4 h-4" />
                         {submittingThread
@@ -1538,7 +1538,7 @@ export function GmailFeedbackPortalPanel({
                     type="button"
                     onClick={handleManualRefresh}
                     disabled={refreshingInbox}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${refreshingInbox ? "animate-spin" : ""}`} />
                     Kiểm tra phản hồi mới
@@ -1547,7 +1547,7 @@ export function GmailFeedbackPortalPanel({
                   <button
                     type="button"
                     onClick={() => setSenderTab("COMPOSE")}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                   >
                     <Inbox className="w-3.5 h-3.5" />
                     Soạn phản ánh mới
@@ -1569,7 +1569,7 @@ export function GmailFeedbackPortalPanel({
                     return (
                       <div
                         key={t.thread_id}
-                        className="p-5 rounded-xl border-2 border-[#DBEAFE] bg-white space-y-3 shadow-2xs"
+                        className="p-5 rounded-xl border border-[#DBEAFE] bg-white space-y-3 shadow-2xs"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
@@ -1615,7 +1615,7 @@ export function GmailFeedbackPortalPanel({
                             <span>{t.outbound_mail_note}</span>
                           </div>
                         ) : (
-                          <div className="p-3.5 rounded-xl bg-[#FFFBEB] border-2 border-[#F59E0B] space-y-2.5 text-xs">
+                          <div className="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#F59E0B] space-y-2.5 text-xs">
                             <div className="font-bold text-[#92400E] flex items-start gap-2">
                               <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
                               <span>
@@ -1637,14 +1637,14 @@ export function GmailFeedbackPortalPanel({
                                     [t.thread_id]: e.target.value,
                                   }))
                                 }
-                                className="px-2.5 py-1.5 text-xs font-mono border-2 border-[#3898EC] rounded-lg bg-white min-w-[230px]"
+                                className="px-2.5 py-1.5 text-xs font-mono border border-[#3898EC] rounded-lg bg-white min-w-[230px]"
                               />
 
                               <button
                                 type="button"
                                 disabled={resendingThreadId === t.thread_id}
                                 onClick={() => handleResendThreadSmtp(t)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                               >
                                 <RotateCw
                                   className={`w-3.5 h-3.5 ${resendingThreadId === t.thread_id ? "animate-spin" : ""}`}
@@ -1662,7 +1662,7 @@ export function GmailFeedbackPortalPanel({
                                 })}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 Gửi thẳng qua cửa sổ Gmail Web
@@ -1676,7 +1676,7 @@ export function GmailFeedbackPortalPanel({
                             {(t.replies || []).map((rp: any) => (
                               <div
                                 key={rp.reply_id}
-                                className="p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#6EE7B7] space-y-1.5"
+                                className="p-4 rounded-xl bg-[#ECFDF5] border border-[#6EE7B7] space-y-1.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                                   <span className="font-bold text-[#065F46] flex items-center gap-1.5">

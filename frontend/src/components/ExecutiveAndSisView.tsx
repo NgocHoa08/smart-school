@@ -341,7 +341,7 @@ export function SchoolTeachersDirectorySection({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#E0F2FE] border border-[#38BDF8] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#075985]">Tổng cán bộ & giáo viên</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#0369A1]">{allStaff.length}</span>
@@ -350,7 +350,7 @@ export function SchoolTeachersDirectorySection({
           <div className="mt-2 text-xs font-semibold text-[#075985]">Đồng bộ định danh công vụ & phân quyền RBAC</div>
         </div>
 
-        <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#EEF2FF] border border-[#818CF8] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#3730A3]">Giáo viên trực tiếp giảng dạy</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#312E81]">{teachingStaffCount}</span>
@@ -361,7 +361,7 @@ export function SchoolTeachersDirectorySection({
           </div>
         </div>
 
-        <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#D1FAE5] border border-[#34D399] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#065F46]">Giáo viên chủ nhiệm lớp</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#064E3B]">{homeroomCount}</span>
@@ -370,7 +370,7 @@ export function SchoolTeachersDirectorySection({
           <div className="mt-2 text-xs font-semibold text-[#065F46]">Phụ trách ký xác nhận Học bạ số Bước 2</div>
         </div>
 
-        <div className="bg-[#F3E8FF] border-2 border-[#A78BFA] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#F3E8FF] border border-[#A78BFA] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#5B21B6]">Chuẩn năng lực số & AI</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#4C1D95]">
@@ -392,7 +392,7 @@ export function SchoolTeachersDirectorySection({
             <button
               type="button"
               onClick={() => setShowAddForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               {showAddForm ? "Đóng biểu mẫu" : "Thêm giáo viên mới"}
@@ -498,14 +498,14 @@ export function SchoolTeachersDirectorySection({
               <div className="inline-flex items-center gap-2 p-1.5 rounded-xl bg-[#E6F3FE] border border-[#93C5FD]">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   Lưu hồ sơ giáo viên
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowAddForm(false)}
-                  className="px-3 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -601,14 +601,14 @@ export function SchoolTeachersDirectorySection({
               <div className="inline-flex items-center gap-2 p-1.5 rounded-xl bg-[#E6F3FE] border border-[#93C5FD]">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   Lưu cập nhật
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingStaffId(null)}
-                  className="px-3 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Hủy
                 </button>
@@ -704,7 +704,7 @@ export function SchoolTeachersDirectorySection({
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold border-2 shadow-2xs ${getRoleBadgeClasses(
+                          className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold border shadow-2xs ${getRoleBadgeClasses(
                             st.primary_role
                           )}`}
                         >
@@ -764,18 +764,18 @@ export function SchoolTeachersDirectorySection({
                       {canManageStaff && (
                         <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100">
                           {isConfirmingDel ? (
-                            <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
+                            <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5]">
                               <button
                                 type="button"
                                 onClick={() => handleDeleteStaff(st)}
-                                className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                               >
                                 Xác nhận xóa
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteStaffId(null)}
-                                className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                               >
                                 Hủy
                               </button>
@@ -785,7 +785,7 @@ export function SchoolTeachersDirectorySection({
                               <button
                                 type="button"
                                 onClick={() => startEditStaff(st)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                               >
                                 <Pencil className="w-3 h-3" />
                                 Sửa
@@ -794,7 +794,7 @@ export function SchoolTeachersDirectorySection({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteStaffId(st.user_id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   Xóa
@@ -1282,7 +1282,7 @@ export function SchoolStudentsDirectorySection({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#E0F2FE] border border-[#38BDF8] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#075985]">Tổng số học sinh toàn trường</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#0369A1]">{allStudents.length}</span>
@@ -1291,7 +1291,7 @@ export function SchoolStudentsDirectorySection({
           <div className="mt-2 text-xs font-semibold text-[#075985]">Hồ sơ gốc SSoT đồng bộ Sổ điểm & LMS</div>
         </div>
 
-        <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#EEF2FF] border border-[#818CF8] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#3730A3]">Quy mô lớp học hoạt động</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#312E81]">{(sisData?.classes || []).length}</span>
@@ -1302,7 +1302,7 @@ export function SchoolStudentsDirectorySection({
           </div>
         </div>
 
-        <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#D1FAE5] border border-[#34D399] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#065F46]">Hồ sơ Bố · Mẹ &amp; Phụ huynh</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#064E3B]">{guardianLinkedCount}</span>
@@ -1311,7 +1311,7 @@ export function SchoolStudentsDirectorySection({
           <div className="mt-2 text-xs font-semibold text-[#065F46]">Nhận thông báo chuyên cần, học phí & y tế</div>
         </div>
 
-        <div className="bg-[#FEF3C7] border-2 border-[#FBBF24] rounded-xl p-4 shadow-2xs">
+        <div className="bg-[#FEF3C7] border border-[#FBBF24] rounded-xl p-4 shadow-2xs">
           <div className="text-xs font-bold text-[#92400E]">Diện chính sách miễn giảm</div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-extrabold font-mono text-[#78350F]">{policyExemptCount}</span>
@@ -1331,7 +1331,7 @@ export function SchoolStudentsDirectorySection({
             <button
               type="button"
               onClick={() => setShowEnrollForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               {showEnrollForm ? "Đóng biểu mẫu" : "Tiếp nhận học sinh mới"}
@@ -1563,13 +1563,13 @@ export function SchoolStudentsDirectorySection({
                 <button
                   type="button"
                   onClick={() => setShowEnrollForm(false)}
-                  className="px-3.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   Lưu tiếp nhận học sinh & gia đình
                 </button>
@@ -1800,13 +1800,13 @@ export function SchoolStudentsDirectorySection({
                 <button
                   type="button"
                   onClick={() => setEditingStudentId(null)}
-                  className="px-3.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   Lưu cập nhật học sinh & Bố Mẹ
                 </button>
@@ -1994,7 +1994,7 @@ export function SchoolStudentsDirectorySection({
                               e.stopPropagation();
                               startEditStudent(st);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                             Bổ sung Bố · Mẹ
@@ -2036,18 +2036,18 @@ export function SchoolStudentsDirectorySection({
                         className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100"
                       >
                         {isConfirmingDel ? (
-                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
+                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5]">
                             <button
                               type="button"
                               onClick={() => handleDeleteStudent(st)}
-                              className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                             >
                               Xác nhận xóa
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteStudentId(null)}
-                              className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                             >
                               Hủy
                             </button>
@@ -2057,7 +2057,7 @@ export function SchoolStudentsDirectorySection({
                             <button
                               type="button"
                               onClick={() => setViewingStudentId(st.student_id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               Hồ sơ
@@ -2067,7 +2067,7 @@ export function SchoolStudentsDirectorySection({
                                 <button
                                   type="button"
                                   onClick={() => startEditStudent(st)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                                 >
                                   <Pencil className="w-3 h-3" />
                                   Sửa
@@ -2075,7 +2075,7 @@ export function SchoolStudentsDirectorySection({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteStudentId(st.student_id)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                   Xóa
@@ -2111,9 +2111,9 @@ export function SchoolStudentsDirectorySection({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-2xl border-2 border-[#7DD3FC] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+              className="bg-white rounded-2xl border border-[#7DD3FC] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="px-5 py-4 bg-[#EEF7FF] border-b-2 border-[#BAE6FD] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 py-4 bg-[#EEF7FF] border- border-[#BAE6FD] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-xl bg-[#2584DB] text-white flex items-center justify-center font-bold text-base shrink-0">
                     <GraduationCap className="w-6 h-6" />
@@ -2137,7 +2137,7 @@ export function SchoolStudentsDirectorySection({
                     <button
                       type="button"
                       onClick={() => startEditStudent(viewingStudent)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       Chỉnh sửa hồ sơ &amp; Bố Mẹ
@@ -2146,7 +2146,7 @@ export function SchoolStudentsDirectorySection({
                   <button
                     type="button"
                     onClick={() => setViewingStudentId(null)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                     Đóng
@@ -2227,7 +2227,7 @@ export function SchoolStudentsDirectorySection({
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Thẻ Thông tin Bố */}
-                    <div className="p-4 rounded-2xl bg-[#F0F9FF] border-2 border-[#7DD3FC] space-y-2.5">
+                    <div className="p-4 rounded-2xl bg-[#F0F9FF] border border-[#7DD3FC] space-y-2.5">
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#BAE6FD]">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#2584DB] text-white text-xs font-bold">
                           Thông tin Bố
@@ -2266,7 +2266,7 @@ export function SchoolStudentsDirectorySection({
                     </div>
 
                     {/* Thẻ Thông tin Mẹ */}
-                    <div className="p-4 rounded-2xl bg-[#ECFDF5]/80 border-2 border-[#6EE7B7] space-y-2.5">
+                    <div className="p-4 rounded-2xl bg-[#ECFDF5]/80 border border-[#6EE7B7] space-y-2.5">
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#A7F3D0]">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#059669] text-white text-xs font-bold">
                           Thông tin Mẹ
@@ -2601,7 +2601,7 @@ export function ExecutivePortalPanel({
               type="button"
               data-card-btn="true"
               onClick={() => setExecTab("TEACHERS")}
-              className="text-left bg-white hover:bg-[#F5FAFF] border-2 border-[#93C5FD] hover:border-[#2584DB] rounded-xl p-4 transition-colors cursor-pointer group shadow-2xs"
+              className="text-left bg-white hover:bg-[#F5FAFF] border border-[#93C5FD] hover:border-[#2584DB] rounded-xl p-4 transition-colors cursor-pointer group shadow-2xs"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-600">Đội ngũ Giáo viên & Cán bộ</span>
@@ -2620,7 +2620,7 @@ export function ExecutivePortalPanel({
               type="button"
               data-card-btn="true"
               onClick={() => setExecTab("STUDENTS")}
-              className="text-left bg-white hover:bg-[#F5FAFF] border-2 border-[#93C5FD] hover:border-[#2584DB] rounded-xl p-4 transition-colors cursor-pointer group shadow-2xs"
+              className="text-left bg-white hover:bg-[#F5FAFF] border border-[#93C5FD] hover:border-[#2584DB] rounded-xl p-4 transition-colors cursor-pointer group shadow-2xs"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-600">Danh sách Học sinh toàn trường</span>
@@ -2732,7 +2732,7 @@ export function ExecutivePortalPanel({
                   {pendingBghMaterials.map((m: any) => (
                     <div
                       key={m.material_id}
-                      className="p-4 rounded-xl border-2 border-[#BAE6FD] bg-white flex flex-col justify-between gap-3"
+                      className="p-4 rounded-xl border border-[#BAE6FD] bg-white flex flex-col justify-between gap-3"
                     >
                       <div>
                         <StatusBadge code="BGH_APPROVAL_PENDING" />
@@ -2743,7 +2743,7 @@ export function ExecutivePortalPanel({
                         <button
                           type="button"
                           onClick={() => approveMaterial(m.material_id)}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                         >
                           Duyệt phát hành học liệu
                         </button>
@@ -2754,7 +2754,7 @@ export function ExecutivePortalPanel({
                   {pendingUnlockReqs.map((u: any) => (
                     <div
                       key={u.unlock_id}
-                      className="p-4 rounded-xl border-2 border-[#FCD34D] bg-[#FFFBEB]/80 flex flex-col justify-between gap-3"
+                      className="p-4 rounded-xl border border-[#FCD34D] bg-[#FFFBEB]/80 flex flex-col justify-between gap-3"
                     >
                       <div>
                         <StatusBadge code="PENDING" customLabel="Phiếu xin mở khóa sổ điểm" />
@@ -2769,14 +2769,14 @@ export function ExecutivePortalPanel({
                         <button
                           type="button"
                           onClick={() => reviewUnlock(u.unlock_id, "APPROVED")}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                         >
                           Duyệt mở khóa
                         </button>
                         <button
                           type="button"
                           onClick={() => reviewUnlock(u.unlock_id, "REJECTED")}
-                          className="px-3.5 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                         >
                           Từ chối
                         </button>
@@ -2787,7 +2787,7 @@ export function ExecutivePortalPanel({
                   {pendingStep3.map((t: any) => (
                     <div
                       key={t.transcript_id}
-                      className="p-4 rounded-xl border-2 border-[#BAE6FD] bg-white flex flex-col justify-between gap-3"
+                      className="p-4 rounded-xl border border-[#BAE6FD] bg-white flex flex-col justify-between gap-3"
                     >
                       <div>
                         <StatusBadge code="HOMEROOM_SIGNED" />
@@ -2802,7 +2802,7 @@ export function ExecutivePortalPanel({
                         <button
                           type="button"
                           onClick={() => signStep(t.transcript_id, 3)}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                         >
                           Ký duyệt Hiệu trưởng (Bước 3)
                         </button>
@@ -2813,7 +2813,7 @@ export function ExecutivePortalPanel({
                   {pendingStep4.map((t: any) => (
                     <div
                       key={t.transcript_id}
-                      className="p-4 rounded-xl border-2 border-[#6EE7B7] bg-white flex flex-col justify-between gap-3"
+                      className="p-4 rounded-xl border border-[#6EE7B7] bg-white flex flex-col justify-between gap-3"
                     >
                       <div>
                         <StatusBadge code="PRINCIPAL_SIGNED" />
@@ -2828,7 +2828,7 @@ export function ExecutivePortalPanel({
                         <button
                           type="button"
                           onClick={() => signStep(t.transcript_id, 4)}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                         >
                           Đóng dấu số nhà trường (Bước 4)
                         </button>
@@ -2863,7 +2863,7 @@ export function ExecutivePortalPanel({
                     });
                     setShowAddTaskForm((v) => !v);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {showAddTaskForm ? "Đóng biểu mẫu" : "Thêm nhiệm vụ mới"}
@@ -3047,7 +3047,7 @@ export function ExecutivePortalPanel({
                   </div>
                   <button
                     type="submit"
-                    className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                   >
                     Lưu
                   </button>
@@ -3057,7 +3057,7 @@ export function ExecutivePortalPanel({
                       setShowAddTaskForm(false);
                       setEditingTaskId(null);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                   >
                     Hủy
                   </button>
@@ -3138,7 +3138,7 @@ export function ExecutivePortalPanel({
                           {canBghApprove && (
                             <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100">
                               {isConfirmDel ? (
-                                <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
+                                <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border border-[#FCA5A5]">
                                   <button
                                     type="button"
                                     onClick={async () => {
@@ -3164,14 +3164,14 @@ export function ExecutivePortalPanel({
                                         notify(err.message, true);
                                       }
                                     }}
-                                    className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border border-[#991B1B] text-white text-xs font-bold cursor-pointer"
                                   >
                                     Xác nhận
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteTaskId(null)}
-                                    className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                                   >
                                     Hủy
                                   </button>
@@ -3195,7 +3195,7 @@ export function ExecutivePortalPanel({
                                         status: t.status || "ON_TRACK",
                                       });
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                                   >
                                     <Pencil className="w-3 h-3" />
                                     Sửa
@@ -3203,7 +3203,7 @@ export function ExecutivePortalPanel({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteTaskId(t.task_id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                     Xóa
@@ -3690,14 +3690,14 @@ export function SisGradebookTranscriptPanel({
                     <button
                       type="button"
                       onClick={() => handleAcceptProposed(p.proposal_id)}
-                      className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white font-bold cursor-pointer"
+                      className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white font-bold cursor-pointer"
                     >
                       Duyệt vào sổ
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRejectProposed(p.proposal_id)}
-                      className="px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] font-bold cursor-pointer"
                     >
                       Bỏ qua
                     </button>
@@ -3717,7 +3717,7 @@ export function SisGradebookTranscriptPanel({
                 <button
                   type="button"
                   onClick={() => handleLockClassTerm(filterClassId || sisData.classes[0].class_id)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   Khóa sổ kỳ
@@ -3881,14 +3881,14 @@ export function SisGradebookTranscriptPanel({
                                     <button
                                       type="button"
                                       onClick={() => handleSaveScore(g.entry_id)}
-                                      className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                                      className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white text-xs font-bold cursor-pointer"
                                     >
                                       Lưu điểm
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setEditingEntryId(null)}
-                                      className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
                                     >
                                       Hủy
                                     </button>
@@ -3898,7 +3898,7 @@ export function SisGradebookTranscriptPanel({
                                     <button
                                       type="button"
                                       onClick={() => startEditingRow(g)}
-                                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
                                     >
                                       <Pencil className="w-3 h-3" />
                                       Cập nhật điểm
@@ -3913,7 +3913,7 @@ export function SisGradebookTranscriptPanel({
                                     <button
                                       type="button"
                                       onClick={() => handleRequestUnlock(g.entry_id)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] text-xs font-bold cursor-pointer"
                                     >
                                       <Unlock className="w-3 h-3" />
                                       Xin mở khóa
@@ -3944,7 +3944,7 @@ export function SisGradebookTranscriptPanel({
               <button
                 type="button"
                 onClick={handleGenerateTranscripts}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
                 Khởi tạo Học bạ từ Sổ điểm
@@ -4064,7 +4064,7 @@ export function SisGradebookTranscriptPanel({
                       <div
                         className={`p-3.5 rounded-xl border ${
                           mySignableSubjectsStep1.length > 0
-                            ? "bg-[#EEF7FF] border-2 border-[#3898EC]"
+                            ? "bg-[#EEF7FF] border border-[#3898EC]"
                             : "bg-slate-50 border-slate-200/80"
                         }`}
                       >
@@ -4087,7 +4087,7 @@ export function SisGradebookTranscriptPanel({
                                 key={sub}
                                 type="button"
                                 onClick={() => handleSignStep(t.transcript_id, 1, sub)}
-                                className="px-3 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white font-bold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white font-bold cursor-pointer"
                               >
                                 Ký {SUBJECT_NAMES[sub] || sub}
                               </button>
@@ -4099,7 +4099,7 @@ export function SisGradebookTranscriptPanel({
                       <div
                         className={`p-3.5 rounded-xl border ${
                           canSignThisClassStep2
-                            ? "bg-[#EEF7FF] border-2 border-[#3898EC]"
+                            ? "bg-[#EEF7FF] border border-[#3898EC]"
                             : "bg-slate-50 border-slate-200/80"
                         }`}
                       >
@@ -4114,7 +4114,7 @@ export function SisGradebookTranscriptPanel({
                           <button
                             type="button"
                             onClick={() => handleSignStep(t.transcript_id, 2)}
-                            className="mt-2.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white font-bold cursor-pointer"
+                            className="mt-2.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white font-bold cursor-pointer"
                           >
                             GVCN ký xác nhận
                           </button>
@@ -4124,7 +4124,7 @@ export function SisGradebookTranscriptPanel({
                       <div
                         className={`p-3.5 rounded-xl border ${
                           canSignStep3 && t.status === "HOMEROOM_SIGNED"
-                            ? "bg-[#EEF7FF] border-2 border-[#3898EC]"
+                            ? "bg-[#EEF7FF] border border-[#3898EC]"
                             : "bg-slate-50 border-slate-200/80"
                         }`}
                       >
@@ -4139,7 +4139,7 @@ export function SisGradebookTranscriptPanel({
                           <button
                             type="button"
                             onClick={() => handleSignStep(t.transcript_id, 3)}
-                            className="mt-2.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white font-bold cursor-pointer"
+                            className="mt-2.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white font-bold cursor-pointer"
                           >
                             Hiệu trưởng ký duyệt
                           </button>
@@ -4149,7 +4149,7 @@ export function SisGradebookTranscriptPanel({
                       <div
                         className={`p-3.5 rounded-xl border ${
                           canSignStep4 && t.status === "PRINCIPAL_SIGNED"
-                            ? "bg-[#ECFDF5] border-2 border-[#10B981]"
+                            ? "bg-[#ECFDF5] border border-[#10B981]"
                             : "bg-slate-50 border-slate-200/80"
                         }`}
                       >
@@ -4164,7 +4164,7 @@ export function SisGradebookTranscriptPanel({
                           <button
                             type="button"
                             onClick={() => handleSignStep(t.transcript_id, 4)}
-                            className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white font-bold cursor-pointer"
+                            className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#065F46] text-white font-bold cursor-pointer"
                           >
                             <Stamp className="w-3.5 h-3.5" />
                             Đóng dấu nhà trường
@@ -4174,7 +4174,7 @@ export function SisGradebookTranscriptPanel({
                           <button
                             type="button"
                             onClick={() => handleAmend(t.transcript_id)}
-                            className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] font-bold cursor-pointer"
+                            className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] font-bold cursor-pointer"
                           >
                             <RefreshCw className="w-3 h-3" />
                             Lập phụ lục đính chính v{Number(t.version_no) + 1}

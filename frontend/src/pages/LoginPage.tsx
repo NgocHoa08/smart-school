@@ -141,7 +141,7 @@ export function LoginPage() {
                     setEmail("duc.nm@chuvanan.edu.vn");
                   }
                 }}
-                className={`py-3 px-2 border-b-2 cursor-pointer transition-colors ${
+                className={`py-3 px-2 border- cursor-pointer transition-colors ${
                   mode === tab.id
                     ? "border-[#3898EC] text-[#0284C7] bg-white font-semibold"
                     : "border-transparent text-slate-600 hover:text-slate-900"
@@ -252,7 +252,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="w-full py-2.5 px-4 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               {mode === "SIGN_IN" && <KeyRound className="w-4 h-4" />}
               {mode === "SIGN_UP" && <UserPlus className="w-4 h-4" />}
@@ -287,7 +287,7 @@ export function LoginPage() {
                 data-card-btn="true"
                 disabled={submitting}
                 onClick={() => handleQuickDemoLogin(u.email)}
-                className="text-left p-3 rounded-lg border-2 border-slate-200 hover:border-[#2584DB] hover:bg-[#E0F2FE]/60 transition-colors cursor-pointer disabled:opacity-60"
+                className="text-left p-3 rounded-lg border border-slate-200 hover:border-[#2584DB] hover:bg-[#E0F2FE]/60 transition-colors cursor-pointer disabled:opacity-60"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 rounded">

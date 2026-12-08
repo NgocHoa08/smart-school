@@ -36,13 +36,13 @@ export class OutboxAndExternalConnectorsService {
   }
 
   async listOutboxAndDlq(tx: SqlClient) {
-    const events = await tx.query(
-      `SELECT * FROM public.integration_outbox_events
-       ORDER BY (status = 'DLQ') DESC, created_at DESC LIMIT 50`
-    );
-    const reconciliations = await tx.query(
-      `SELECT * FROM public.integration_reconciliations ORDER BY executed_at DESC LIMIT 10`
-    );
+    const [events, reconciliations] = await Promise.all([
+      tx.query(
+        `SELECT * FROM public.integration_outbox_events
+         ORDER BY (status = 'DLQ') DESC, created_at DESC LIMIT 50`
+      ),
+      tx.query(`SELECT * FROM public.integration_reconciliations ORDER BY executed_at DESC LIMIT 10`),
+    ]);
     return {
       events: events.rows,
       dlqItems: events.rows.filter((e: any) => e.status === "DLQ"),
@@ -97,12 +97,14 @@ export class OutboxAndExternalConnectorsService {
    * M6.4a — Job Đối soát định kỳ 100% giữa Học bạ số đã phát hành tại trường và CSDL ngành GDĐT
    */
   async runMoetReconciliation(tx: SqlClient, schoolId: string) {
-    const issuedTranscripts = await tx.query<{ c: number }>(
-      `SELECT count(*)::int AS c FROM public.transcript_packages WHERE status = 'ISSUED_LOCKED'`
-    );
-    const dlqRemaining = await tx.query<{ c: number }>(
-      `SELECT count(*)::int AS c FROM public.integration_outbox_events WHERE target_connector = 'MOET_CSDL' AND status = 'DLQ'`
-    );
+    const [issuedTranscripts, dlqRemaining] = await Promise.all([
+      tx.query<{ c: number }>(
+        `SELECT count(*)::int AS c FROM public.transcript_packages WHERE status = 'ISSUED_LOCKED'`
+      ),
+      tx.query<{ c: number }>(
+        `SELECT count(*)::int AS c FROM public.integration_outbox_events WHERE target_connector = 'MOET_CSDL' AND status = 'DLQ'`
+      ),
+    ]);
 
     const localTotal = Number(issuedTranscripts.rows[0]?.c ?? 0);
     const discrepancy = Number(dlqRemaining.rows[0]?.c ?? 0);

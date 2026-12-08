@@ -27,7 +27,8 @@ function normalizeUnicodeNfc(val: unknown): unknown {
   return val;
 }
 
-app.use((req, _res, next) => {
+app.use((req, res, next) => {
+  res.setHeader("X-Served-Region", process.env.VERCEL_REGION || "local");
   if (req.body && typeof req.body === "object") {
     normalizeUnicodeNfc(req.body);
   }

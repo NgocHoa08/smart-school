@@ -7,6 +7,7 @@ import {
   GraduationCap,
   HeartHandshake,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Mail,
   Menu,
@@ -178,10 +179,16 @@ function AuthenticatedWorkspaceShell() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [bootstrap, setBootstrap] = useState<any>(null);
+  const [bootstrap, setBootstrap] = useState<any>(() => api.getCachedBootstrapSnapshot());
   const [banner, setBanner] = useState<{ text: string; isError: boolean } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navProgressKey, setNavProgressKey] = useState(0);
+  const [pendingApiCount, setPendingApiCount] = useState(0);
+  const [switchingRole, setSwitchingRole] = useState(false);
+
+  useEffect(() => {
+    return api.subscribePending(setPendingApiCount);
+  }, []);
 
   const [biData, setBiData] = useState<any>(null);
   const [sisData, setSisData] = useState<any>(null);
@@ -468,7 +475,7 @@ function AuthenticatedWorkspaceShell() {
       const neededSlices = getSlicesForPath(activePath, role);
       if (neededSlices.length === 0) return;
 
-      const FRESH_TTL_MS = 20_000;
+      const FRESH_TTL_MS = 60_000;
       const now = Date.now();
       const slicesToFetch = force
         ? neededSlices
@@ -541,27 +548,62 @@ function AuthenticatedWorkspaceShell() {
 
   const refreshAllWorkspaceData = useCallback(() => refreshRouteData(undefined, true), [refreshRouteData]);
 
-  const refreshBootstrap = useCallback(async () => {
+  const refreshBootstrap = useCallback(async (force = false) => {
     try {
-      const data = await api.request("/public/bootstrap");
+      const data = await api.getBootstrapCached(force);
       setBootstrap(data);
     } catch {
       // ignore transient bootstrap refresh errors
     }
   }, []);
 
+  const forceRefreshBootstrap = useCallback(() => refreshBootstrap(true), [refreshBootstrap]);
+
   useEffect(() => {
-    void refreshBootstrap();
+    void refreshBootstrap(false);
   }, [refreshBootstrap]);
 
   useEffect(() => {
     if (profile?.primary_role !== "SCHOOL_ADMIN") {
       setWormData(null);
     }
-    void refreshRouteData(location.pathname);
-  }, [profile?.sub, profile?.primary_role, location.pathname, refreshRouteData]);
+    let cancelled = false;
+    void refreshRouteData(location.pathname).finally(() => {
+      if (cancelled || !profile) return;
+      // Nạp nền thông minh các phân hệ lân cận sau khi trang hiện tại đã sẵn sàng để bấm chuyển menu là mở ngay 0ms
+      window.setTimeout(() => {
+        if (cancelled) return;
+        const otherRoutes = PORTAL_ROUTES.filter(
+          (r) => r.allowedRoles.includes(profile.primary_role) && !location.pathname.startsWith(r.path)
+        ).slice(0, 3);
+        const missing = new Set<SliceKey>();
+        const now = Date.now();
+        for (const r of otherRoutes) {
+          for (const s of getSlicesForPath(r.path, profile.primary_role)) {
+            const last = sliceFetchedAtRef.current[s];
+            if (!last || now - last > 60_000) {
+              missing.add(s);
+            }
+          }
+        }
+        if (missing.size > 0) {
+          void api
+            .request<{ slices?: Record<string, any> }>(`/portals/workspace-bundle?slices=${Array.from(missing).join(",")}`)
+            .then((res) => {
+              if (!cancelled && res?.slices) applyBundledSlices(res.slices);
+            })
+            .catch(() => undefined);
+        }
+      }, 450);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.sub, profile?.primary_role, location.pathname, refreshRouteData, getSlicesForPath, applyBundledSlices]);
 
   const handleQuickSwitchAccount = async (email: string) => {
+    if (switchingRole) return;
+    setSwitchingRole(true);
     const targetDemo = (bootstrap?.demoUsers || []).find((u: any) => u.email === email);
     notify(
       targetDemo
@@ -574,6 +616,8 @@ function AuthenticatedWorkspaceShell() {
       notify(`Đã chuyển sang tài khoản ${nextUser.full_name} (${formatRoleName(nextUser.primary_role)}).`);
     } catch (err: any) {
       notify(err.message, true);
+    } finally {
+      setSwitchingRole(false);
     }
   };
 
@@ -857,12 +901,21 @@ function AuthenticatedWorkspaceShell() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F4FAFF] via-white to-[#EAF6FF] border-b border-[#BAE6FD] relative overflow-hidden">
-          {navProgressKey > 1 && (
-            <span
-              key={navProgressKey}
+          {pendingApiCount > 0 ? (
+            <div
               aria-hidden="true"
-              className="ths-top-progress pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#4F46E5]"
-            />
+              className="pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] overflow-hidden bg-[#E0F2FE]"
+            >
+              <span className="ths-indeterminate-bar block h-full w-1/2 bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#4F46E5]" />
+            </div>
+          ) : (
+            navProgressKey > 1 && (
+              <span
+                key={navProgressKey}
+                aria-hidden="true"
+                className="ths-top-progress pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#38BDF8] via-[#0284C7] to-[#4F46E5]"
+              />
+            )
           )}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -898,14 +951,16 @@ function AuthenticatedWorkspaceShell() {
 
             <div className="flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl bg-[#F0F8FF] border border-[#BAE6FD]">
               <div className="hidden sm:flex items-center gap-1.5">
-                <label htmlFor="quick-role-select" className="text-xs font-semibold text-[#0369A1]">
+                <label htmlFor="quick-role-select" className="text-xs font-semibold text-[#0369A1] inline-flex items-center gap-1">
+                  {switchingRole && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0284C7]" />}
                   Đổi nhanh vai trò:
                 </label>
                 <select
                   id="quick-role-select"
+                  disabled={switchingRole}
                   value={profile?.email || ""}
                   onChange={(e) => handleQuickSwitchAccount(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-slate-900 text-xs font-semibold cursor-pointer max-w-[235px]"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-slate-900 text-xs font-semibold cursor-pointer max-w-[235px] disabled:opacity-60"
                 >
                   {[
                     {
@@ -1129,7 +1184,7 @@ function AuthenticatedWorkspaceShell() {
                   <PeopleDirectoryAdminPanel
                     initialData={peopleData}
                     onRefresh={refreshAllWorkspaceData}
-                    onDirectoryChanged={refreshBootstrap}
+                    onDirectoryChanged={forceRefreshBootstrap}
                     notify={notify}
                   />
                 </ProtectedRoute>
@@ -1150,7 +1205,7 @@ function AuthenticatedWorkspaceShell() {
                     opsInfraData={opsInfraData}
                     peopleData={peopleData}
                     onRefresh={refreshAllWorkspaceData}
-                    onDirectoryChanged={refreshBootstrap}
+                    onDirectoryChanged={forceRefreshBootstrap}
                     notify={notify}
                   />
                 </ProtectedRoute>

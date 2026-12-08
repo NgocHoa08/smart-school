@@ -7,6 +7,7 @@ import {
   GraduationCap,
   HeartHandshake,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   Search,
@@ -133,8 +134,9 @@ export function LoginPage() {
   const [schoolId, setSchoolId] = useState("11111111-1111-4111-8111-111111111111");
   const [citizenRole, setCitizenRole] = useState<"STUDENT" | "PARENT">("STUDENT");
 
-  const [bootstrap, setBootstrap] = useState<any>(null);
+  const [bootstrap, setBootstrap] = useState<any>(() => api.getCachedBootstrapSnapshot());
   const [submitting, setSubmitting] = useState(false);
+  const [activeQuickLoginEmail, setActiveQuickLoginEmail] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
@@ -146,7 +148,7 @@ export function LoginPage() {
 
   useEffect(() => {
     api
-      .request("/public/bootstrap")
+      .getBootstrapCached()
       .then((res) => {
         setBootstrap(res);
         if (res.schools?.[0]?.school_id) {
@@ -203,6 +205,7 @@ export function LoginPage() {
     setPassword("Demo@2026");
     setMode("SIGN_IN");
     setSubmitting(true);
+    setActiveQuickLoginEmail(demoEmail);
     try {
       const userProfile = await signInWithPassword(demoEmail, "Demo@2026");
       redirectAfterLogin(userProfile.primary_role);
@@ -210,6 +213,7 @@ export function LoginPage() {
       setErrorMsg(err?.message || "Không thể đăng nhập nhanh tài khoản mẫu");
     } finally {
       setSubmitting(false);
+      setActiveQuickLoginEmail(null);
     }
   };
 
@@ -550,33 +554,47 @@ export function LoginPage() {
                     </div>
 
                     <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[290px] overflow-y-auto">
-                      {board.users.map((u: any) => (
-                        <button
-                          key={u.user_id}
-                          type="button"
-                          data-card-btn="true"
-                          disabled={submitting}
-                          onClick={() => handleQuickDemoLogin(u.email)}
-                          className="text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F0F9FF] transition-colors cursor-pointer disabled:opacity-60"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getRoleBadgePalette(
-                                u.primary_role
-                              )}`}
-                            >
-                              {formatRoleName(u.primary_role)}
-                            </span>
-                            <span className="text-[11px] font-medium text-slate-500 truncate" title={u.school_name}>
-                              {u.school_name}
-                            </span>
-                          </div>
-                          <div className="text-sm font-bold text-slate-900 mt-1.5 truncate" title={u.full_name}>
-                            {u.full_name}
-                          </div>
-                          <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{u.email}</div>
-                        </button>
-                      ))}
+                      {board.users.map((u: any) => {
+                        const isPickingThis = activeQuickLoginEmail === u.email;
+                        return (
+                          <button
+                            key={u.user_id}
+                            type="button"
+                            data-card-btn="true"
+                            disabled={submitting}
+                            onClick={() => handleQuickDemoLogin(u.email)}
+                            className={`text-left p-3 rounded-xl border transition-colors cursor-pointer disabled:opacity-70 ${
+                              isPickingThis
+                                ? "border-[#2584DB] bg-[#E0F2FE]/80 shadow-xs"
+                                : "border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F0F9FF]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getRoleBadgePalette(
+                                  u.primary_role
+                                )}`}
+                              >
+                                {formatRoleName(u.primary_role)}
+                              </span>
+                              {isPickingThis ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1]">
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                  Đang vào...
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-500 truncate" title={u.school_name}>
+                                  {u.school_name}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm font-bold text-slate-900 mt-1.5 truncate" title={u.full_name}>
+                              {u.full_name}
+                            </div>
+                            <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{u.email}</div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );

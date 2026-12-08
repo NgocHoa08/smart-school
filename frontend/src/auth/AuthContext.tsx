@@ -69,6 +69,34 @@ export const ROLE_DEFAULT_ROUTE: Record<string, string> = {
   SCHOOL_ADMIN: "/admin-security",
 };
 
+function getHomePrefetchSlicesForRole(role?: string | null): string[] {
+  switch (role) {
+    case "PRINCIPAL":
+    case "VICE_PRINCIPAL":
+      return ["bi", "sis", "lms", "gb", "tr", "mail"];
+    case "HEAD_OF_DEPT":
+      return ["sis", "lms", "ex"];
+    case "REGISTRAR":
+    case "CLERK_SEAL":
+    case "HOMEROOM_TEACHER":
+      return ["sis", "gb", "tr"];
+    case "SUBJECT_TEACHER":
+      return ["ai", "ews"];
+    case "STUDENT":
+      return ["sis", "lms", "ex", "gb"];
+    case "PARENT":
+      return ["par", "res", "sis", "mail"];
+    case "SCHOOL_NURSE":
+    case "ACCOUNTANT":
+    case "ASSET_MANAGER":
+      return ["res", "sis"];
+    case "SCHOOL_ADMIN":
+      return ["arch", "obx", "ops", "worm", "people"];
+    default:
+      return [];
+  }
+}
+
 export function getHomeRouteForRole(role?: string | null): string {
   if (!role) return "/account";
   return ROLE_DEFAULT_ROUTE[role] || "/account";
@@ -193,12 +221,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<AuthenticatedSchoolProfile> => {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
       });
       if (error) {
         throw new Error(error.message);
+      }
+      if (data.session) {
+        api.setLiveSession(data.session);
+        const appMeta = (data.session.user?.app_metadata || {}) as Record<string, any>;
+        const prefetchSlices = getHomePrefetchSlicesForRole(appMeta.primary_role);
+        if (prefetchSlices.length > 0) {
+          // Bắn prefetch dữ liệu trang chủ SONG SONG ngay với /auth/me để vào trang không phải chờ thêm 1 nhịp!
+          void api
+            .request(`/portals/workspace-bundle?slices=${prefetchSlices.join(",")}`)
+            .catch(() => undefined);
+        }
       }
       const userProfile = await syncVerifiedIdentity();
       if (!userProfile) {

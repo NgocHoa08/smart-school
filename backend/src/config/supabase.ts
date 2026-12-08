@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "@electric-sql/pglite";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 import type { Database } from "../types/supabase-database.types.js";
@@ -145,17 +145,22 @@ export async function initDatabase(): Promise<void> {
         publishableKey:
           process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "",
       };
-      const ping = await invokeCloudEdgeRlsBridge<{ ok: boolean; schoolsCount: number }>({
-        action: "PING",
-      });
-      console.log(
-        `[M6.2 DB] Connected LIVE to Cloud Supabase (${process.env.SUPABASE_URL}) via Edge RLS Bridge — Active Schools: ${ping.schoolsCount}, FORCE RLS: ON.`
-      );
+      // Không chặn request đầu tiên trên Vercel bằng 1 vòng PING thừa (tiết kiệm 500-900ms cold-start!)
+      if (!process.env.VERCEL) {
+        void invokeCloudEdgeRlsBridge<{ ok: boolean; schoolsCount: number }>({ action: "PING" })
+          .then((ping) => {
+            console.log(
+              `[M6.2 DB] Connected LIVE to Cloud Supabase (${process.env.SUPABASE_URL}) via Edge RLS Bridge — Active Schools: ${ping.schoolsCount}, FORCE RLS: ON.`
+            );
+          })
+          .catch(() => undefined);
+      }
       return;
     }
 
-    // Ưu tiên 3: Dự phòng Offline cục bộ bằng Embedded PostgreSQL 16 (PGlite)
+    // Ưu tiên 3: Dự phòng Offline cục bộ bằng Embedded PostgreSQL 16 (PGlite) — chỉ nạp lười khi chạy offline
     dbMode = "EMBEDDED_SUPABASE_PGLITE";
+    const { PGlite: PGliteCtor } = await import("@electric-sql/pglite");
     const migrationSql = fs.readFileSync(
       path.join(repoRoot, "supabase/migrations/20261204000001_init_7layers_31modules_rls.sql"),
       "utf-8"
@@ -168,7 +173,7 @@ export async function initDatabase(): Promise<void> {
       ? path.join(os.tmpdir(), "supabase-pgdata")
       : path.join(repoRoot, ".data/supabase-pgdata");
     fs.mkdirSync(path.dirname(dataDir), { recursive: true });
-    pgliteInstance = await PGlite.create({
+    pgliteInstance = await PGliteCtor.create({
       dataDir,
     });
     await pgliteInstance.exec(migrationSql);

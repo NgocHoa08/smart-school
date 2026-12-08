@@ -108,38 +108,41 @@ export class IdentityAndVneidService {
     }
   }
 
-  async listDemoAccountsAndSchools() {
-    return withSystemBypass(async (tx) => {
-      const schools = await tx.query(`SELECT * FROM public.schools ORDER BY moet_school_code ASC`);
-      const users = await tx.query(
-        `SELECT u.user_id, u.school_id, u.username, u.email, u.full_name, u.primary_role, u.mfa_enabled,
-                s.school_name, s.moet_school_code,
-                EXISTS(SELECT 1 FROM public.identity_verifications iv WHERE iv.user_id = u.user_id AND iv.verification_status = 'VERIFIED') AS vneid_verified
-         FROM public.iam_users u
-         JOIN public.schools s ON s.school_id = u.school_id
-         WHERE u.status = 'ACTIVE'
-         ORDER BY
-           s.moet_school_code ASC,
-           CASE u.primary_role
-             WHEN 'PRINCIPAL' THEN 1
-             WHEN 'VICE_PRINCIPAL' THEN 2
-             WHEN 'HEAD_OF_DEPT' THEN 3
-             WHEN 'HOMEROOM_TEACHER' THEN 4
-             WHEN 'SUBJECT_TEACHER' THEN 5
-             WHEN 'REGISTRAR' THEN 6
-             WHEN 'CLERK_SEAL' THEN 7
-             WHEN 'ACCOUNTANT' THEN 8
-             WHEN 'SCHOOL_NURSE' THEN 9
-             WHEN 'ASSET_MANAGER' THEN 10
-             WHEN 'SCHOOL_ADMIN' THEN 11
-             WHEN 'STUDENT' THEN 12
-             WHEN 'PARENT' THEN 13
-             ELSE 14
-           END,
-           u.full_name ASC`
-      );
+  async listDemoAccountsAndSchools(sharedTx?: SqlClient) {
+    const run = async (tx: SqlClient) => {
+      const [schools, users] = await Promise.all([
+        tx.query(`SELECT * FROM public.schools ORDER BY moet_school_code ASC`),
+        tx.query(
+          `SELECT u.user_id, u.school_id, u.username, u.email, u.full_name, u.primary_role, u.mfa_enabled,
+                  s.school_name, s.moet_school_code,
+                  EXISTS(SELECT 1 FROM public.identity_verifications iv WHERE iv.user_id = u.user_id AND iv.verification_status = 'VERIFIED') AS vneid_verified
+           FROM public.iam_users u
+           JOIN public.schools s ON s.school_id = u.school_id
+           WHERE u.status = 'ACTIVE'
+           ORDER BY
+             s.moet_school_code ASC,
+             CASE u.primary_role
+               WHEN 'PRINCIPAL' THEN 1
+               WHEN 'VICE_PRINCIPAL' THEN 2
+               WHEN 'HEAD_OF_DEPT' THEN 3
+               WHEN 'HOMEROOM_TEACHER' THEN 4
+               WHEN 'SUBJECT_TEACHER' THEN 5
+               WHEN 'REGISTRAR' THEN 6
+               WHEN 'CLERK_SEAL' THEN 7
+               WHEN 'ACCOUNTANT' THEN 8
+               WHEN 'SCHOOL_NURSE' THEN 9
+               WHEN 'ASSET_MANAGER' THEN 10
+               WHEN 'SCHOOL_ADMIN' THEN 11
+               WHEN 'STUDENT' THEN 12
+               WHEN 'PARENT' THEN 13
+               ELSE 14
+             END,
+             u.full_name ASC`
+        ),
+      ]);
       return { schools: schools.rows, demoUsers: users.rows };
-    });
+    };
+    return sharedTx ? run(sharedTx) : withSystemBypass(run);
   }
 
   async loginSso(usernameOrEmail: string, password?: string, mfaCode?: string, ipAddress = "127.0.0.1") {
@@ -277,7 +280,7 @@ export class IdentityAndVneidService {
           return cached.payload;
         }
 
-        // Đọc hồ sơ phân quyền chuẩn từ DB + đối chiếu phiên hoạt động trong auth.sessions
+        // Đọc hồ sơ phân quyền chuẩn từ DB + đối chiếu phiên hoạt động trong auth.sessions + kiểm tra VNeID trong 1 truy vấn duy nhất
         const row = await withSystemBypass(async (tx) => {
           const res = await tx.query(
             `SELECT u.user_id, u.school_id, u.username, u.email, u.full_name, u.primary_role, u.mfa_enabled, u.status,
@@ -287,8 +290,10 @@ export class IdentityAndVneidService {
                         THEN EXISTS (SELECT 1 FROM auth.sessions a WHERE a.id::text = $2)
                       ELSE true
                     END AS auth_session_alive,
+                    EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2) AS local_session_exists,
                     EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.revoked = true) AS local_revoked,
-                    EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.mfa_verified = true) AS session_mfa_verified
+                    EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.mfa_verified = true) AS session_mfa_verified,
+                    EXISTS (SELECT 1 FROM public.identity_verifications iv WHERE iv.user_id = u.user_id AND iv.verification_status = 'VERIFIED') AS vneid_verified
              FROM public.iam_users u
              JOIN public.schools s ON s.school_id = u.school_id
              WHERE u.user_id = $1::uuid
@@ -343,6 +348,12 @@ export class IdentityAndVneidService {
         verifiedSessionCache.set(cacheKey, entry);
         verifiedTokenHashCache.set(tokenHash, entry);
         this.markSessionActive(sessionId, row.user_id);
+        if (row.local_session_exists) {
+          syncedSessionCache.set(sessionId, {
+            vneidVerified: Boolean(row.vneid_verified),
+            expiresAtMs: Date.now() + 180_000,
+          });
+        }
 
         return payload;
       })();

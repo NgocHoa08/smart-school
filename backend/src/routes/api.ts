@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { getDatabaseMode } from "../config/supabase.js";
+import { getDatabaseMode, withSystemBypass } from "../config/supabase.js";
 import { identityAndVneidService } from "../layers/layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
 import { apiGatewayGuard, rbacAbacEngine, runInRequestTenant } from "../layers/layer2-identity-gateway/m2_3_4_gateway_and_abac.js";
 import { peopleDirectoryAdminService } from "../layers/layer2-identity-gateway/m2_5_people_directory.service.js";
@@ -81,7 +81,8 @@ apiRouter.get("/health", (_req, res) => {
 
 apiRouter.get(
   "/public/bootstrap",
-  handle(async () => {
+  handle(async (_req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=15, s-maxage=60, stale-while-revalidate=600");
     const now = Date.now();
     if (cachedBootstrapPayload && cachedBootstrapPayload.expiresAtMs > now) {
       return cachedBootstrapPayload.data;
@@ -90,12 +91,14 @@ apiRouter.get(
       return inflightBootstrapPromise;
     }
     inflightBootstrapPromise = (async () => {
-      const [accounts, catalogs] = await Promise.all([
-        identityAndVneidService.listDemoAccountsAndSchools(),
-        masterDataAndTenantService.listMasterCatalogs(),
-      ]);
+      const [accounts, catalogs] = await withSystemBypass((tx) =>
+        Promise.all([
+          identityAndVneidService.listDemoAccountsAndSchools(tx),
+          masterDataAndTenantService.listMasterCatalogs(undefined, tx),
+        ])
+      );
       const payload = { ...accounts, masterCatalogs: catalogs, databaseMode: getDatabaseMode() };
-      cachedBootstrapPayload = { data: payload, expiresAtMs: Date.now() + 60_000 };
+      cachedBootstrapPayload = { data: payload, expiresAtMs: Date.now() + 90_000 };
       return payload;
     })().finally(() => {
       inflightBootstrapPromise = null;
@@ -301,7 +304,7 @@ apiRouter.get(
           workspaceSliceCache.set(cacheScope, {
             schoolId: actor.school_id,
             value: val,
-            expiresAtMs: Date.now() + 25_000,
+            expiresAtMs: Date.now() + 45_000,
           });
           return val;
         });

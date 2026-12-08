@@ -25,6 +25,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   FilterBar,
   formatRoleName,
+  getRoleBadgeClasses,
   matchesVietnameseSearch,
   PageHeader,
   SectionCard,
@@ -340,44 +341,44 @@ export function SchoolTeachersDirectorySection({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Tổng cán bộ & giáo viên</div>
+        <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#075985]">Tổng cán bộ & giáo viên</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#0284C7]">{allStaff.length}</span>
-            <span className="text-xs text-slate-500">nhân sự đang công tác</span>
+            <span className="text-2xl font-extrabold font-mono text-[#0369A1]">{allStaff.length}</span>
+            <span className="text-xs font-bold text-[#0C4A6E]">nhân sự đang công tác</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Đồng bộ định danh công vụ & phân quyền RBAC</div>
+          <div className="mt-2 text-xs font-semibold text-[#075985]">Đồng bộ định danh công vụ & phân quyền RBAC</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Giáo viên trực tiếp giảng dạy</div>
+        <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#3730A3]">Giáo viên trực tiếp giảng dạy</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-slate-900">{teachingStaffCount}</span>
-            <span className="text-xs text-slate-500">giáo viên & tổ trưởng CM</span>
+            <span className="text-2xl font-extrabold font-mono text-[#312E81]">{teachingStaffCount}</span>
+            <span className="text-xs font-bold text-[#3730A3]">giáo viên & tổ trưởng CM</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">
+          <div className="mt-2 text-xs font-semibold text-[#3730A3]">
             {(sisData?.teachingAssignments || []).length} phân công lớp - môn học kỳ này
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Giáo viên chủ nhiệm lớp</div>
+        <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#065F46]">Giáo viên chủ nhiệm lớp</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#065F46]">{homeroomCount}</span>
-            <span className="text-xs text-slate-500">/ {(sisData?.classes || []).length} lớp học</span>
+            <span className="text-2xl font-extrabold font-mono text-[#064E3B]">{homeroomCount}</span>
+            <span className="text-xs font-bold text-[#065F46]">/ {(sisData?.classes || []).length} lớp học</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Phụ trách ký xác nhận Học bạ số Bước 2</div>
+          <div className="mt-2 text-xs font-semibold text-[#065F46]">Phụ trách ký xác nhận Học bạ số Bước 2</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Chuẩn năng lực số & AI</div>
+        <div className="bg-[#F3E8FF] border-2 border-[#A78BFA] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#5B21B6]">Chuẩn năng lực số & AI</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#0284C7]">
+            <span className="text-2xl font-extrabold font-mono text-[#4C1D95]">
               {allStaff.length > 0 ? Math.round((aiCertifiedCount / allStaff.length) * 100) : 0}%
             </span>
-            <span className="text-xs text-slate-500">({aiCertifiedCount}/{allStaff.length} đạt chuẩn)</span>
+            <span className="text-xs font-bold text-[#5B21B6]">({aiCertifiedCount}/{allStaff.length} đạt chuẩn)</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Theo khung năng lực QĐ 3439/BGDĐT</div>
+          <div className="mt-2 text-xs font-semibold text-[#5B21B6]">Theo khung năng lực QĐ 3439/BGDĐT</div>
         </div>
       </div>
 
@@ -689,30 +690,28 @@ export function SchoolTeachersDirectorySection({
 
                   return (
                     <tr key={st.user_id} className="hover:bg-slate-50/80">
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
-                        {st.moet_staff_code}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-slate-900 border border-slate-300 font-mono font-bold text-xs">
+                          {st.moet_staff_code}
+                        </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{st.full_name}</div>
-                        <div className="text-xs text-slate-500 font-mono mt-0.5">
+                        <div className="font-bold text-slate-950">{st.full_name}</div>
+                        <div className="text-xs text-[#0C4A6E] font-semibold font-mono mt-0.5">
                           {st.email}
                           {st.phone_masked ? ` · ${st.phone_masked}` : ""}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                            isLeader
-                              ? "bg-[#E0F2FE] text-[#0284C7] border-[#BAE6FD]"
-                              : isTeacher
-                                ? "bg-[#F0F9FF] text-[#0284C7] border-[#BAE6FD]"
-                                : "bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
+                          className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold border-2 shadow-2xs ${getRoleBadgeClasses(
+                            st.primary_role
+                          )}`}
                         >
                           {formatRoleName(st.primary_role)}
                         </span>
-                        <div className="text-xs text-slate-700 font-medium mt-1">{st.department_name}</div>
-                        <div className="text-xs text-slate-500">{st.qualification}</div>
+                        <div className="text-xs text-[#312E81] font-bold mt-1">{st.department_name}</div>
+                        <div className="text-xs text-slate-700 font-medium">{st.qualification}</div>
                       </td>
                       <td className="py-3.5 px-4">
                         {homeroomList.length === 0 && taughtList.length === 0 ? (
@@ -1283,42 +1282,42 @@ export function SchoolStudentsDirectorySection({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Tổng số học sinh toàn trường</div>
+        <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#075985]">Tổng số học sinh toàn trường</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#0284C7]">{allStudents.length}</span>
-            <span className="text-xs text-slate-500">học sinh đang theo học</span>
+            <span className="text-2xl font-extrabold font-mono text-[#0369A1]">{allStudents.length}</span>
+            <span className="text-xs font-bold text-[#0C4A6E]">học sinh đang theo học</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Hồ sơ gốc SSoT đồng bộ Sổ điểm & LMS</div>
+          <div className="mt-2 text-xs font-semibold text-[#075985]">Hồ sơ gốc SSoT đồng bộ Sổ điểm & LMS</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Quy mô lớp học hoạt động</div>
+        <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#3730A3]">Quy mô lớp học hoạt động</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-slate-900">{(sisData?.classes || []).length}</span>
-            <span className="text-xs text-slate-500">lớp chính khóa</span>
+            <span className="text-2xl font-extrabold font-mono text-[#312E81]">{(sisData?.classes || []).length}</span>
+            <span className="text-xs font-bold text-[#3730A3]">lớp chính khóa</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">
+          <div className="mt-2 text-xs font-semibold text-[#3730A3]">
             {(sisData?.classes || []).map((c: any) => `Lớp ${c.class_name}`).join(" · ") || "Đang cập nhật"}
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Liên kết Cổng Phụ huynh</div>
+        <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#065F46]">Hồ sơ Bố · Mẹ &amp; Phụ huynh</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-[#065F46]">{guardianLinkedCount}</span>
-            <span className="text-xs text-slate-500">/ {allStudents.length} hồ sơ đã gắn</span>
+            <span className="text-2xl font-extrabold font-mono text-[#064E3B]">{guardianLinkedCount}</span>
+            <span className="text-xs font-bold text-[#065F46]">/ {allStudents.length} hồ sơ đã gắn</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Nhận thông báo chuyên cần, học phí & y tế</div>
+          <div className="mt-2 text-xs font-semibold text-[#065F46]">Nhận thông báo chuyên cần, học phí & y tế</div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-medium text-slate-500">Diện chính sách miễn giảm</div>
+        <div className="bg-[#FEF3C7] border-2 border-[#FBBF24] rounded-xl p-4 shadow-2xs">
+          <div className="text-xs font-bold text-[#92400E]">Diện chính sách miễn giảm</div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono text-slate-900">{policyExemptCount}</span>
-            <span className="text-xs text-slate-500">học sinh hưởng miễn giảm</span>
+            <span className="text-2xl font-extrabold font-mono text-[#78350F]">{policyExemptCount}</span>
+            <span className="text-xs font-bold text-[#92400E]">học sinh hưởng miễn giảm</span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">Tự động khấu trừ khi lập khoản thu VietQR</div>
+          <div className="mt-2 text-xs font-semibold text-[#92400E]">Tự động khấu trừ khi lập khoản thu VietQR</div>
         </div>
       </div>
 

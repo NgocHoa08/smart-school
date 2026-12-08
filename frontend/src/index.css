@@ -74,4 +74,33 @@
     outline: 2px solid var(--brand-primary);
     outline-offset: 2px;
   }
+
+  /* Làm nổi bật toàn bộ bảng dữ liệu hiển thị: tiêu đề cột đổ màu xanh rõ nét, dòng xen kẽ dễ dò mắt */
+  table thead {
+    background: linear-gradient(180deg, #dbeafe 0%, #c7e2fe 100%);
+    border-bottom: 2px solid #60a5fa;
+  }
+
+  table thead th {
+    color: #0c4a6e;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+
+  table tbody tr:nth-child(even) {
+    background-color: #f3f9ff;
+  }
+
+  table tbody tr:nth-child(odd) {
+    background-color: #ffffff;
+  }
+
+  table tbody tr {
+    border-bottom: 1px solid #cfe4fb;
+    transition: background-color 120ms ease;
+  }
+
+  table tbody tr:hover {
+    background-color: #e0f2fe;
+  }
 }

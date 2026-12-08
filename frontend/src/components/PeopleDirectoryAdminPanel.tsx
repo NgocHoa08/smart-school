@@ -16,6 +16,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   FilterBar,
   formatRoleName,
+  getRoleBadgeClasses,
   matchesVietnameseSearch,
   PageHeader,
   ROLE_VI_LABELS,
@@ -486,49 +487,49 @@ export function PeopleDirectoryAdminPanel({
       <div className="space-y-5">
         {/* Thống kê nhanh toàn bộ thành viên trong trường */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs font-medium text-slate-500">Tổng thành viên trường</div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-[#0284C7]">
+          <div className="bg-[#E0F2FE] border-2 border-[#38BDF8] rounded-xl p-4 shadow-2xs">
+            <div className="text-xs font-bold text-[#075985]">Tổng thành viên trường</div>
+            <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#0369A1]">
               {data?.summary?.totalPeople ?? allPeople.length}
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] font-semibold text-[#0C4A6E]">
               {data?.summary?.accountsWithLogin ?? 0} tài khoản · {data?.summary?.studentOnlyProfiles ?? 0} hồ sơ HS chưa gắn TK
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs font-medium text-slate-500">BGH, Giáo viên &amp; NV</div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-slate-900">
+          <div className="bg-[#EEF2FF] border-2 border-[#818CF8] rounded-xl p-4 shadow-2xs">
+            <div className="text-xs font-bold text-[#3730A3]">BGH, Giáo viên &amp; NV</div>
+            <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#312E81]">
               {data?.summary?.staffCount ?? 0}
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">Cán bộ quản lý, GV, giáo vụ, y tế</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#3730A3]">Cán bộ quản lý, GV, giáo vụ, y tế</div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs font-medium text-slate-500">Học sinh toàn trường</div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-[#065F46]">
+          <div className="bg-[#D1FAE5] border-2 border-[#34D399] rounded-xl p-4 shadow-2xs">
+            <div className="text-xs font-bold text-[#065F46]">Học sinh toàn trường</div>
+            <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#064E3B]">
               {data?.summary?.studentCount ?? 0}
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">Đồng bộ SSoT SIS &amp; Sổ điểm</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#065F46]">Đồng bộ SSoT SIS &amp; Sổ điểm</div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs font-medium text-slate-500">Phụ huynh liên kết</div>
-            <div className="mt-1.5 text-2xl font-bold font-mono text-slate-900">
+          <div className="bg-[#FEF3C7] border-2 border-[#FBBF24] rounded-xl p-4 shadow-2xs">
+            <div className="text-xs font-bold text-[#92400E]">Phụ huynh liên kết</div>
+            <div className="mt-1.5 text-2xl font-extrabold font-mono text-[#78350F]">
               {data?.summary?.parentCount ?? 0}
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">Tài khoản Cổng Phụ huynh</div>
+            <div className="mt-1 text-[11px] font-semibold text-[#92400E]">Tài khoản Cổng Phụ huynh</div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 col-span-2 lg:col-span-1">
-            <div className="text-xs font-medium text-slate-500">Trạng thái tài khoản</div>
+          <div className="bg-[#F3E8FF] border-2 border-[#A78BFA] rounded-xl p-4 col-span-2 lg:col-span-1 shadow-2xs">
+            <div className="text-xs font-bold text-[#5B21B6]">Trạng thái tài khoản</div>
             <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono text-[#065F46]">
+              <span className="text-2xl font-extrabold font-mono text-[#059669]">
                 {data?.summary?.activeCount ?? 0}
               </span>
-              <span className="text-xs text-slate-500">hoạt động</span>
+              <span className="text-xs font-bold text-[#4C1D95]">hoạt động</span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500">
+            <div className="mt-1 text-[11px] font-semibold text-[#5B21B6]">
               Khóa / Ngừng HĐ:{" "}
               <strong className="font-mono text-[#B91C1C]">{data?.summary?.lockedOrInactiveCount ?? 0}</strong>
             </div>
@@ -620,110 +621,146 @@ export function PeopleDirectoryAdminPanel({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <thead className="text-xs font-extrabold">
                   <tr>
-                    <th className="py-3 px-4">Họ và tên · Liên hệ</th>
-                    <th className="py-3 px-4">Vai trò &amp; Nhóm</th>
-                    <th className="py-3 px-4">Chi tiết hồ sơ (Tổ / Lớp / Gia đình)</th>
-                    <th className="py-3 px-4">Trạng thái &amp; Bảo mật</th>
-                    <th className="py-3 px-4 text-right bg-[#EEF7FF] text-[#0369A1] font-bold border-l border-[#DBEAFE]">
+                    <th className="py-3.5 px-4">Họ và tên · Liên hệ</th>
+                    <th className="py-3.5 px-4">Vai trò &amp; Nhóm</th>
+                    <th className="py-3.5 px-4">Chi tiết hồ sơ (Tổ / Lớp / Gia đình)</th>
+                    <th className="py-3.5 px-4">Trạng thái &amp; Bảo mật</th>
+                    <th className="py-3.5 px-4 text-right bg-[#BFDBFE] text-[#1E3A8A] font-extrabold border-l-2 border-[#60A5FA]">
                       Thao tác Admin / HT
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-[13px]">
+                <tbody className="text-[13px]">
                   {filteredPeople.map((person) => {
                     const isSelf = Boolean(person.user_id && person.user_id === currentUserId);
                     const isStaff = STAFF_ROLES.has(person.primary_role);
 
                     return (
-                      <tr key={person.record_id} className="hover:bg-slate-50/80">
+                      <tr key={person.record_id}>
                         <td className="py-3.5 px-4">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-slate-900">{person.full_name}</span>
+                            <span className="font-bold text-[14px] text-slate-950">{person.full_name}</span>
                             {isSelf && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC] text-[10px] font-bold">
+                              <span className="px-2 py-0.5 rounded-md bg-[#0284C7] text-white border border-[#075985] text-[10px] font-extrabold shadow-2xs">
                                 Bạn
                               </span>
                             )}
                             {person.vneid_verified && (
                               <span
                                 title="Đã xác minh định danh công dân số VNeID mức 2"
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-[10px] font-bold"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#059669] text-white border border-[#064E3B] text-[10px] font-extrabold shadow-2xs"
                               >
                                 <CheckCircle2 className="w-3 h-3" />
                                 VNeID
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-slate-500 font-mono mt-0.5">
-                            {person.username ? `@${person.username}` : "Chưa có tài khoản đăng nhập"}
-                            {person.email ? ` · ${person.email}` : ""}
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-xs font-mono">
+                            {person.username ? (
+                              <span className="px-2 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC] font-bold">
+                                @{person.username}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 font-semibold">
+                                Chưa gắn TK đăng nhập
+                              </span>
+                            )}
+                            {person.email && (
+                              <span className="text-[#0C4A6E] font-semibold">{person.email}</span>
+                            )}
                           </div>
                           {person.phone_masked && (
-                            <div className="text-xs text-slate-500 font-mono mt-0.5">
-                              SĐT: {person.phone_masked}
+                            <div className="mt-1">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#D1FAE5] text-[#065F46] border border-[#6EE7B7] text-xs font-mono font-bold">
+                                SĐT: {person.phone_masked}
+                              </span>
                             </div>
                           )}
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                              LEADERSHIP_AND_ADMIN_ROLES.has(person.primary_role)
-                                ? "bg-[#E0F2FE] text-[#0369A1] border-[#7DD3FC]"
-                                : TEACHING_ROLES.has(person.primary_role)
-                                  ? "bg-[#F0F9FF] text-[#0284C7] border-[#BAE6FD]"
-                                  : person.primary_role === "STUDENT"
-                                    ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
-                                    : person.primary_role === "PARENT"
-                                      ? "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]"
-                                      : "bg-slate-100 text-slate-700 border-slate-200"
-                            }`}
-                          >
-                            {formatRoleName(person.primary_role)}
-                          </span>
-                          <div className="text-[11px] text-slate-500 font-mono mt-1">
-                            {person.moet_staff_code || person.moet_student_code || (person.record_type === "USER" ? "Tài khoản IAM" : "Hồ sơ SIS")}
+                          <div>
+                            <span
+                              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border-2 shadow-2xs ${getRoleBadgeClasses(
+                                person.primary_role
+                              )}`}
+                            >
+                              {formatRoleName(person.primary_role)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5">
+                            <span className="inline-block px-2 py-0.5 rounded bg-[#F1F5F9] text-slate-900 border border-slate-300 text-[11px] font-mono font-bold">
+                              {person.moet_staff_code ||
+                                person.moet_student_code ||
+                                (person.record_type === "USER" ? "Tài khoản IAM" : "Hồ sơ SIS")}
+                            </span>
                           </div>
                         </td>
 
                         <td className="py-3.5 px-4">
                           {isStaff && (
-                            <div className="space-y-0.5">
-                              <div className="text-xs font-medium text-slate-800">
-                                {person.department_name || "Chưa gán tổ / bộ phận"}
+                            <div className="space-y-1">
+                              <div>
+                                <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#EEF2FF] text-[#312E81] border border-[#818CF8] text-xs font-bold">
+                                  {person.department_name || "Chưa gán tổ / bộ phận"}
+                                </span>
                               </div>
-                              <div className="text-xs text-slate-500">
+                              <div className="text-xs text-slate-800 font-semibold">
                                 {person.qualification || "Chưa cập nhật trình độ"}
                               </div>
                             </div>
                           )}
 
                           {person.primary_role === "STUDENT" && (
-                            <div className="space-y-0.5">
-                              <div className="text-xs font-medium text-slate-800">
-                                {person.class_name ? `Lớp ${person.class_name}` : "Chưa xếp lớp"}
-                                {person.date_of_birth ? ` · NS: ${person.date_of_birth}` : ""}
-                                {person.gender ? ` · ${person.gender}` : ""}
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                <span className="px-2.5 py-0.5 rounded-md bg-[#0284C7] text-white font-bold">
+                                  {person.class_name ? `Lớp ${person.class_name}` : "Chưa xếp lớp"}
+                                </span>
+                                {person.date_of_birth && (
+                                  <span className="font-mono font-semibold text-slate-800">
+                                    NS: {person.date_of_birth}
+                                  </span>
+                                )}
+                                {person.gender && (
+                                  <span className="px-1.5 py-0.2 rounded bg-[#E0F2FE] text-[#075985] border border-[#7DD3FC] font-bold">
+                                    {person.gender}
+                                  </span>
+                                )}
                               </div>
                               {person.father_full_name || person.mother_full_name ? (
-                                <div className="text-xs text-slate-600 space-y-0.5">
+                                <div className="text-xs text-slate-800 space-y-1 pt-0.5">
                                   {person.father_full_name && (
-                                    <div>
-                                      <strong className="text-[#0369A1]">Bố:</strong> {person.father_full_name}
-                                      {person.father_phone ? ` (${person.father_phone})` : ""}
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className="px-1.5 py-0.2 rounded bg-[#DBEAFE] text-[#1E40AF] border border-[#60A5FA] font-extrabold text-[10px]">
+                                        Bố
+                                      </span>
+                                      <span className="font-bold text-slate-900">{person.father_full_name}</span>
+                                      {person.father_phone && (
+                                        <span className="font-mono font-semibold text-[#0369A1]">
+                                          ({person.father_phone})
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                   {person.mother_full_name && (
-                                    <div>
-                                      <strong className="text-[#065F46]">Mẹ:</strong> {person.mother_full_name}
-                                      {person.mother_phone ? ` (${person.mother_phone})` : ""}
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      <span className="px-1.5 py-0.2 rounded bg-[#D1FAE5] text-[#065F46] border border-[#34D399] font-extrabold text-[10px]">
+                                        Mẹ
+                                      </span>
+                                      <span className="font-bold text-slate-900">{person.mother_full_name}</span>
+                                      {person.mother_phone && (
+                                        <span className="font-mono font-semibold text-[#065F46]">
+                                          ({person.mother_phone})
+                                        </span>
+                                      )}
                                     </div>
                                   )}
                                 </div>
                               ) : (
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs font-semibold text-slate-700">
                                   {person.guardian_name
                                     ? `PH: ${person.guardian_name.replace(/\s*\(PH.*\)$/i, "")} (${person.guardian_relationship || "Phụ huynh"})`
                                     : "Chưa liên kết phụ huynh"}
@@ -736,17 +773,24 @@ export function PeopleDirectoryAdminPanel({
                           )}
 
                           {person.primary_role === "PARENT" && (
-                            <div className="space-y-0.5">
+                            <div className="space-y-1">
                               {person.linked_children.length > 0 ? (
                                 person.linked_children.map((ch) => (
-                                  <div key={ch.link_id} className="text-xs text-slate-700">
-                                    <span className="font-medium">{ch.relationship}</span> của{" "}
-                                    <strong className="text-slate-900">{ch.student_name}</strong>
-                                    {ch.class_name ? ` (Lớp ${ch.class_name})` : ""}
+                                  <div
+                                    key={ch.link_id}
+                                    className="inline-flex flex-wrap items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FEF3C7] border border-[#FBBF24] text-xs text-[#78350F]"
+                                  >
+                                    <span className="font-bold">{ch.relationship}</span> của{" "}
+                                    <strong className="text-slate-950">{ch.student_name}</strong>
+                                    {ch.class_name ? (
+                                      <span className="font-bold text-[#0369A1]">(Lớp {ch.class_name})</span>
+                                    ) : (
+                                      ""
+                                    )}
                                   </div>
                                 ))
                               ) : (
-                                <span className="text-xs text-slate-400">Chưa gắn liên kết học sinh</span>
+                                <span className="text-xs font-semibold text-slate-500">Chưa gắn liên kết học sinh</span>
                               )}
                             </div>
                           )}
@@ -762,26 +806,32 @@ export function PeopleDirectoryAdminPanel({
                               )}
                           </div>
                           {person.record_type === "USER" && (
-                            <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-2">
-                              <span className="inline-flex items-center gap-1">
-                                <KeyRound className="w-3 h-3 text-slate-400" />
+                            <div className="text-[11px] mt-1.5 flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-bold ${
+                                  person.mfa_enabled
+                                    ? "bg-[#EDE9FE] text-[#5B21B6] border-[#A78BFA]"
+                                    : "bg-slate-100 text-slate-700 border-slate-300"
+                                }`}
+                              >
+                                <KeyRound className="w-3 h-3" />
                                 {person.mfa_enabled ? "MFA: Bật" : "MFA: Tắt"}
                               </span>
                               {person.active_session_count > 0 && (
-                                <span className="font-mono text-[#0284C7]">
-                                  · {person.active_session_count} phiên
+                                <span className="px-2 py-0.5 rounded bg-[#DBEAFE] text-[#1D4ED8] border border-[#60A5FA] font-mono font-bold">
+                                  {person.active_session_count} phiên
                                 </span>
                               )}
                             </div>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100">
-                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#E6F3FE]/55 border-l-2 border-[#93C5FD]">
+                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-white border-2 border-[#93C5FD] shadow-2xs">
                             <button
                               type="button"
                               onClick={() => openEditModal(person)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#1E3A8A] bg-[#2584DB] hover:bg-[#1D4ED8] text-white text-xs font-bold cursor-pointer transition-colors"
                             >
                               <Pencil className="w-3 h-3" />
                               Sửa thông tin
@@ -792,7 +842,7 @@ export function PeopleDirectoryAdminPanel({
                                 disabled={revokingId === person.user_id}
                                 onClick={() => void handleRevokeSessions(person)}
                                 title="Thu hồi khẩn cấp toàn bộ phiên đăng nhập của người dùng này"
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FEF3C7] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#92400E] bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
                               >
                                 <LogOut className="w-3 h-3" />
                                 Thu hồi phiên

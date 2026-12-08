@@ -324,6 +324,7 @@ export class PeopleDirectoryAdminService {
            WHERE s.student_id IS NOT NULL AND gl.student_id = s.student_id AND gl.active = true
            LIMIT 1
          ) gl_info ON true
+         WHERE u.school_id = $1
          ORDER BY
            CASE u.primary_role
              WHEN 'PRINCIPAL' THEN 1
@@ -341,7 +342,8 @@ export class PeopleDirectoryAdminService {
              WHEN 'PARENT' THEN 13
              ELSE 14
            END,
-           u.full_name ASC`
+           u.full_name ASC`,
+        [actor.school_id]
       ),
       tx.query(
         `SELECT s.student_id,
@@ -379,8 +381,9 @@ export class PeopleDirectoryAdminService {
            WHERE gl.student_id = s.student_id AND gl.active = true
            LIMIT 1
          ) gl_info ON true
-         WHERE s.user_id IS NULL
-         ORDER BY c.class_name ASC NULLS LAST, s.full_name ASC`
+         WHERE s.school_id = $1 AND s.user_id IS NULL
+         ORDER BY c.class_name ASC NULLS LAST, s.full_name ASC`,
+        [actor.school_id]
       ),
       tx.query(
         `SELECT gl.link_id, gl.guardian_user_id, gl.student_id, gl.relationship,
@@ -388,13 +391,16 @@ export class PeopleDirectoryAdminService {
          FROM public.sis_guardian_links gl
          JOIN public.sis_students s ON s.student_id = gl.student_id
          LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
-         WHERE gl.active = true
-         ORDER BY s.full_name ASC`
+         WHERE gl.school_id = $1 AND gl.active = true
+         ORDER BY s.full_name ASC`,
+        [actor.school_id]
       ),
       tx.query(
         `SELECT class_id, class_name, grade_level, room_code
          FROM public.sis_classes
-         ORDER BY grade_level ASC, class_name ASC`
+         WHERE school_id = $1
+         ORDER BY grade_level ASC, class_name ASC`,
+        [actor.school_id]
       ),
     ]);
 

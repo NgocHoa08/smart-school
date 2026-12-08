@@ -93,6 +93,39 @@ export function formatRoleName(role?: string | null): string {
   return ROLE_VI_LABELS[role] || role;
 }
 
+export function getRoleBadgeClasses(role?: string | null): string {
+  switch (role) {
+    case "PRINCIPAL":
+      return "bg-[#1D4ED8] text-white border-[#1E3A8A]";
+    case "VICE_PRINCIPAL":
+      return "bg-[#0284C7] text-white border-[#075985]";
+    case "SCHOOL_ADMIN":
+      return "bg-[#7C3AED] text-white border-[#4C1D95]";
+    case "HEAD_OF_DEPT":
+      return "bg-[#4F46E5] text-white border-[#312E81]";
+    case "HOMEROOM_TEACHER":
+      return "bg-[#0D9488] text-white border-[#134E4A]";
+    case "SUBJECT_TEACHER":
+      return "bg-[#0369A1] text-white border-[#082F49]";
+    case "STUDENT":
+      return "bg-[#059669] text-white border-[#064E3B]";
+    case "PARENT":
+      return "bg-[#D97706] text-white border-[#78350F]";
+    case "REGISTRAR":
+      return "bg-[#CFFAFE] text-[#155E75] border-[#06B6D4]";
+    case "CLERK_SEAL":
+      return "bg-[#FFE4E6] text-[#9F1239] border-[#F43F5E]";
+    case "ACCOUNTANT":
+      return "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]";
+    case "SCHOOL_NURSE":
+      return "bg-[#FCE7F3] text-[#9D174D] border-[#EC4899]";
+    case "ASSET_MANAGER":
+      return "bg-[#E0E7FF] text-[#312E81] border-[#6366F1]";
+    default:
+      return "bg-[#E2E8F0] text-slate-800 border-slate-400";
+  }
+}
+
 export function StatusBadge({ code, customLabel }: { code?: string | null; customLabel?: string }) {
   const mapped = (code && STATUS_MAP[code]) || {
     label: customLabel || code || "Đang cập nhật",
@@ -100,17 +133,26 @@ export function StatusBadge({ code, customLabel }: { code?: string | null; custo
   };
 
   const toneClasses: Record<string, string> = {
-    success: "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]",
-    warning: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
-    danger: "bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]",
-    info: "bg-[#E0F2FE] text-[#0284C7] border-[#BAE6FD]",
-    neutral: "bg-slate-100 text-slate-700 border-slate-200",
+    success: "bg-[#D1FAE5] text-[#064E3B] border-[#34D399]",
+    warning: "bg-[#FEF3C7] text-[#78350F] border-[#FBBF24]",
+    danger: "bg-[#FEE2E2] text-[#7F1D1D] border-[#F87171]",
+    info: "bg-[#DBEAFE] text-[#1E3A8A] border-[#60A5FA]",
+    neutral: "bg-[#E2E8F0] text-slate-800 border-slate-400",
+  };
+
+  const dotClasses: Record<string, string> = {
+    success: "bg-[#059669]",
+    warning: "bg-[#D97706]",
+    danger: "bg-[#DC2626]",
+    info: "bg-[#2563EB]",
+    neutral: "bg-slate-600",
   };
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${toneClasses[mapped.tone]}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border-2 shadow-2xs ${toneClasses[mapped.tone]}`}
     >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClasses[mapped.tone]}`} />
       {customLabel || mapped.label}
     </span>
   );
@@ -126,10 +168,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-slate-200 mb-6">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#E0F2FE] via-[#F0F9FF] to-white border-2 border-[#7DD3FC] shadow-2xs mb-6">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 tracking-tight">{title}</h1>
-        <p className="text-sm text-slate-600 mt-1 max-w-3xl">{description}</p>
+        <h1 className="text-xl font-extrabold text-[#0C4A6E] tracking-tight">{title}</h1>
+        <p className="text-sm text-slate-700 font-medium mt-1 max-w-3xl">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -236,21 +278,21 @@ export function SectionCard({
   noPadding?: boolean;
 }) {
   return (
-    <section className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-      <div className="px-5 py-4 bg-[#F5FAFF] border-b-2 border-[#DBEAFE] flex flex-wrap items-center justify-between gap-3">
+    <section className="bg-white border-2 border-[#93C5FD] rounded-2xl overflow-hidden shadow-xs">
+      <div className="px-5 py-4 bg-gradient-to-r from-[#E0F2FE] via-[#EEF7FF] to-[#F8FBFF] border-b-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold text-slate-900">{title}</h2>
+            <h2 className="text-base font-extrabold text-[#0C4A6E]">{title}</h2>
             {moduleTag && (
-              <span className="px-2 py-0.5 rounded text-[11px] font-bold font-mono text-[#0369A1] bg-[#E0F2FE] border border-[#7DD3FC]">
+              <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold font-mono text-white bg-[#0284C7] border border-[#075985] shadow-2xs">
                 {moduleTag}
               </span>
             )}
           </div>
-          {subtitle && <p className="text-sm text-slate-600 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-sm text-slate-700 font-medium mt-0.5">{subtitle}</p>}
         </div>
         {headerRight && (
-          <div className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#93C5FD] shadow-2xs flex flex-wrap items-center gap-2">
+          <div className="px-2.5 py-1.5 rounded-xl bg-white border-2 border-[#60A5FA] shadow-2xs flex flex-wrap items-center gap-2">
             {headerRight}
           </div>
         )}
@@ -329,46 +371,53 @@ export function FilterBar({
 
   return (
     <div
-      className={`p-3.5 rounded-xl bg-[#EEF7FF] border-2 border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2.5 ${className}`}
+      className={`p-3.5 rounded-xl bg-[#E0F2FE]/80 border-2 border-[#60A5FA] flex flex-wrap items-center justify-between gap-2.5 ${className}`}
     >
       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-[#0369A1] px-1">
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#0284C7] border border-[#075985] px-2.5 py-1.5 rounded-lg shadow-2xs">
           <SlidersHorizontal className="w-3.5 h-3.5" />
-          Bộ lọc:
+          Bộ lọc
         </span>
 
         <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
-          <Search className="w-3.5 h-3.5 text-[#2584DB] absolute left-3 top-2.5 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#0284C7] absolute left-3 top-2.5 pointer-events-none" />
           <input
             type="text"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border-2 border-slate-300 rounded-lg bg-white text-slate-900 font-medium placeholder:text-slate-400"
+            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border-2 border-[#60A5FA] focus:border-[#0284C7] rounded-lg bg-white text-slate-900 font-semibold placeholder:text-slate-500 shadow-2xs"
           />
         </div>
 
-        {selects.map((sel) => (
-          <select
-            key={sel.id}
-            aria-label={sel.ariaLabel || sel.id}
-            value={sel.value}
-            onChange={(e) => sel.onChange(e.target.value)}
-            className="px-2.5 py-1.5 text-xs sm:text-sm border-2 border-slate-300 rounded-lg bg-white text-slate-800 font-semibold cursor-pointer hover:border-[#3898EC]"
-          >
-            {sel.options.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        ))}
+        {selects.map((sel) => {
+          const isFiltered = sel.value !== "" && sel.value !== "ALL";
+          return (
+            <select
+              key={sel.id}
+              aria-label={sel.ariaLabel || sel.id}
+              value={sel.value}
+              onChange={(e) => sel.onChange(e.target.value)}
+              className={`px-3 py-1.5 text-xs sm:text-sm border-2 rounded-lg font-bold cursor-pointer shadow-2xs transition-colors ${
+                isFiltered
+                  ? "bg-[#1D4ED8] text-white border-[#1E3A8A]"
+                  : "bg-white text-[#0C4A6E] border-[#60A5FA] hover:bg-[#F0F9FF] hover:border-[#0284C7]"
+              }`}
+            >
+              {sel.options.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-white text-slate-900">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          );
+        })}
 
         {hasActiveFilter && onReset && (
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-xs font-bold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#B91C1C] bg-[#FEE2E2] hover:bg-[#DC2626] hover:text-white text-[#991B1B] text-xs font-bold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Xóa lọc
@@ -377,8 +426,8 @@ export function FilterBar({
       </div>
 
       {resultCount !== undefined && totalCount !== undefined && (
-        <span className="px-3 py-1 rounded-full bg-white border-2 border-[#BAE6FD] text-xs text-slate-700 font-semibold shrink-0">
-          Hiển thị <strong className="text-[#0369A1] font-mono">{resultCount}</strong> /{" "}
+        <span className="px-3.5 py-1.5 rounded-full bg-[#0369A1] border-2 border-[#075985] text-xs text-white font-bold shrink-0 shadow-2xs">
+          Hiển thị <strong className="text-[#FDE047] font-mono">{resultCount}</strong> /{" "}
           <span className="font-mono">{totalCount}</span> mục
         </span>
       )}

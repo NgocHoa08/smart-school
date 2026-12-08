@@ -799,40 +799,42 @@ function AuthenticatedWorkspaceShell() {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-[#F0F9FF] via-white to-[#E0F2FE] border-b-2 border-[#7DD3FC] shadow-2xs">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="lg:hidden p-2 -ml-2 rounded-lg text-[#0369A1] bg-[#E0F2FE] border border-[#7DD3FC] hover:bg-[#BAE6FD] cursor-pointer"
                 aria-label="Mở menu điều hướng"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              <div className="flex items-center gap-2 text-sm text-slate-700 min-w-0">
-                <Building2 className="w-4 h-4 text-[#3898EC] shrink-0" />
-                <span className="font-semibold text-slate-900 truncate">
+              <div className="flex items-center gap-2 text-sm text-slate-800 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center shrink-0 shadow-2xs">
+                  <Building2 className="w-4 h-4" />
+                </span>
+                <span className="font-extrabold text-[#0C4A6E] truncate">
                   {profile?.school_name || sisData?.school?.school_name || "Trường học số"}
                 </span>
                 {(profile?.moet_school_code || sisData?.school?.moet_school_code) && (
-                  <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#E0F2FE] text-[#0284C7] font-mono text-xs">
+                  <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-md bg-[#0369A1] text-white font-mono font-bold text-xs shadow-2xs">
                     {profile?.moet_school_code || sisData?.school?.moet_school_code}
                   </span>
                 )}
                 {databaseMode.startsWith("CLOUD_SUPABASE") && (
-                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-xs font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#065F46]" />
+                  <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D1FAE5] text-[#064E3B] border-2 border-[#34D399] text-xs font-bold shadow-2xs">
+                    <span className="w-2 h-2 rounded-full bg-[#059669]" />
                     Cloud Supabase trực tuyến
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl bg-[#EEF7FF] border border-[#BAE6FD]">
+            <div className="flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-xl bg-[#DBEAFE] border-2 border-[#60A5FA] shadow-2xs">
               <div className="hidden sm:flex items-center gap-1.5">
-                <label htmlFor="quick-role-select" className="text-xs font-bold text-[#0369A1]">
+                <label htmlFor="quick-role-select" className="text-xs font-extrabold text-[#1E3A8A]">
                   Đổi nhanh vai trò:
                 </label>
                 <select

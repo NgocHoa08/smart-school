@@ -1,6 +1,7 @@
 import type { SqlClient } from "../../config/supabase.js";
 import type { AuthTokenPayload } from "../layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
 import { rbacAbacEngine, throwDeniedWithWormAudit } from "../layer2-identity-gateway/m2_3_4_gateway_and_abac.js";
+import { fileQuarantineService } from "../layer7-security-compliance/m7_4_file_quarantine_av.service.js";
 import { wormAuditService } from "../layer7-security-compliance/m7_3_worm_audit.service.js";
 
 const EXAM_AUTHOR_ROLES = [
@@ -130,7 +131,12 @@ export class ExamAndSmartClassroomService {
     // Các đề đang soạn / chưa giao (status = 'SEALED') ẩn tuyệt đối khỏi màn hình học sinh!
     const examsQuery = isStudent
       ? tx.query(
-          `SELECT e.*,
+          `SELECT e.exam_id, e.school_id, e.class_id, e.subject_code, e.title,
+                  e.target_gradebook_col, e.duration_minutes, e.matrix_summary,
+                  e.questions_json, e.vlan_restriction, e.status,
+                  e.assigned_by_user_id, e.assigned_at, e.due_at,
+                  e.attachment_name, e.attachment_mime, e.attachment_size,
+                  (e.attachment_data_url IS NOT NULL) AS has_attachment,
                   c.class_name,
                   COALESCE(
                     ab.full_name,
@@ -166,7 +172,12 @@ export class ExamAndSmartClassroomService {
           [actor.sub]
         )
       : tx.query(
-          `SELECT e.*,
+          `SELECT e.exam_id, e.school_id, e.class_id, e.subject_code, e.title,
+                  e.target_gradebook_col, e.duration_minutes, e.matrix_summary,
+                  e.questions_json, e.vlan_restriction, e.status,
+                  e.assigned_by_user_id, e.assigned_at, e.due_at,
+                  e.attachment_name, e.attachment_mime, e.attachment_size,
+                  (e.attachment_data_url IS NOT NULL) AS has_attachment,
                   c.class_name,
                   COALESCE(
                     ab.full_name,
@@ -209,6 +220,47 @@ export class ExamAndSmartClassroomService {
     };
   }
 
+  async getExamAttachment(tx: SqlClient, actor: AuthTokenPayload, examId: string) {
+    const res = await tx.query<{
+      exam_id: string;
+      class_id: string;
+      status: string;
+      attachment_name: string | null;
+      attachment_mime: string | null;
+      attachment_size: number | null;
+      attachment_data_url: string | null;
+    }>(
+      `SELECT exam_id, class_id, status, attachment_name, attachment_mime, attachment_size, attachment_data_url
+       FROM public.exam_sessions
+       WHERE exam_id = $1
+       LIMIT 1`,
+      [examId]
+    );
+    const row = res.rows[0];
+    if (!row) throw new Error("Không tìm thấy đề kiểm tra yêu cầu.");
+
+    if (actor.primary_role === "STUDENT") {
+      if (row.status === "SEALED") {
+        throw new Error("ABAC_DENIED (M4.3): Đề kiểm tra đang niêm phong, chưa giao cho lớp.");
+      }
+      const stu = await tx.query<{ current_class_id: string | null }>(
+        `SELECT current_class_id FROM public.sis_students WHERE user_id = $1 LIMIT 1`,
+        [actor.sub]
+      );
+      if (stu.rows[0]?.current_class_id !== row.class_id) {
+        throw new Error("ABAC_DENIED (M4.3): Em chỉ được xem tệp đề của lớp mình theo học.");
+      }
+    }
+
+    return {
+      examId: row.exam_id,
+      attachmentName: row.attachment_name,
+      attachmentMime: row.attachment_mime,
+      attachmentSize: row.attachment_size,
+      attachmentDataUrl: row.attachment_data_url,
+    };
+  }
+
   /**
    * M4.3 — Giáo viên tạo đề kiểm tra trực tuyến mới:
    * - Nếu assignImmediately = false (mặc định khi bấm "Lưu đề chờ giao"): status = 'SEALED' -> Học sinh CHƯA thấy!
@@ -226,6 +278,11 @@ export class ExamAndSmartClassroomService {
       matrixSummary?: string;
       assignImmediately?: boolean;
       dueAt?: string | null;
+      attachmentName?: string | null;
+      attachmentMime?: string | null;
+      attachmentSize?: number | null;
+      attachmentDataUrl?: string | null;
+      headerHexSample?: string;
       questions?: Array<{
         id: string;
         level: string;
@@ -309,12 +366,41 @@ export class ExamAndSmartClassroomService {
     const initialStatus = assignNow ? "OPEN" : "SEALED";
     const dueAtVal = params.dueAt ? new Date(params.dueAt).toISOString() : null;
 
+    const attachName = params.attachmentName ? String(params.attachmentName).trim() || null : null;
+    const attachMime = attachName ? String(params.attachmentMime || "application/octet-stream").slice(0, 120) : null;
+    const attachSize = attachName && Number(params.attachmentSize) > 0 ? Number(params.attachmentSize) : null;
+    const attachDataUrl =
+      attachName && params.attachmentDataUrl && String(params.attachmentDataUrl).startsWith("data:")
+        ? String(params.attachmentDataUrl)
+        : null;
+
+    if (attachName) {
+      const scan = await fileQuarantineService.inspectAndQuarantineUpload(tx, {
+        schoolId: actor.school_id,
+        uploadedBy: actor.sub,
+        filename: attachName,
+        declaredMime: attachMime || "application/octet-stream",
+        headerHexSample: params.headerHexSample,
+        sizeBytes: attachSize || 64_000,
+      });
+      if (scan.scan_status === "MALWARE_BLOCKED") {
+        throw new Error(`SECURITY_QUARANTINE_BLOCKED (M7.4): ${scan.threat_reason}`);
+      }
+    }
+
     const inserted = await tx.query(
       `INSERT INTO public.exam_sessions
         (school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes, matrix_summary,
-         questions_json, status, assigned_by_user_id, assigned_at, due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, ($8::text)::jsonb, $9, $10, CASE WHEN $11::boolean THEN now() ELSE NULL END, COALESCE($12::timestamptz, now() + interval '7 days'))
-       RETURNING *`,
+         questions_json, status, assigned_by_user_id, assigned_at, due_at,
+         attachment_name, attachment_mime, attachment_size, attachment_data_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, ($8::text)::jsonb, $9, $10,
+               CASE WHEN $11::boolean THEN now() ELSE NULL END,
+               COALESCE($12::timestamptz, now() + interval '7 days'),
+               $13, $14, $15, $16)
+       RETURNING exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+                 matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+                 attachment_name, attachment_mime, attachment_size,
+                 (attachment_data_url IS NOT NULL) AS has_attachment`,
       [
         actor.school_id,
         params.classId,
@@ -328,6 +414,10 @@ export class ExamAndSmartClassroomService {
         actor.sub,
         assignNow,
         dueAtVal,
+        attachName,
+        attachMime,
+        attachSize,
+        attachDataUrl,
       ]
     );
 
@@ -416,7 +506,10 @@ export class ExamAndSmartClassroomService {
              END,
              due_at = COALESCE($4::timestamptz, due_at, now() + interval '7 days')
          WHERE exam_id = $1::uuid
-         RETURNING *`,
+         RETURNING exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+                   matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+                   attachment_name, attachment_mime, attachment_size,
+                   (attachment_data_url IS NOT NULL) AS has_attachment`,
         [examId, nextStatus, actor.sub, dueAtIso]
       ),
       wormAuditService.append(tx, {
@@ -735,6 +828,12 @@ export class ExamAndSmartClassroomService {
       durationMinutes?: number;
       matrixSummary?: string;
       dueAt?: string | null;
+      attachmentName?: string | null;
+      attachmentMime?: string | null;
+      attachmentSize?: number | null;
+      attachmentDataUrl?: string | null;
+      clearAttachment?: boolean;
+      headerHexSample?: string;
       questions?: Array<{
         id: string;
         level: string;
@@ -748,7 +847,13 @@ export class ExamAndSmartClassroomService {
     if (!EXAM_AUTHOR_ROLES.includes(actor.primary_role)) {
       throw new Error("RBAC_DENIED: Chỉ Giáo viên hoặc Ban Giám hiệu mới có quyền chỉnh sửa đề kiểm tra.");
     }
-    const existing = await tx.query(`SELECT * FROM public.exam_sessions WHERE exam_id = $1 LIMIT 1`, [examId]);
+    const existing = await tx.query(
+      `SELECT exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+              matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+              attachment_name, attachment_mime, attachment_size
+       FROM public.exam_sessions WHERE exam_id = $1 LIMIT 1`,
+      [examId]
+    );
     if (!existing.rows[0]) {
       throw new Error("Không tìm thấy ca kiểm tra cần cập nhật.");
     }
@@ -769,6 +874,90 @@ export class ExamAndSmartClassroomService {
         ? params.questions
         : parseQuestionsArray(cur.questions_json);
     const nextDueAt = params.dueAt ? new Date(params.dueAt).toISOString() : cur.due_at;
+    const nextTitle = params.title?.trim() || cur.title;
+    const nextMatrix = params.matrixSummary?.trim() || cur.matrix_summary;
+
+    const hasNewAttachment = Boolean(params.attachmentName && String(params.attachmentName).trim());
+    if (hasNewAttachment) {
+      const safeName = String(params.attachmentName).trim();
+      const safeMime = String(params.attachmentMime || "application/octet-stream").slice(0, 120);
+      const scan = await fileQuarantineService.inspectAndQuarantineUpload(tx, {
+        schoolId: actor.school_id,
+        uploadedBy: actor.sub,
+        filename: safeName,
+        declaredMime: safeMime,
+        headerHexSample: params.headerHexSample,
+        sizeBytes: Number(params.attachmentSize) || 64_000,
+      });
+      if (scan.scan_status === "MALWARE_BLOCKED") {
+        throw new Error(`SECURITY_QUARANTINE_BLOCKED (M7.4): ${scan.threat_reason}`);
+      }
+      const safeDataUrl =
+        params.attachmentDataUrl && String(params.attachmentDataUrl).startsWith("data:")
+          ? String(params.attachmentDataUrl)
+          : null;
+      const updated = await tx.query(
+        `UPDATE public.exam_sessions
+         SET title = $2,
+             target_gradebook_col = $3,
+             duration_minutes = $4,
+             matrix_summary = $5,
+             questions_json = ($6::text)::jsonb,
+             due_at = $7,
+             attachment_name = $8,
+             attachment_mime = $9,
+             attachment_size = $10,
+             attachment_data_url = $11
+         WHERE exam_id = $1
+         RETURNING exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+                   matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+                   attachment_name, attachment_mime, attachment_size,
+                   (attachment_data_url IS NOT NULL) AS has_attachment`,
+        [
+          examId,
+          nextTitle,
+          nextCol,
+          nextDuration,
+          nextMatrix,
+          JSON.stringify(nextQuestions),
+          nextDueAt,
+          safeName,
+          safeMime,
+          Number(params.attachmentSize) > 0 ? Number(params.attachmentSize) : null,
+          safeDataUrl,
+        ]
+      );
+      return {
+        ...updated.rows[0],
+        questions_json: parseQuestionsArray(updated.rows[0].questions_json),
+      };
+    }
+
+    if (params.clearAttachment) {
+      const updated = await tx.query(
+        `UPDATE public.exam_sessions
+         SET title = $2,
+             target_gradebook_col = $3,
+             duration_minutes = $4,
+             matrix_summary = $5,
+             questions_json = ($6::text)::jsonb,
+             due_at = $7,
+             attachment_name = NULL,
+             attachment_mime = NULL,
+             attachment_size = NULL,
+             attachment_data_url = NULL
+         WHERE exam_id = $1
+         RETURNING exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+                   matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+                   attachment_name, attachment_mime, attachment_size,
+                   false AS has_attachment`,
+        [examId, nextTitle, nextCol, nextDuration, nextMatrix, JSON.stringify(nextQuestions), nextDueAt]
+      );
+      return {
+        ...updated.rows[0],
+        questions_json: parseQuestionsArray(updated.rows[0].questions_json),
+      };
+    }
 
     const updated = await tx.query(
       `UPDATE public.exam_sessions
@@ -779,16 +968,11 @@ export class ExamAndSmartClassroomService {
            questions_json = ($6::text)::jsonb,
            due_at = $7
        WHERE exam_id = $1
-       RETURNING *`,
-      [
-        examId,
-        params.title?.trim() || cur.title,
-        nextCol,
-        nextDuration,
-        params.matrixSummary?.trim() || cur.matrix_summary,
-        JSON.stringify(nextQuestions),
-        nextDueAt,
-      ]
+       RETURNING exam_id, school_id, class_id, subject_code, title, target_gradebook_col, duration_minutes,
+                 matrix_summary, questions_json, vlan_restriction, status, assigned_by_user_id, assigned_at, due_at,
+                 attachment_name, attachment_mime, attachment_size,
+                 (attachment_data_url IS NOT NULL) AS has_attachment`,
+      [examId, nextTitle, nextCol, nextDuration, nextMatrix, JSON.stringify(nextQuestions), nextDueAt]
     );
     return {
       ...updated.rows[0],

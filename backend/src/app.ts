@@ -11,10 +11,13 @@ app.use(
     exposedHeaders: ["X-Correlation-Id"],
   })
 );
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "8mb" }));
 
 function normalizeUnicodeNfc(val: unknown): unknown {
-  if (typeof val === "string") return val.normalize("NFC");
+  if (typeof val === "string") {
+    if (val.startsWith("data:")) return val;
+    return val.normalize("NFC");
+  }
   if (Array.isArray(val)) return val.map(normalizeUnicodeNfc);
   if (val && typeof val === "object") {
     for (const k of Object.keys(val as Record<string, unknown>)) {

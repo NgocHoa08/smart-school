@@ -8,12 +8,14 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  Download,
   Eye,
   FileText,
   KeyRound,
   Loader2,
   Lock,
   MessageSquarePlus,
+  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
@@ -25,9 +27,23 @@ import {
   Upload,
   Wifi,
   WifiOff,
+  X,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import {
+  applyQuickAnswerKeyString,
+  dataUrlToBlob,
+  downloadDataUrlFile,
+  downloadSampleExamTemplate,
+  downloadSampleHomeworkTemplate,
+  extractTextFromDocx,
+  formatFileSize,
+  generateAnswerSheetForVisualExam,
+  parseExamUploadFile,
+  parseHomeworkUploadFile,
+  type UploadedFileAttachment,
+} from "../utils/examHomeworkFileParser";
 import {
   FilterBar,
   matchesVietnameseSearch,
@@ -59,6 +75,163 @@ function defaultDueLocalString() {
   const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+}
+
+function getFileTypeBadge(name?: string | null, mime?: string | null): string {
+  const lower = (name || "").toLowerCase();
+  const m = (mime || "").toLowerCase();
+  if (lower.endsWith(".docx") || lower.endsWith(".doc") || m.includes("word")) return "WORD";
+  if (lower.endsWith(".pdf") || m.includes("pdf")) return "PDF";
+  if (lower.endsWith(".csv") || lower.endsWith(".tsv") || m.includes("csv")) return "CSV/EXCEL";
+  if (lower.endsWith(".json") || m.includes("json")) return "JSON";
+  if (m.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(lower)) return "HÌNH ẢNH";
+  return "VĂN BẢN";
+}
+
+function AttachmentPreviewCard({
+  label,
+  name,
+  mime,
+  sizeBytes,
+  dataUrl,
+  loading,
+  defaultOpenPreview = false,
+  oversizedNote = false,
+  onRemove,
+}: {
+  label: string;
+  name?: string | null;
+  mime?: string | null;
+  sizeBytes?: number | null;
+  dataUrl?: string | null;
+  loading?: boolean;
+  defaultOpenPreview?: boolean;
+  oversizedNote?: boolean;
+  onRemove?: () => void;
+}) {
+  const lower = (name || "").toLowerCase();
+  const m = (mime || "").toLowerCase();
+  const isImage = Boolean(dataUrl && (m.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(lower)));
+  const isPdf = Boolean(dataUrl && (m.includes("pdf") || lower.endsWith(".pdf")));
+  const canInlinePreview = isImage || isPdf;
+
+  const [showPreview, setShowPreview] = useState(defaultOpenPreview);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (defaultOpenPreview && canInlinePreview) {
+      setShowPreview(true);
+    }
+  }, [defaultOpenPreview, canInlinePreview]);
+
+  useEffect(() => {
+    if (!isPdf || !dataUrl || !showPreview) {
+      setPdfBlobUrl(null);
+      return;
+    }
+    const blob = dataUrlToBlob(dataUrl);
+    const url = URL.createObjectURL(blob);
+    setPdfBlobUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [isPdf, dataUrl, showPreview]);
+
+  if (!name) return null;
+  const sizeLabel = formatFileSize(sizeBytes);
+  const badge = getFileTypeBadge(name, mime);
+
+  return (
+    <div className="p-3.5 rounded-xl bg-[#F8FBFF] border border-[#93C5FD] space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[#E0F2FE] border border-[#7DD3FC] flex items-center justify-center text-[#0369A1] shrink-0">
+            <Paperclip className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-[#0284C7]">{label}</span>
+              <span className="px-1.5 py-0.5 rounded bg-[#E0F2FE] border border-[#7DD3FC] text-[10px] font-bold text-[#0369A1]">
+                {badge}
+              </span>
+              {sizeLabel && <span className="text-[11px] font-mono text-slate-500">{sizeLabel}</span>}
+            </div>
+            <div className="text-xs font-bold text-slate-900 truncate" title={name}>
+              {name}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {loading && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-500">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2584DB]" />
+              Đang tải tệp...
+            </span>
+          )}
+
+          {canInlinePreview && !loading && (
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {showPreview ? "Ẩn xem trước" : "Xem trực tiếp đề"}
+            </button>
+          )}
+
+          {dataUrl && !loading && (
+            <button
+              type="button"
+              onClick={() => downloadDataUrlFile(dataUrl, name)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Tải tệp xuống
+            </button>
+          )}
+
+          {onRemove && (
+            <button
+              type="button"
+              onClick={onRemove}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white border border-[#F87171] text-[#B91C1C] text-xs font-bold cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              Gỡ tệp
+            </button>
+          )}
+        </div>
+      </div>
+
+      {oversizedNote && (
+        <div className="text-xs text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 rounded-lg">
+          Tệp có dung lượng lớn (&gt; 2.8 MB): hệ thống đã tự động bóc tách toàn bộ nội dung văn bản / câu hỏi để giao bài mà không làm nghẽn băng thông tải trang.
+        </div>
+      )}
+
+      {showPreview && isImage && dataUrl && (
+        <div className="p-2 rounded-xl bg-white border border-slate-200">
+          <img
+            src={dataUrl}
+            alt={name}
+            className="max-h-[520px] w-auto mx-auto rounded-lg object-contain"
+          />
+        </div>
+      )}
+
+      {showPreview && isPdf && pdfBlobUrl && (
+        <div className="rounded-xl overflow-hidden border border-slate-200 bg-white">
+          <iframe
+            src={pdfBlobUrl}
+            title={name}
+            className="w-full h-[540px]"
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function EducationSmartClassroomPanel({
@@ -135,6 +308,15 @@ export function EducationSmartClassroomPanel({
   const [hwStep, setHwStep] = useState<"KHOI_DONG" | "KIEN_THUC_MOI" | "LUYEN_TAP" | "VAN_DUNG">("VAN_DUNG");
   const [hwMaterialId, setHwMaterialId] = useState("");
   const [hwTitle, setHwTitle] = useState("");
+  const [hwProblemStatement, setHwProblemStatement] = useState("");
+  const [hwUploadAttachment, setHwUploadAttachment] = useState<UploadedFileAttachment | null>(null);
+  const [hwUploadingFile, setHwUploadingFile] = useState(false);
+  const [hwDragOver, setHwDragOver] = useState(false);
+  const [hwAttachmentCache, setHwAttachmentCache] = useState<
+    Record<string, { dataUrl: string | null; loading: boolean }>
+  >({});
+  const hwCreateFileInputRef = useRef<HTMLInputElement | null>(null);
+  const hwEditFileInputRef = useRef<HTMLInputElement | null>(null);
   const [hwRubric, setHwRubric] = useState(
     "Trình bày đúng phương pháp giải (4đ) · Tính toán chính xác từng bước (4đ) · Kết luận đầy đủ đơn vị thực tế (2đ)"
   );
@@ -172,6 +354,18 @@ export function EducationSmartClassroomPanel({
   const [newExamDuration, setNewExamDuration] = useState("25");
   const [newExamDueAt, setNewExamDueAt] = useState(defaultDueLocalString);
   const [creatingExam, setCreatingExam] = useState(false);
+  const [newExamAttachment, setNewExamAttachment] = useState<UploadedFileAttachment | null>(null);
+  const [examUploadingFile, setExamUploadingFile] = useState(false);
+  const [examDragOver, setExamDragOver] = useState(false);
+  const [newExamIsVisualSheet, setNewExamIsVisualSheet] = useState(false);
+  const [visualSheetQCount, setVisualSheetQCount] = useState("5");
+  const [quickAnswerKeyInput, setQuickAnswerKeyInput] = useState("");
+  const [editQuickAnswerKeyInput, setEditQuickAnswerKeyInput] = useState("");
+  const [examAttachmentCache, setExamAttachmentCache] = useState<
+    Record<string, { dataUrl: string | null; loading: boolean }>
+  >({});
+  const examCreateFileInputRef = useRef<HTMLInputElement | null>(null);
+  const examEditFileInputRef = useRef<HTMLInputElement | null>(null);
   const [newExamQuestions, setNewExamQuestions] = useState<
     Array<{
       id: string;
@@ -270,11 +464,22 @@ export function EducationSmartClassroomPanel({
   const [confirmDeleteHwId, setConfirmDeleteHwId] = useState<string | null>(null);
   const [optimisticHwEdits, setOptimisticHwEdits] = useState<Record<string, any>>({});
   const [optimisticDeletedHwIds, setOptimisticDeletedHwIds] = useState<Record<string, boolean>>({});
-  const [editHwDraft, setEditHwDraft] = useState({
+  const [editHwDraft, setEditHwDraft] = useState<{
+    title: string;
+    pedagogicalStep: string;
+    rubricCriteria: string;
+    problemStatement: string;
+    dueAt: string;
+    newAttachment: UploadedFileAttachment | null;
+    clearAttachment: boolean;
+  }>({
     title: "",
     pedagogicalStep: "VAN_DUNG",
     rubricCriteria: "",
+    problemStatement: "",
     dueAt: "",
+    newAttachment: null,
+    clearAttachment: false,
   });
 
   const [editingMatId, setEditingMatId] = useState<string | null>(null);
@@ -291,11 +496,20 @@ export function EducationSmartClassroomPanel({
   const [confirmDeleteExamId, setConfirmDeleteExamId] = useState<string | null>(null);
   const [optimisticExamEdits, setOptimisticExamEdits] = useState<Record<string, any>>({});
   const [optimisticDeletedExamIds, setOptimisticDeletedExamIds] = useState<Record<string, boolean>>({});
-  const [editExamDraft, setEditExamDraft] = useState({
+  const [editExamDraft, setEditExamDraft] = useState<{
+    title: string;
+    targetGradebookCol: string;
+    durationMinutes: string;
+    matrixSummary: string;
+    newAttachment: UploadedFileAttachment | null;
+    clearAttachment: boolean;
+  }>({
     title: "",
     targetGradebookCol: "tx4",
     durationMinutes: "30",
     matrixSummary: "",
+    newAttachment: null,
+    clearAttachment: false,
   });
   const [editExamQuestions, setEditExamQuestions] = useState<
     Array<{
@@ -489,7 +703,85 @@ export function EducationSmartClassroomPanel({
     return base;
   }, [isStudent, homeworkBadgeCount, actionableMaterialsCount, examBadgeCount]);
 
-  // --- Handlers M4.1 Bài tập ---
+  // --- Handlers M4.1 Bài tập & Tải tệp đề bài tập ---
+  const processHomeworkFileSelected = async (file: File, mode: "CREATE" | "EDIT") => {
+    setHwUploadingFile(true);
+    try {
+      const parsed = await parseHomeworkUploadFile(file);
+      if (mode === "CREATE") {
+        setHwUploadAttachment(parsed.attachment);
+        if (!hwTitle.trim() && parsed.suggestedTitle) {
+          setHwTitle(parsed.suggestedTitle);
+        }
+        if (parsed.problemStatement) {
+          setHwProblemStatement(parsed.problemStatement);
+        }
+        if (parsed.suggestedRubric) {
+          setHwRubric(parsed.suggestedRubric);
+        }
+      } else {
+        setEditHwDraft((prev) => ({
+          ...prev,
+          title: prev.title.trim() ? prev.title : parsed.suggestedTitle || prev.title,
+          problemStatement: parsed.problemStatement || prev.problemStatement,
+          rubricCriteria: parsed.suggestedRubric || prev.rubricCriteria,
+          newAttachment: parsed.attachment,
+          clearAttachment: false,
+        }));
+      }
+
+      if (parsed.isTextExtracted) {
+        notify(
+          `Đã đọc tệp "${file.name}": tự động điền nội dung đề bài (${parsed.problemStatement.length} ký tự)${
+            parsed.suggestedRubric ? ", tiêu chí Rubric" : ""
+          } và đính kèm tệp gốc cho học sinh!`
+        );
+      } else {
+        notify(
+          `Đã đính kèm tệp đề bài "${file.name}" (${formatFileSize(file.size)}) và tự động điền tiêu đề bài tập!`
+        );
+      }
+    } catch (err: any) {
+      notify(err.message || "Không đọc được tệp bài tập tải lên.", true);
+    } finally {
+      setHwUploadingFile(false);
+    }
+  };
+
+  const handleStudentPickHomeworkFile = async (assignmentId: string, file: File) => {
+    setStudentAttachNames((prev) => ({ ...prev, [assignmentId]: file.name }));
+    const lower = file.name.toLowerCase();
+    try {
+      let extracted = "";
+      if (lower.endsWith(".docx")) {
+        extracted = await extractTextFromDocx(file);
+      } else if (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv")) {
+        extracted = (await file.text()).trim();
+      }
+      if (extracted.trim()) {
+        setStudentDrafts((prev) => {
+          const cur = (prev[assignmentId] || "").trim();
+          return {
+            ...prev,
+            [assignmentId]: cur ? `${cur}\n\n${extracted.trim()}` : extracted.trim(),
+          };
+        });
+        notify(`Đã trích xuất nội dung bài làm từ tệp "${file.name}" vào khung trả lời và đính kèm tên tệp!`);
+      } else {
+        setStudentDrafts((prev) => {
+          const cur = (prev[assignmentId] || "").trim();
+          return {
+            ...prev,
+            [assignmentId]: cur || `Em nộp bài làm chi tiết trong tệp đính kèm: ${file.name}`,
+          };
+        });
+        notify(`Đã chọn tệp bài làm "${file.name}" để nộp cho giáo viên!`);
+      }
+    } catch {
+      notify(`Đã đính kèm tệp "${file.name}".`);
+    }
+  };
+
   const handleCreateHomework = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hwClassId) {
@@ -507,7 +799,7 @@ export function EducationSmartClassroomPanel({
 
     setCreatingHw(true);
     try {
-      await api.request("/lms/assignments", {
+      const created = await api.request("/lms/assignments", {
         method: "POST",
         body: JSON.stringify({
           classId: hwClassId,
@@ -516,12 +808,30 @@ export function EducationSmartClassroomPanel({
           materialId: hwMaterialId || null,
           title: hwTitle.trim(),
           rubricCriteria: hwRubric.trim(),
+          problemStatement: hwProblemStatement.trim() || null,
+          teacherAttachmentName: hwUploadAttachment?.name || null,
+          teacherAttachmentMime: hwUploadAttachment?.mime || null,
+          teacherAttachmentSize: hwUploadAttachment?.sizeBytes || null,
+          teacherAttachmentDataUrl: hwUploadAttachment?.dataUrl || null,
+          headerHexSample: hwUploadAttachment?.headerHexSample || undefined,
           dueAt: hwDueAt ? new Date(hwDueAt).toISOString() : undefined,
         }),
       });
-      notify("Đã giao bài tập mới thành công! Học sinh trong lớp đã nhận được nhiệm vụ trên Cổng Học tập.");
+      if (created?.assignment_id && hwUploadAttachment?.dataUrl) {
+        const cachedUrl = hwUploadAttachment.dataUrl;
+        setHwAttachmentCache((prev) => ({
+          ...prev,
+          [created.assignment_id]: { dataUrl: cachedUrl, loading: false },
+        }));
+      }
+      notify("Đã giao bài tập mới thành công! Học sinh trong lớp đã nhận được đề bài & tệp đính kèm trên Cổng Học tập.");
       setHwTitle("");
+      setHwProblemStatement("");
+      setHwUploadAttachment(null);
       setShowCreateHwForm(false);
+      if (created?.assignment_id) {
+        setSelectedHwId(created.assignment_id);
+      }
       void onRefresh();
     } catch (err: any) {
       notify(err.message, true);
@@ -840,6 +1150,54 @@ export function EducationSmartClassroomPanel({
     }
   };
 
+  const processExamFileSelected = async (file: File, mode: "CREATE" | "EDIT") => {
+    setExamUploadingFile(true);
+    try {
+      const parsed = await parseExamUploadFile(file);
+      if (mode === "CREATE") {
+        setNewExamAttachment(parsed.attachment);
+        if (!newExamTitle.trim() && parsed.suggestedTitle) {
+          setNewExamTitle(parsed.suggestedTitle);
+        }
+        if (parsed.suggestedDurationMinutes) {
+          setNewExamDuration(String(parsed.suggestedDurationMinutes));
+        }
+        if (parsed.questions.length > 0) {
+          setNewExamQuestions(parsed.questions);
+          setNewExamIsVisualSheet(false);
+          notify(
+            `Đã tách tự động ${parsed.questions.length} câu hỏi trắc nghiệm (chuẩn thang 10 điểm) và đính kèm tệp "${file.name}"!`
+          );
+        } else {
+          setNewExamIsVisualSheet(true);
+          notify(
+            `Đã đính kèm đề "${file.name}" (${formatFileSize(file.size)})! Thầy/Cô có thể tạo nhanh phiếu đáp án A/B/C/D ngay bên dưới mà không cần gõ lại từng câu.`
+          );
+        }
+      } else {
+        setEditExamDraft((prev) => ({
+          ...prev,
+          title: prev.title.trim() ? prev.title : parsed.suggestedTitle || prev.title,
+          durationMinutes: parsed.suggestedDurationMinutes
+            ? String(parsed.suggestedDurationMinutes)
+            : prev.durationMinutes,
+          newAttachment: parsed.attachment,
+          clearAttachment: false,
+        }));
+        if (parsed.questions.length > 0) {
+          setEditExamQuestions(parsed.questions);
+          notify(`Đã cập nhật ${parsed.questions.length} câu hỏi trắc nghiệm từ tệp "${file.name}"!`);
+        } else {
+          notify(`Đã đính kèm tệp đề "${file.name}" cho bài kiểm tra này!`);
+        }
+      }
+    } catch (err: any) {
+      notify(err.message || "Không đọc được tệp đề kiểm tra tải lên.", true);
+    } finally {
+      setExamUploadingFile(false);
+    }
+  };
+
   const submitCreateExam = async (assignImmediately: boolean) => {
     const targetClassId = newExamClassId || hwClassId || sisData?.classes?.[0]?.class_id;
     if (!targetClassId) {
@@ -867,9 +1225,21 @@ export function EducationSmartClassroomPanel({
           durationMinutes: Number(newExamDuration || 25),
           assignImmediately,
           dueAt: newExamDueAt ? new Date(newExamDueAt).toISOString() : undefined,
+          attachmentName: newExamAttachment?.name || null,
+          attachmentMime: newExamAttachment?.mime || null,
+          attachmentSize: newExamAttachment?.sizeBytes || null,
+          attachmentDataUrl: newExamAttachment?.dataUrl || null,
+          headerHexSample: newExamAttachment?.headerHexSample || undefined,
           questions: newExamQuestions,
         }),
       });
+      if (created?.exam_id && newExamAttachment?.dataUrl) {
+        const cachedUrl = newExamAttachment.dataUrl;
+        setExamAttachmentCache((prev) => ({
+          ...prev,
+          [created.exam_id]: { dataUrl: cachedUrl, loading: false },
+        }));
+      }
       const clsObj = (sisData?.classes || []).find((c: any) => c.class_id === targetClassId);
       notify(
         assignImmediately
@@ -877,6 +1247,9 @@ export function EducationSmartClassroomPanel({
           : `Đã lưu đề chuẩn bị "${created.title}" (Trạng thái: Chưa giao — Học sinh chưa thấy cho tới khi thầy/cô bấm nút "Giao bài kiểm tra").`
       );
       setNewExamTitle("");
+      setNewExamAttachment(null);
+      setNewExamIsVisualSheet(false);
+      setQuickAnswerKeyInput("");
       setShowCreateExamForm(false);
       setSelectedExamId(created.exam_id);
       void onRefresh();
@@ -1094,6 +1467,51 @@ export function EducationSmartClassroomPanel({
     if (!selectedHwId) return null;
     return allMergedAssignments.find((a: any) => a.assignment_id === selectedHwId) || null;
   }, [allMergedAssignments, selectedHwId]);
+
+  // Tải lười (lazy-fetch) dữ liệu tệp đính kèm của Bài tập chỉ khi người dùng mở bài tập đó
+  useEffect(() => {
+    const aid = selectedHomework?.assignment_id;
+    if (!aid || (!selectedHomework?.has_teacher_attachment && !selectedHomework?.teacher_attachment_name)) return;
+    if (hwAttachmentCache[aid]) return;
+
+    setHwAttachmentCache((prev) => ({ ...prev, [aid]: { dataUrl: null, loading: true } }));
+    api
+      .request(`/lms/assignments/${aid}/attachment`)
+      .then((res: any) => {
+        setHwAttachmentCache((prev) => ({
+          ...prev,
+          [aid]: { dataUrl: res?.attachmentDataUrl || null, loading: false },
+        }));
+      })
+      .catch(() => {
+        setHwAttachmentCache((prev) => ({ ...prev, [aid]: { dataUrl: null, loading: false } }));
+      });
+  }, [
+    selectedHomework?.assignment_id,
+    selectedHomework?.has_teacher_attachment,
+    selectedHomework?.teacher_attachment_name,
+    hwAttachmentCache,
+  ]);
+
+  // Tải lười (lazy-fetch) dữ liệu tệp đề đính kèm của Bài kiểm tra chỉ khi mở đề đó
+  useEffect(() => {
+    const eid = selectedExam?.exam_id;
+    if (!eid || (!selectedExam?.has_attachment && !selectedExam?.attachment_name)) return;
+    if (examAttachmentCache[eid]) return;
+
+    setExamAttachmentCache((prev) => ({ ...prev, [eid]: { dataUrl: null, loading: true } }));
+    api
+      .request(`/exams/${eid}/attachment`)
+      .then((res: any) => {
+        setExamAttachmentCache((prev) => ({
+          ...prev,
+          [eid]: { dataUrl: res?.attachmentDataUrl || null, loading: false },
+        }));
+      })
+      .catch(() => {
+        setExamAttachmentCache((prev) => ({ ...prev, [eid]: { dataUrl: null, loading: false } }));
+      });
+  }, [selectedExam?.exam_id, selectedExam?.has_attachment, selectedExam?.attachment_name, examAttachmentCache]);
 
   const filteredAssignments = useMemo(() => {
     return allMergedAssignments.filter((a: any) => {
@@ -1334,6 +1752,89 @@ export function EducationSmartClassroomPanel({
                 moduleTag="M4.1"
               >
                 <form onSubmit={handleCreateHomework} className="space-y-4">
+                  {/* VÙNG KÉO-THẢ / TẢI TỆP ĐỀ BÀI TẬP ĐỂ TỰ ĐỘNG ĐIỀN ĐỠ NHẬP TAY */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setHwDragOver(true);
+                    }}
+                    onDragLeave={() => setHwDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setHwDragOver(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) void processHomeworkFileSelected(f, "CREATE");
+                    }}
+                    className={`p-4 rounded-xl border border-dashed transition-colors ${
+                      hwDragOver
+                        ? "border-[#2584DB] bg-[#E0F2FE]"
+                        : "border-[#3898EC] bg-[#F0F9FF] hover:bg-[#E0F2FE]/55"
+                    }`}
+                  >
+                    <input
+                      ref={hwCreateFileInputRef}
+                      type="file"
+                      accept=".docx,.txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void processHomeworkFileSelected(f, "CREATE");
+                        e.target.value = "";
+                      }}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-white border border-[#93C5FD] flex items-center justify-center text-[#2584DB] shrink-0">
+                          {hwUploadingFile ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                          ) : (
+                            <Upload className="w-5 h-5" />
+                          )}
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-bold text-[#0369A1]">
+                            Tải file đề bài tập lên để tự động điền (không cần nhập tay)
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            Kéo-thả hoặc chọn tệp <strong>Word (.docx), .txt, .csv</strong> để tự động tách tiêu đề, nội dung đề bài &amp; Rubric — hoặc tải <strong>.pdf / ảnh chụp phiếu bài tập</strong> để đính kèm trực tiếp cho học sinh.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => downloadSampleHomeworkTemplate(SUBJECT_NAMES[hwSubject] || hwSubject)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[#EEF7FF] border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#0284C7]" />
+                          Tải file mẫu (.txt)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={hwUploadingFile}
+                          onClick={() => hwCreateFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          {hwUploadingFile ? "Đang đọc tệp..." : "Chọn tệp đề từ máy tính"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {hwUploadAttachment && (
+                    <AttachmentPreviewCard
+                      label="Tệp đề bài tập sẽ đính kèm cho học sinh"
+                      name={hwUploadAttachment.name}
+                      mime={hwUploadAttachment.mime}
+                      sizeBytes={hwUploadAttachment.sizeBytes}
+                      dataUrl={hwUploadAttachment.dataUrl}
+                      oversizedNote={hwUploadAttachment.oversizedForInlineStorage}
+                      onRemove={() => setHwUploadAttachment(null)}
+                    />
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Lớp nhận bài tập</label>
@@ -1432,6 +1933,19 @@ export function EducationSmartClassroomPanel({
                         ))}
                       </select>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nội dung đề bài &amp; Hướng dẫn chi tiết (tự động điền khi tải file Word / TXT lên)
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={hwProblemStatement}
+                      onChange={(e) => setHwProblemStatement(e.target.value)}
+                      placeholder="Nội dung chi tiết các câu hỏi / bài toán tự luận sẽ tự động điền tại đây khi thầy/cô tải tệp .docx / .txt lên, hoặc nhập bổ sung nếu cần..."
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
                   </div>
 
                   <div>
@@ -1549,7 +2063,10 @@ export function EducationSmartClassroomPanel({
                                   title: a.title || "",
                                   pedagogicalStep: a.pedagogical_step || "VAN_DUNG",
                                   rubricCriteria: a.rubric_criteria || "",
+                                  problemStatement: a.problem_statement || "",
                                   dueAt: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+                                  newAttachment: null,
+                                  clearAttachment: false,
                                 });
                               }}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-xs font-bold text-[#0369A1] cursor-pointer"
@@ -1632,19 +2149,54 @@ export function EducationSmartClassroomPanel({
                           onSubmit={async (e) => {
                             e.preventDefault();
                             const aid = a.assignment_id;
+                            const nextAttachName = editHwDraft.newAttachment
+                              ? editHwDraft.newAttachment.name
+                              : editHwDraft.clearAttachment
+                                ? null
+                                : a.teacher_attachment_name;
                             const patch = {
                               title: editHwDraft.title.trim(),
                               pedagogical_step: editHwDraft.pedagogicalStep,
                               rubric_criteria: editHwDraft.rubricCriteria.trim(),
+                              problem_statement: editHwDraft.problemStatement.trim() || null,
+                              teacher_attachment_name: nextAttachName,
+                              teacher_attachment_mime: editHwDraft.newAttachment
+                                ? editHwDraft.newAttachment.mime
+                                : editHwDraft.clearAttachment
+                                  ? null
+                                  : a.teacher_attachment_mime,
+                              teacher_attachment_size: editHwDraft.newAttachment
+                                ? editHwDraft.newAttachment.sizeBytes
+                                : editHwDraft.clearAttachment
+                                  ? null
+                                  : a.teacher_attachment_size,
+                              has_teacher_attachment: editHwDraft.newAttachment
+                                ? Boolean(editHwDraft.newAttachment.dataUrl)
+                                : editHwDraft.clearAttachment
+                                  ? false
+                                  : a.has_teacher_attachment,
                               due_at: editHwDraft.dueAt ? new Date(editHwDraft.dueAt).toISOString() : a.due_at,
                             };
                             if (!patch.title) {
                               notify("Tiêu đề bài tập không được để trống.", true);
                               return;
                             }
+                            if (editHwDraft.newAttachment?.dataUrl) {
+                              const newUrl = editHwDraft.newAttachment.dataUrl;
+                              setHwAttachmentCache((prev) => ({
+                                ...prev,
+                                [aid]: { dataUrl: newUrl, loading: false },
+                              }));
+                            } else if (editHwDraft.clearAttachment) {
+                              setHwAttachmentCache((prev) => {
+                                const next = { ...prev };
+                                delete next[aid];
+                                return next;
+                              });
+                            }
                             setOptimisticHwEdits((prev) => ({ ...prev, [aid]: patch }));
                             setEditingHwId(null);
-                            notify("Đã lưu chỉnh sửa nội dung bài tập.");
+                            notify("Đã lưu chỉnh sửa nội dung bài tập & tệp đính kèm.");
                             try {
                               await api.request(`/lms/assignments/${aid}`, {
                                 method: "PUT",
@@ -1652,7 +2204,14 @@ export function EducationSmartClassroomPanel({
                                   title: patch.title,
                                   pedagogicalStep: patch.pedagogical_step,
                                   rubricCriteria: patch.rubric_criteria,
+                                  problemStatement: patch.problem_statement,
                                   dueAt: patch.due_at,
+                                  teacherAttachmentName: editHwDraft.newAttachment?.name || undefined,
+                                  teacherAttachmentMime: editHwDraft.newAttachment?.mime || undefined,
+                                  teacherAttachmentSize: editHwDraft.newAttachment?.sizeBytes || undefined,
+                                  teacherAttachmentDataUrl: editHwDraft.newAttachment?.dataUrl || undefined,
+                                  headerHexSample: editHwDraft.newAttachment?.headerHexSample || undefined,
+                                  clearAttachment: editHwDraft.clearAttachment || undefined,
                                 }),
                               });
                               void onRefresh().finally(() => {
@@ -1673,7 +2232,49 @@ export function EducationSmartClassroomPanel({
                           }}
                           className="p-4 rounded-xl bg-[#F0F9FF] border border-[#7DD3FC] space-y-3"
                         >
-                          <div className="text-xs font-bold text-[#0284C7]">Chỉnh sửa nội dung bài tập</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-bold text-[#0284C7]">Chỉnh sửa nội dung bài tập &amp; tệp đề đính kèm</div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                ref={hwEditFileInputRef}
+                                type="file"
+                                accept=".docx,.txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) void processHomeworkFileSelected(f, "EDIT");
+                                  e.target.value = "";
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={hwUploadingFile}
+                                onClick={() => hwEditFileInputRef.current?.click()}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                              >
+                                <Upload className="w-3.5 h-3.5" />
+                                {hwUploadingFile ? "Đang đọc tệp..." : "Tải tệp đề mới lên (.docx, .pdf, ảnh...)"}
+                              </button>
+                            </div>
+                          </div>
+
+                          {(editHwDraft.newAttachment || (a.teacher_attachment_name && !editHwDraft.clearAttachment)) && (
+                            <AttachmentPreviewCard
+                              label="Tệp đề bài tập đang đính kèm"
+                              name={editHwDraft.newAttachment?.name || a.teacher_attachment_name}
+                              mime={editHwDraft.newAttachment?.mime || a.teacher_attachment_mime}
+                              sizeBytes={editHwDraft.newAttachment?.sizeBytes || a.teacher_attachment_size}
+                              dataUrl={editHwDraft.newAttachment?.dataUrl ?? hwAttachmentCache[a.assignment_id]?.dataUrl}
+                              loading={hwAttachmentCache[a.assignment_id]?.loading}
+                              onRemove={() =>
+                                setEditHwDraft((p) => ({
+                                  ...p,
+                                  newAttachment: null,
+                                  clearAttachment: true,
+                                }))
+                              }
+                            />
+                          )}
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div className="sm:col-span-2">
                               <label className="block text-xs font-bold text-slate-700 mb-1">Tiêu đề bài tập *</label>
@@ -1708,6 +2309,18 @@ export function EducationSmartClassroomPanel({
                             </div>
                           </div>
                           <div>
+                            <label className="block text-xs font-bold text-slate-700 mb-1">
+                              Nội dung đề bài &amp; Yêu cầu chi tiết
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={editHwDraft.problemStatement}
+                              onChange={(e) => setEditHwDraft((p) => ({ ...p, problemStatement: e.target.value }))}
+                              placeholder="Nội dung chi tiết đề bài tập..."
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                            />
+                          </div>
+                          <div>
                             <label className="block text-xs font-bold text-slate-700 mb-1">Tiêu chí chấm Rubric *</label>
                             <textarea
                               rows={2}
@@ -1733,6 +2346,29 @@ export function EducationSmartClassroomPanel({
                             </button>
                           </div>
                         </form>
+                      )}
+
+                      {a.problem_statement && (
+                        <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                          <div className="text-xs font-bold text-[#0369A1] uppercase tracking-wide">
+                            Nội dung đề bài &amp; Yêu cầu chi tiết
+                          </div>
+                          <div className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">
+                            {a.problem_statement}
+                          </div>
+                        </div>
+                      )}
+
+                      {a.teacher_attachment_name && (
+                        <AttachmentPreviewCard
+                          label="Tệp đề bài Giáo viên đính kèm"
+                          name={a.teacher_attachment_name}
+                          mime={a.teacher_attachment_mime}
+                          sizeBytes={a.teacher_attachment_size}
+                          dataUrl={hwAttachmentCache[a.assignment_id]?.dataUrl}
+                          loading={hwAttachmentCache[a.assignment_id]?.loading}
+                          defaultOpenPreview={isStudent}
+                        />
                       )}
 
                       <div className="p-4 rounded-xl bg-[#F8FBFF] border border-[#DBEAFE] text-xs space-y-1.5">
@@ -1798,8 +2434,22 @@ export function EducationSmartClassroomPanel({
                                 className="w-full p-3.5 text-sm border border-slate-300 focus:border-[#2584DB] rounded-xl"
                               />
                               <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
-                                <div className="flex items-center gap-2 text-xs text-slate-600">
-                                  <FileText className="w-4 h-4 text-[#0369A1]" />
+                                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                                  <FileText className="w-4 h-4 text-[#0369A1] shrink-0" />
+                                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer">
+                                    <Upload className="w-3.5 h-3.5" />
+                                    Chọn tệp bài làm từ máy
+                                    <input
+                                      type="file"
+                                      accept=".docx,.txt,.md,.csv,.pdf,.png,.jpg,.jpeg,.webp"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) void handleStudentPickHomeworkFile(a.assignment_id, f);
+                                        e.target.value = "";
+                                      }}
+                                    />
+                                  </label>
                                   <input
                                     type="text"
                                     value={studentAttachNames[a.assignment_id] || ""}
@@ -1809,8 +2459,8 @@ export function EducationSmartClassroomPanel({
                                         [a.assignment_id]: e.target.value,
                                       }))
                                     }
-                                    placeholder="Tên tệp đính kèm nếu có (VD: bai-lam-toan.pdf)"
-                                    className="px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs w-72"
+                                    placeholder="Hoặc nhập tên tệp đính kèm (VD: bai-lam.pdf)"
+                                    className="px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs w-64"
                                   />
                                 </div>
                                 <button
@@ -2125,6 +2775,12 @@ export function EducationSmartClassroomPanel({
                                 {ungradedCount} bài chờ chấm
                               </span>
                             ) : null}
+                            {a.teacher_attachment_name && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0F9FF] border border-[#93C5FD] text-[#0369A1] text-[11px] font-semibold">
+                                <Paperclip className="w-3 h-3" />
+                                {a.teacher_attachment_name}
+                              </span>
+                            )}
                           </div>
 
                           <div className="text-sm font-bold text-slate-900 pt-0.5">{a.title}</div>
@@ -2586,6 +3242,136 @@ export function EducationSmartClassroomPanel({
                 moduleTag="M4.3"
               >
                 <div className="space-y-4">
+                  {/* VÙNG KÉO-THẢ / TẢI TỆP ĐỀ KIỂM TRA LÊN ĐỂ TỰ ĐỘNG TÁCH CÂU HỎI & ĐÁP ÁN */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setExamDragOver(true);
+                    }}
+                    onDragLeave={() => setExamDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setExamDragOver(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) void processExamFileSelected(f, "CREATE");
+                    }}
+                    className={`p-4 rounded-xl border border-dashed transition-colors ${
+                      examDragOver
+                        ? "border-[#059669] bg-[#ECFDF5]"
+                        : "border-[#3898EC] bg-[#F0F9FF] hover:bg-[#E0F2FE]/55"
+                    }`}
+                  >
+                    <input
+                      ref={examCreateFileInputRef}
+                      type="file"
+                      accept=".docx,.txt,.md,.csv,.tsv,.json,.pdf,.png,.jpg,.jpeg,.webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void processExamFileSelected(f, "CREATE");
+                        e.target.value = "";
+                      }}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-white border border-[#93C5FD] flex items-center justify-center text-[#0284C7] shrink-0">
+                          {examUploadingFile ? (
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                          ) : (
+                            <Upload className="w-5 h-5" />
+                          )}
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-bold text-[#0369A1]">
+                            Tải file đề kiểm tra lên để tự động tách câu hỏi trắc nghiệm (không cần nhập tay)
+                          </div>
+                          <div className="text-xs text-slate-600">
+                            Hỗ trợ <strong>Word (.docx), .txt, .csv, .json</strong> (tự động tách danh sách câu hỏi A/B/C/D, nhận diện đáp án đúng <code>*A.</code> / gạch chân / tô đỏ / bảng đáp án &amp; chia thang 10 điểm) — hoặc tải <strong>.pdf / ảnh chụp đề thi</strong> để tạo nhanh phiếu trả lời.
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => downloadSampleExamTemplate(SUBJECT_NAMES[newExamSubject] || newExamSubject)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[#EEF7FF] border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#0284C7]" />
+                          Tải file mẫu (.txt)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={examUploadingFile}
+                          onClick={() => examCreateFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          {examUploadingFile ? "Đang tách câu hỏi..." : "Chọn tệp đề từ máy tính"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {newExamAttachment && (
+                    <div className="space-y-2.5">
+                      <AttachmentPreviewCard
+                        label="Tệp đề kiểm tra đính kèm cho học sinh"
+                        name={newExamAttachment.name}
+                        mime={newExamAttachment.mime}
+                        sizeBytes={newExamAttachment.sizeBytes}
+                        dataUrl={newExamAttachment.dataUrl}
+                        oversizedNote={newExamAttachment.oversizedForInlineStorage}
+                        onRemove={() => {
+                          setNewExamAttachment(null);
+                          setNewExamIsVisualSheet(false);
+                        }}
+                      />
+
+                      {newExamIsVisualSheet && (
+                        <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#6EE7B7] flex flex-wrap items-center justify-between gap-3">
+                          <div className="text-xs text-[#065F46]">
+                            <strong>Tạo nhanh phiếu trả lời cho đề PDF / Ảnh:</strong> Học sinh sẽ nhìn thấy trực tiếp tệp đề trên màn hình và bấm chọn đáp án A/B/C/D bên dưới.
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-[#065F46]">Số câu:</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="50"
+                              value={visualSheetQCount}
+                              onChange={(e) => setVisualSheetQCount(e.target.value)}
+                              className="w-16 px-2.5 py-1.5 text-xs font-mono border border-[#34D399] rounded-lg bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={quickAnswerKeyInput}
+                              onChange={(e) => setQuickAnswerKeyInput(e.target.value)}
+                              placeholder="Đáp án đúng (VD: 1A 2C 3B 4D 5A)"
+                              className="w-52 px-2.5 py-1.5 text-xs border border-[#34D399] rounded-lg bg-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const generated = generateAnswerSheetForVisualExam(
+                                  Number(visualSheetQCount) || 5,
+                                  quickAnswerKeyInput
+                                );
+                                setNewExamQuestions(generated);
+                                notify(
+                                  `Đã tạo nhanh phiếu trả lời ${generated.length} câu trắc nghiệm (tổng 10 điểm) khớp với tệp đề đính kèm!`
+                                );
+                              }}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border border-[#047857] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Tạo phiếu đáp án ngay
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-800 mb-1">Lớp nhận bài kiểm tra *</label>
@@ -2664,26 +3450,55 @@ export function EducationSmartClassroomPanel({
                         Danh sách câu hỏi trắc nghiệm ({newExamQuestions.length} câu · Bấm chọn đáp án đúng cho từng
                         câu)
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setNewExamQuestions((prev) => [
-                            ...prev,
-                            {
-                              id: `q${Date.now()}`,
-                              level: "VAN_DUNG",
-                              question: `Câu ${prev.length + 1}: Nhập nội dung câu hỏi kiểm tra...`,
-                              options: ["Đáp án A (Đúng)", "Đáp án B", "Đáp án C", "Đáp án D"],
-                              correctIndex: 0,
-                              points: 2,
-                            },
-                          ])
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Thêm câu hỏi
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={quickAnswerKeyInput}
+                            onChange={(e) => setQuickAnswerKeyInput(e.target.value)}
+                            placeholder="Nhập nhanh đáp án (VD: 1A 2C 3B...)"
+                            className="w-52 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const { questions, matchedCount } = applyQuickAnswerKeyString(
+                                newExamQuestions,
+                                quickAnswerKeyInput
+                              );
+                              if (matchedCount === 0) {
+                                notify("Vui lòng nhập chuỗi đáp án dạng '1A 2C 3B' hoặc 'A C B D'.", true);
+                                return;
+                              }
+                              setNewExamQuestions(questions);
+                              notify(`Đã điền tự động đáp án đúng cho ${matchedCount}/${questions.length} câu hỏi!`);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-[#059669] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-xs font-bold cursor-pointer"
+                          >
+                            Điền đáp án
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewExamQuestions((prev) => [
+                              ...prev,
+                              {
+                                id: `q${Date.now()}`,
+                                level: "VAN_DUNG",
+                                question: `Câu ${prev.length + 1}: Nhập nội dung câu hỏi kiểm tra...`,
+                                options: ["Đáp án A (Đúng)", "Đáp án B", "Đáp án C", "Đáp án D"],
+                                correctIndex: 0,
+                                points: 2,
+                              },
+                            ])
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Thêm câu hỏi
+                        </button>
+                      </div>
                     </div>
 
                     <div className="space-y-3">
@@ -2908,6 +3723,17 @@ export function EducationSmartClassroomPanel({
                       )}
 
                       <div className="space-y-4 max-w-4xl">
+                        {selectedExam.attachment_name && (
+                          <AttachmentPreviewCard
+                            label="Tệp đề / Tài liệu đính kèm của Giáo viên"
+                            name={selectedExam.attachment_name}
+                            mime={selectedExam.attachment_mime}
+                            sizeBytes={selectedExam.attachment_size}
+                            dataUrl={examAttachmentCache[selectedExam.exam_id]?.dataUrl}
+                            loading={examAttachmentCache[selectedExam.exam_id]?.loading}
+                            defaultOpenPreview={true}
+                          />
+                        )}
                         {qList.map((q: any, idx: number) => (
                           <div
                             key={q.id}
@@ -3083,7 +3909,10 @@ export function EducationSmartClassroomPanel({
                                   targetGradebookCol: selectedExam.target_gradebook_col || "tx4",
                                   durationMinutes: String(selectedExam.duration_minutes || 30),
                                   matrixSummary: selectedExam.matrix_summary || "",
+                                  newAttachment: null,
+                                  clearAttachment: false,
                                 });
+                                setEditQuickAnswerKeyInput("");
                                 setEditExamQuestions(
                                   (selectedExam.questions_json || []).map((q: any, idx: number) => ({
                                     id: q.id || `q${idx + 1}`,
@@ -3168,12 +3997,33 @@ export function EducationSmartClassroomPanel({
                           onSubmit={async (e) => {
                             e.preventDefault();
                             const eid = selectedExam.exam_id;
+                            const nextAttachName = editExamDraft.newAttachment
+                              ? editExamDraft.newAttachment.name
+                              : editExamDraft.clearAttachment
+                                ? null
+                                : selectedExam.attachment_name;
                             const patch = {
                               title: editExamDraft.title.trim(),
                               target_gradebook_col: editExamDraft.targetGradebookCol,
                               duration_minutes: Math.max(5, Math.min(180, Number(editExamDraft.durationMinutes) || 30)),
                               matrix_summary: editExamDraft.matrixSummary.trim(),
                               questions_json: editExamQuestions,
+                              attachment_name: nextAttachName,
+                              attachment_mime: editExamDraft.newAttachment
+                                ? editExamDraft.newAttachment.mime
+                                : editExamDraft.clearAttachment
+                                  ? null
+                                  : selectedExam.attachment_mime,
+                              attachment_size: editExamDraft.newAttachment
+                                ? editExamDraft.newAttachment.sizeBytes
+                                : editExamDraft.clearAttachment
+                                  ? null
+                                  : selectedExam.attachment_size,
+                              has_attachment: editExamDraft.newAttachment
+                                ? Boolean(editExamDraft.newAttachment.dataUrl)
+                                : editExamDraft.clearAttachment
+                                  ? false
+                                  : selectedExam.has_attachment,
                             };
                             if (!patch.title) {
                               notify("Tên bài kiểm tra không được để trống.", true);
@@ -3183,12 +4033,25 @@ export function EducationSmartClassroomPanel({
                               notify("Đề kiểm tra cần có ít nhất 1 câu hỏi.", true);
                               return;
                             }
+                            if (editExamDraft.newAttachment?.dataUrl) {
+                              const newUrl = editExamDraft.newAttachment.dataUrl;
+                              setExamAttachmentCache((prev) => ({
+                                ...prev,
+                                [eid]: { dataUrl: newUrl, loading: false },
+                              }));
+                            } else if (editExamDraft.clearAttachment) {
+                              setExamAttachmentCache((prev) => {
+                                const next = { ...prev };
+                                delete next[eid];
+                                return next;
+                              });
+                            }
                             setOptimisticExamEdits((prev) => ({
                               ...prev,
                               [eid]: { ...(prev[eid] || {}), ...patch },
                             }));
                             setEditingExamId(null);
-                            notify("Đã lưu toàn bộ chỉnh sửa thông tin đề và câu hỏi!");
+                            notify("Đã lưu toàn bộ chỉnh sửa thông tin đề, tệp đính kèm và câu hỏi!");
                             try {
                               await api.request(`/exams/${eid}`, {
                                 method: "PUT",
@@ -3197,6 +4060,12 @@ export function EducationSmartClassroomPanel({
                                   targetGradebookCol: patch.target_gradebook_col,
                                   durationMinutes: patch.duration_minutes,
                                   matrixSummary: patch.matrix_summary,
+                                  attachmentName: editExamDraft.newAttachment?.name || undefined,
+                                  attachmentMime: editExamDraft.newAttachment?.mime || undefined,
+                                  attachmentSize: editExamDraft.newAttachment?.sizeBytes || undefined,
+                                  attachmentDataUrl: editExamDraft.newAttachment?.dataUrl || undefined,
+                                  headerHexSample: editExamDraft.newAttachment?.headerHexSample || undefined,
+                                  clearAttachment: editExamDraft.clearAttachment || undefined,
                                   questions: editExamQuestions,
                                 }),
                               });
@@ -3218,6 +4087,57 @@ export function EducationSmartClassroomPanel({
                           }}
                           className="space-y-4"
                         >
+                          <div className="p-3.5 rounded-xl bg-[#F0F9FF] border border-dashed border-[#3898EC] flex flex-wrap items-center justify-between gap-3">
+                            <div className="text-xs text-slate-700">
+                              <strong className="text-[#0369A1]">Tải tệp đề mới lên để cập nhật nhanh câu hỏi / đính kèm:</strong>{" "}
+                              Hỗ trợ Word (.docx), .txt, .csv, .json, .pdf, ảnh.
+                            </div>
+                            <div>
+                              <input
+                                ref={examEditFileInputRef}
+                                type="file"
+                                accept=".docx,.txt,.md,.csv,.tsv,.json,.pdf,.png,.jpg,.jpeg,.webp"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) void processExamFileSelected(f, "EDIT");
+                                  e.target.value = "";
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={examUploadingFile}
+                                onClick={() => examEditFileInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                              >
+                                <Upload className="w-3.5 h-3.5" />
+                                {examUploadingFile ? "Đang đọc tệp..." : "Chọn tệp đề từ máy"}
+                              </button>
+                            </div>
+                          </div>
+
+                          {(editExamDraft.newAttachment ||
+                            (selectedExam.attachment_name && !editExamDraft.clearAttachment)) && (
+                            <AttachmentPreviewCard
+                              label="Tệp đề kiểm tra đang đính kèm"
+                              name={editExamDraft.newAttachment?.name || selectedExam.attachment_name}
+                              mime={editExamDraft.newAttachment?.mime || selectedExam.attachment_mime}
+                              sizeBytes={editExamDraft.newAttachment?.sizeBytes || selectedExam.attachment_size}
+                              dataUrl={
+                                editExamDraft.newAttachment?.dataUrl ??
+                                examAttachmentCache[selectedExam.exam_id]?.dataUrl
+                              }
+                              loading={examAttachmentCache[selectedExam.exam_id]?.loading}
+                              onRemove={() =>
+                                setEditExamDraft((p) => ({
+                                  ...p,
+                                  newAttachment: null,
+                                  clearAttachment: true,
+                                }))
+                              }
+                            />
+                          )}
+
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div className="sm:col-span-2">
                               <label className="block text-xs font-bold text-slate-700 mb-1">Tên bài kiểm tra *</label>
@@ -3272,26 +4192,55 @@ export function EducationSmartClassroomPanel({
                               <span className="text-xs font-bold text-[#0369A1]">
                                 Câu hỏi trong đề ({editExamQuestions.length} câu)
                               </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setEditExamQuestions((prev) => [
-                                    ...prev,
-                                    {
-                                      id: `q${Date.now()}`,
-                                      level: "VAN_DUNG",
-                                      question: `Câu ${prev.length + 1}: Nhập câu hỏi mới...`,
-                                      options: ["Đáp án A (Đúng)", "Đáp án B", "Đáp án C", "Đáp án D"],
-                                      correctIndex: 0,
-                                      points: 2,
-                                    },
-                                  ])
-                                }
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                Thêm câu hỏi
-                              </button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    value={editQuickAnswerKeyInput}
+                                    onChange={(e) => setEditQuickAnswerKeyInput(e.target.value)}
+                                    placeholder="Đáp án nhanh (VD: 1A 2C 3B...)"
+                                    className="w-48 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const { questions, matchedCount } = applyQuickAnswerKeyString(
+                                        editExamQuestions,
+                                        editQuickAnswerKeyInput
+                                      );
+                                      if (matchedCount === 0) {
+                                        notify("Vui lòng nhập chuỗi đáp án dạng '1A 2C 3B' hoặc 'A C B D'.", true);
+                                        return;
+                                      }
+                                      setEditExamQuestions(questions);
+                                      notify(`Đã cập nhật đáp án đúng cho ${matchedCount}/${questions.length} câu!`);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg border border-[#059669] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-xs font-bold cursor-pointer"
+                                  >
+                                    Điền đáp án
+                                  </button>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditExamQuestions((prev) => [
+                                      ...prev,
+                                      {
+                                        id: `q${Date.now()}`,
+                                        level: "VAN_DUNG",
+                                        question: `Câu ${prev.length + 1}: Nhập câu hỏi mới...`,
+                                        options: ["Đáp án A (Đúng)", "Đáp án B", "Đáp án C", "Đáp án D"],
+                                        correctIndex: 0,
+                                        points: 2,
+                                      },
+                                    ])
+                                  }
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  Thêm câu hỏi
+                                </button>
+                              </div>
                             </div>
 
                             {editExamQuestions.map((q, qIdx) => (
@@ -3454,6 +4403,16 @@ export function EducationSmartClassroomPanel({
                           }
                         >
                           <div className="space-y-3">
+                            {selectedExam.attachment_name && (
+                              <AttachmentPreviewCard
+                                label="Tệp đề kiểm tra đính kèm"
+                                name={selectedExam.attachment_name}
+                                mime={selectedExam.attachment_mime}
+                                sizeBytes={selectedExam.attachment_size}
+                                dataUrl={examAttachmentCache[selectedExam.exam_id]?.dataUrl}
+                                loading={examAttachmentCache[selectedExam.exam_id]?.loading}
+                              />
+                            )}
                             {(selectedExam.questions_json || []).map((q: any, idx: number) => (
                               <div
                                 key={q.id}
@@ -3746,6 +4705,12 @@ export function EducationSmartClassroomPanel({
                             ) : (
                               <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold">
                                 Đã khóa thu bài
+                              </span>
+                            )}
+                            {ex.attachment_name && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0F9FF] border border-[#93C5FD] text-[#0369A1] text-[11px] font-semibold">
+                                <Paperclip className="w-3 h-3" />
+                                {ex.attachment_name}
                               </span>
                             )}
                           </div>

@@ -662,6 +662,15 @@ apiRouter.get(
   handle(async (req) => runInRequestTenant(req, (tx, actor) => lmsAndLcmsService.getEducationWorkspace(tx, actor)))
 );
 
+apiRouter.get(
+  "/lms/assignments/:id/attachment",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      lmsAndLcmsService.getHomeworkAttachment(tx, actor, String(req.params.id))
+    )
+  )
+);
+
 apiRouter.post(
   "/lms/assignments",
   handle(async (req) =>
@@ -745,6 +754,15 @@ apiRouter.post(
 apiRouter.get(
   "/education/exams-smartclass",
   handle(async (req) => runInRequestTenant(req, (tx, actor) => examAndSmartClassroomService.getExamsAndClassroomState(tx, actor)))
+);
+
+apiRouter.get(
+  "/exams/:examId/attachment",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      examAndSmartClassroomService.getExamAttachment(tx, actor, String(req.params.examId))
+    )
+  )
 );
 
 apiRouter.post(

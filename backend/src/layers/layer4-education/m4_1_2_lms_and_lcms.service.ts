@@ -74,7 +74,12 @@ export class LmsAndLcmsService {
     const assignmentsPromise =
       actor.primary_role === "STUDENT"
         ? tx.query(
-            `SELECT a.*, ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
+            `SELECT a.assignment_id, a.school_id, a.section_id, a.material_id, a.title,
+                    a.pedagogical_step, a.rubric_criteria, a.problem_statement,
+                    a.teacher_attachment_name, a.teacher_attachment_mime, a.teacher_attachment_size,
+                    (a.teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment,
+                    a.due_at, a.is_homework_active,
+                    ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
                     c.class_name, u.full_name AS teacher_name, m.title AS material_title
              FROM public.lms_assignments a
              JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
@@ -89,7 +94,12 @@ export class LmsAndLcmsService {
             [actor.sub]
           )
         : tx.query(
-            `SELECT a.*, ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
+            `SELECT a.assignment_id, a.school_id, a.section_id, a.material_id, a.title,
+                    a.pedagogical_step, a.rubric_criteria, a.problem_statement,
+                    a.teacher_attachment_name, a.teacher_attachment_mime, a.teacher_attachment_size,
+                    (a.teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment,
+                    a.due_at, a.is_homework_active,
+                    ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
                     c.class_name, u.full_name AS teacher_name, m.title AS material_title,
                     (SELECT count(*)::int FROM public.lms_submissions sub WHERE sub.assignment_id = a.assignment_id) AS submission_count,
                     (SELECT count(*)::int FROM public.sis_students st WHERE st.current_class_id = ls.class_id AND st.lifecycle_status = 'ACTIVE') AS class_student_count
@@ -163,6 +173,45 @@ export class LmsAndLcmsService {
     };
   }
 
+  async getHomeworkAttachment(tx: SqlClient, actor: AuthTokenPayload, assignmentId: string) {
+    const res = await tx.query<{
+      assignment_id: string;
+      teacher_attachment_name: string | null;
+      teacher_attachment_mime: string | null;
+      teacher_attachment_size: number | null;
+      teacher_attachment_data_url: string | null;
+      class_id: string;
+    }>(
+      `SELECT a.assignment_id, a.teacher_attachment_name, a.teacher_attachment_mime,
+              a.teacher_attachment_size, a.teacher_attachment_data_url, ls.class_id
+       FROM public.lms_assignments a
+       JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
+       WHERE a.assignment_id = $1
+       LIMIT 1`,
+      [assignmentId]
+    );
+    const row = res.rows[0];
+    if (!row) throw new Error("Không tìm thấy bài tập yêu cầu.");
+
+    if (actor.primary_role === "STUDENT") {
+      const stu = await tx.query<{ current_class_id: string | null }>(
+        `SELECT current_class_id FROM public.sis_students WHERE user_id = $1 LIMIT 1`,
+        [actor.sub]
+      );
+      if (stu.rows[0]?.current_class_id !== row.class_id) {
+        throw new Error("ABAC_DENIED (M4.1): Em chỉ được tải tệp đề bài của lớp mình theo học.");
+      }
+    }
+
+    return {
+      assignmentId: row.assignment_id,
+      attachmentName: row.teacher_attachment_name,
+      attachmentMime: row.teacher_attachment_mime,
+      attachmentSize: row.teacher_attachment_size,
+      attachmentDataUrl: row.teacher_attachment_data_url,
+    };
+  }
+
   /**
    * M4.1 (F4.1.3) — Giáo viên giao bài tập mới cho lớp-môn (tự động đồng bộ Course Section từ SIS nếu chưa có)
    */
@@ -175,6 +224,12 @@ export class LmsAndLcmsService {
       title: string;
       pedagogicalStep?: "KHOI_DONG" | "KIEN_THUC_MOI" | "LUYEN_TAP" | "VAN_DUNG";
       rubricCriteria: string;
+      problemStatement?: string | null;
+      teacherAttachmentName?: string | null;
+      teacherAttachmentMime?: string | null;
+      teacherAttachmentSize?: number | null;
+      teacherAttachmentDataUrl?: string | null;
+      headerHexSample?: string;
       dueAt?: string;
       materialId?: string | null;
     }
@@ -276,12 +331,54 @@ export class LmsAndLcmsService {
       dueIso = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
     }
 
+    const problemStatement = params.problemStatement ? String(params.problemStatement).trim() || null : null;
+    const attachName = params.teacherAttachmentName ? String(params.teacherAttachmentName).trim() || null : null;
+    const attachMime = attachName
+      ? String(params.teacherAttachmentMime || "application/octet-stream").slice(0, 120)
+      : null;
+    const attachSize = attachName && Number(params.teacherAttachmentSize) > 0 ? Number(params.teacherAttachmentSize) : null;
+    const attachDataUrl =
+      attachName && params.teacherAttachmentDataUrl && String(params.teacherAttachmentDataUrl).startsWith("data:")
+        ? String(params.teacherAttachmentDataUrl)
+        : null;
+
+    if (attachName) {
+      const scan = await fileQuarantineService.inspectAndQuarantineUpload(tx, {
+        schoolId: actor.school_id,
+        uploadedBy: actor.sub,
+        filename: attachName,
+        declaredMime: attachMime || "application/octet-stream",
+        headerHexSample: params.headerHexSample,
+        sizeBytes: attachSize || 64_000,
+      });
+      if (scan.scan_status === "MALWARE_BLOCKED") {
+        throw new Error(`SECURITY_QUARANTINE_BLOCKED (M7.4): ${scan.threat_reason}`);
+      }
+    }
+
     const inserted = await tx.query(
       `INSERT INTO public.lms_assignments
-        (school_id, section_id, material_id, title, pedagogical_step, rubric_criteria, due_at, is_homework_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, true)
-       RETURNING *`,
-      [actor.school_id, sectionId, validMaterialId, title, step, rubricCriteria, dueIso]
+        (school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+         problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size, teacher_attachment_data_url,
+         due_at, is_homework_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, true)
+       RETURNING assignment_id, school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+                 problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size,
+                 (teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment, due_at, is_homework_active`,
+      [
+        actor.school_id,
+        sectionId,
+        validMaterialId,
+        title,
+        step,
+        rubricCriteria,
+        problemStatement,
+        attachName,
+        attachMime,
+        attachSize,
+        attachDataUrl,
+        dueIso,
+      ]
     );
     const assignment = inserted.rows[0];
 
@@ -344,7 +441,9 @@ export class LmsAndLcmsService {
       `UPDATE public.lms_assignments
        SET is_homework_active = $2
        WHERE assignment_id = $1
-       RETURNING *`,
+       RETURNING assignment_id, school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+                 problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size,
+                 (teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment, due_at, is_homework_active`,
       [assignmentId, Boolean(isHomeworkActive)]
     );
     return updated.rows[0];
@@ -715,6 +814,13 @@ export class LmsAndLcmsService {
       title?: string;
       pedagogicalStep?: string;
       rubricCriteria?: string;
+      problemStatement?: string | null;
+      teacherAttachmentName?: string | null;
+      teacherAttachmentMime?: string | null;
+      teacherAttachmentSize?: number | null;
+      teacherAttachmentDataUrl?: string | null;
+      clearAttachment?: boolean;
+      headerHexSample?: string;
       dueAt?: string;
     }
   ) {
@@ -722,7 +828,11 @@ export class LmsAndLcmsService {
       throw new Error("RBAC_DENIED: Chỉ Giáo viên bộ môn hoặc Ban Giám hiệu mới có quyền chỉnh sửa bài tập LMS.");
     }
     const existing = await tx.query(
-      `SELECT a.*, ls.class_id, ls.subject_code, ls.teacher_id
+      `SELECT a.assignment_id, a.school_id, a.section_id, a.material_id, a.title,
+              a.pedagogical_step, a.rubric_criteria, a.problem_statement,
+              a.teacher_attachment_name, a.teacher_attachment_mime, a.teacher_attachment_size,
+              a.due_at, a.is_homework_active,
+              ls.class_id, ls.subject_code, ls.teacher_id
        FROM public.lms_assignments a
        JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
        WHERE a.assignment_id = $1 LIMIT 1`,
@@ -742,17 +852,95 @@ export class LmsAndLcmsService {
         : cur.pedagogical_step;
     const nextTitle = params.title?.trim() || cur.title;
     const nextRubric = params.rubricCriteria?.trim() || cur.rubric_criteria;
+    const nextProblem =
+      params.problemStatement !== undefined
+        ? String(params.problemStatement || "").trim() || null
+        : cur.problem_statement;
     const nextDue = params.dueAt ? new Date(params.dueAt).toISOString() : cur.due_at;
+
+    const hasNewAttachment = Boolean(params.teacherAttachmentName && String(params.teacherAttachmentName).trim());
+    if (hasNewAttachment) {
+      const safeName = String(params.teacherAttachmentName).trim();
+      const safeMime = String(params.teacherAttachmentMime || "application/octet-stream").slice(0, 120);
+      const scan = await fileQuarantineService.inspectAndQuarantineUpload(tx, {
+        schoolId: actor.school_id,
+        uploadedBy: actor.sub,
+        filename: safeName,
+        declaredMime: safeMime,
+        headerHexSample: params.headerHexSample,
+        sizeBytes: Number(params.teacherAttachmentSize) || 64_000,
+      });
+      if (scan.scan_status === "MALWARE_BLOCKED") {
+        throw new Error(`SECURITY_QUARANTINE_BLOCKED (M7.4): ${scan.threat_reason}`);
+      }
+      const safeDataUrl =
+        params.teacherAttachmentDataUrl && String(params.teacherAttachmentDataUrl).startsWith("data:")
+          ? String(params.teacherAttachmentDataUrl)
+          : null;
+      const updated = await tx.query(
+        `UPDATE public.lms_assignments
+         SET title = $2,
+             pedagogical_step = $3,
+             rubric_criteria = $4,
+             problem_statement = $5,
+             due_at = $6,
+             teacher_attachment_name = $7,
+             teacher_attachment_mime = $8,
+             teacher_attachment_size = $9,
+             teacher_attachment_data_url = $10
+         WHERE assignment_id = $1
+         RETURNING assignment_id, school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+                   problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size,
+                   (teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment, due_at, is_homework_active`,
+        [
+          assignmentId,
+          nextTitle,
+          nextStep,
+          nextRubric,
+          nextProblem,
+          nextDue,
+          safeName,
+          safeMime,
+          Number(params.teacherAttachmentSize) > 0 ? Number(params.teacherAttachmentSize) : null,
+          safeDataUrl,
+        ]
+      );
+      return updated.rows[0];
+    }
+
+    if (params.clearAttachment) {
+      const updated = await tx.query(
+        `UPDATE public.lms_assignments
+         SET title = $2,
+             pedagogical_step = $3,
+             rubric_criteria = $4,
+             problem_statement = $5,
+             due_at = $6,
+             teacher_attachment_name = NULL,
+             teacher_attachment_mime = NULL,
+             teacher_attachment_size = NULL,
+             teacher_attachment_data_url = NULL
+         WHERE assignment_id = $1
+         RETURNING assignment_id, school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+                   problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size,
+                   false AS has_teacher_attachment, due_at, is_homework_active`,
+        [assignmentId, nextTitle, nextStep, nextRubric, nextProblem, nextDue]
+      );
+      return updated.rows[0];
+    }
 
     const updated = await tx.query(
       `UPDATE public.lms_assignments
        SET title = $2,
            pedagogical_step = $3,
            rubric_criteria = $4,
-           due_at = $5
+           problem_statement = $5,
+           due_at = $6
        WHERE assignment_id = $1
-       RETURNING *`,
-      [assignmentId, nextTitle, nextStep, nextRubric, nextDue]
+       RETURNING assignment_id, school_id, section_id, material_id, title, pedagogical_step, rubric_criteria,
+                 problem_statement, teacher_attachment_name, teacher_attachment_mime, teacher_attachment_size,
+                 (teacher_attachment_data_url IS NOT NULL) AS has_teacher_attachment, due_at, is_homework_active`,
+      [assignmentId, nextTitle, nextStep, nextRubric, nextProblem, nextDue]
     );
     return updated.rows[0];
   }

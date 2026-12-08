@@ -571,6 +571,11 @@ CREATE TABLE IF NOT EXISTS public.lms_assignments (
   title text NOT NULL,
   pedagogical_step varchar(24) NOT NULL DEFAULT 'LUYEN_TAP' CHECK (pedagogical_step IN ('KHOI_DONG', 'KIEN_THUC_MOI', 'LUYEN_TAP', 'VAN_DUNG')),
   rubric_criteria text NOT NULL,
+  problem_statement text,
+  teacher_attachment_name text,
+  teacher_attachment_mime varchar(120),
+  teacher_attachment_size int,
+  teacher_attachment_data_url text,
   due_at timestamptz NOT NULL,
   is_homework_active boolean NOT NULL DEFAULT true
 );
@@ -599,6 +604,10 @@ CREATE TABLE IF NOT EXISTS public.exam_sessions (
   duration_minutes int NOT NULL DEFAULT 45,
   matrix_summary text NOT NULL,
   questions_json jsonb NOT NULL,
+  attachment_name text,
+  attachment_mime varchar(120),
+  attachment_size int,
+  attachment_data_url text,
   vlan_restriction int DEFAULT 30,
   status varchar(24) NOT NULL DEFAULT 'OPEN' CHECK (status IN ('SEALED', 'OPEN', 'CLOSED_PUSHED'))
 );

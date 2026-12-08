@@ -244,20 +244,36 @@ export class CoreSisService {
 
     if (curLink.rows[0] && Number(curLink.rows[0].linked_count) <= 1) {
       finalEmail = gEmail || curLink.rows[0].email || `ph.${Date.now().toString().slice(-6)}@ph.edu.vn`;
-      await tx.query(
-        `UPDATE public.iam_users
-         SET full_name = $2,
-             phone_masked = $3,
-             email = $4
-         WHERE user_id = $1`,
-        [guardianUserId, gName, gPhone, finalEmail]
-      );
-      await tx.query(
-        `UPDATE public.sis_guardian_links
-         SET relationship = $2, active = true
-         WHERE link_id = $1`,
-        [curLink.rows[0].link_id, gRel]
-      );
+      await Promise.all([
+        tx.query(
+          `UPDATE public.iam_users
+           SET full_name = $2,
+               phone_masked = $3,
+               email = $4
+           WHERE user_id = $1`,
+          [guardianUserId, gName, gPhone, finalEmail]
+        ),
+        tx.query(
+          `UPDATE public.sis_guardian_links
+           SET relationship = $2, active = true
+           WHERE link_id = $1`,
+          [curLink.rows[0].link_id, gRel]
+        ),
+        tx.query(
+          `INSERT INTO public.privacy_consent_records
+            (school_id, student_id, guardian_user_id, purpose_code, purpose_description, retention_months, granted)
+           VALUES ($1, $2, $3, 'AI_LEARNING_ANALYTICS', 'Đồng thuận phân tích học tập đã ẩn danh PII theo Luật 91/2025', 12, true)
+           ON CONFLICT (student_id, purpose_code) DO NOTHING`,
+          [schoolId, studentId, guardianUserId]
+        ),
+      ]);
+      return {
+        guardian_user_id: guardianUserId,
+        guardian_name: gName,
+        guardian_relationship: gRel,
+        guardian_phone: gPhone,
+        guardian_email: finalEmail,
+      };
     } else {
       let existingParentId = "";
       if (gEmail) {
@@ -663,21 +679,22 @@ export class CoreSisService {
       throw new Error("Không tìm thấy hồ sơ nhân sự cần xóa.");
     }
 
-    await tx.query(`UPDATE public.sis_teaching_assignments SET active = false WHERE teacher_id = $1`, [userId]);
-    await tx.query(`UPDATE public.sis_classes SET homeroom_teacher_id = NULL WHERE homeroom_teacher_id = $1`, [userId]);
-    await tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [userId]);
-
-    await wormAuditService.append(tx, {
-      schoolId: actor.school_id,
-      actorUserId: actor.sub,
-      actorRole: actor.primary_role,
-      actionCode: "SIS_STAFF_TEACHER_REMOVED",
-      targetEntity: "iam_users",
-      targetId: userId,
-      beforeState: { fullName: existing.rows[0].full_name, status: existing.rows[0].status },
-      afterState: { status: "INACTIVE" },
-      reason: "Thu hồi trạng thái công tác và đưa nhân sự khỏi danh sách hoạt động hiện hành",
-    });
+    await Promise.all([
+      tx.query(`UPDATE public.sis_teaching_assignments SET active = false WHERE teacher_id = $1`, [userId]),
+      tx.query(`UPDATE public.sis_classes SET homeroom_teacher_id = NULL WHERE homeroom_teacher_id = $1`, [userId]),
+      tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [userId]),
+      wormAuditService.append(tx, {
+        schoolId: actor.school_id,
+        actorUserId: actor.sub,
+        actorRole: actor.primary_role,
+        actionCode: "SIS_STAFF_TEACHER_REMOVED",
+        targetEntity: "iam_users",
+        targetId: userId,
+        beforeState: { fullName: existing.rows[0].full_name, status: existing.rows[0].status },
+        afterState: { status: "INACTIVE" },
+        reason: "Thu hồi trạng thái công tác và đưa nhân sự khỏi danh sách hoạt động hiện hành",
+      }),
+    ]);
 
     return { removedUserId: userId };
   }
@@ -746,52 +763,6 @@ export class CoreSisService {
     const nextFamilyAddress =
       params.familyAddress !== undefined ? params.familyAddress.trim() || null : cur.family_address;
 
-    const updated = await tx.query(
-      `UPDATE public.sis_students
-       SET moet_student_code = $2,
-           full_name = $3,
-           date_of_birth = $4,
-           gender = $5,
-           current_class_id = $6,
-           policy_exemption_pct = $7,
-           father_full_name = $8,
-           father_phone = $9,
-           father_email = $10,
-           father_occupation = $11,
-           mother_full_name = $12,
-           mother_phone = $13,
-           mother_email = $14,
-           mother_occupation = $15,
-           family_address = $16
-       WHERE student_id = $1
-       RETURNING *`,
-      [
-        studentId,
-        nextCode,
-        nextName,
-        nextDob,
-        nextGender,
-        nextClassId,
-        nextExemption,
-        nextFatherName,
-        nextFatherPhone,
-        nextFatherEmail,
-        nextFatherOcc,
-        nextMotherName,
-        nextMotherPhone,
-        nextMotherEmail,
-        nextMotherOcc,
-        nextFamilyAddress,
-      ]
-    );
-
-    if (nextClassId && nextClassId !== cur.current_class_id) {
-      await tx.query(
-        `UPDATE public.gb_score_entries SET class_id = $2 WHERE student_id = $1 AND lock_status = 'OPEN'`,
-        [studentId, nextClassId]
-      );
-    }
-
     const effectiveGuardianName = (params.guardianName || "").trim() || nextFatherName || nextMotherName || "";
     const effectiveGuardianRel =
       (params.guardianRelationship || "").trim() ||
@@ -801,29 +772,74 @@ export class CoreSisService {
     const effectiveGuardianEmail =
       (params.guardianEmail || "").trim() || nextFatherEmail || nextMotherEmail || "";
 
-    const guardianInfo = await this.upsertStudentGuardianLink(tx, actor.school_id, studentId, {
-      guardianName: effectiveGuardianName,
-      guardianRelationship: effectiveGuardianRel,
-      guardianPhone: effectiveGuardianPhone,
-      guardianEmail: effectiveGuardianEmail,
-    });
-
-    await wormAuditService.append(tx, {
-      schoolId: actor.school_id,
-      actorUserId: actor.sub,
-      actorRole: actor.primary_role,
-      actionCode: "SIS_STUDENT_UPDATED",
-      targetEntity: "sis_students",
-      targetId: studentId,
-      beforeState: { fullName: cur.full_name, classId: cur.current_class_id, exemption: cur.policy_exemption_pct },
-      afterState: {
-        fullName: nextName,
-        classId: nextClassId,
-        exemption: nextExemption,
-        guardianName: guardianInfo?.guardian_name || undefined,
-      },
-      reason: "Cập nhật thông tin hồ sơ học sinh và phụ huynh trên nguồn dữ liệu gốc SIS",
-    });
+    const [updated, guardianInfo] = await Promise.all([
+      tx.query(
+        `UPDATE public.sis_students
+         SET moet_student_code = $2,
+             full_name = $3,
+             date_of_birth = $4,
+             gender = $5,
+             current_class_id = $6,
+             policy_exemption_pct = $7,
+             father_full_name = $8,
+             father_phone = $9,
+             father_email = $10,
+             father_occupation = $11,
+             mother_full_name = $12,
+             mother_phone = $13,
+             mother_email = $14,
+             mother_occupation = $15,
+             family_address = $16
+         WHERE student_id = $1
+         RETURNING *`,
+        [
+          studentId,
+          nextCode,
+          nextName,
+          nextDob,
+          nextGender,
+          nextClassId,
+          nextExemption,
+          nextFatherName,
+          nextFatherPhone,
+          nextFatherEmail,
+          nextFatherOcc,
+          nextMotherName,
+          nextMotherPhone,
+          nextMotherEmail,
+          nextMotherOcc,
+          nextFamilyAddress,
+        ]
+      ),
+      this.upsertStudentGuardianLink(tx, actor.school_id, studentId, {
+        guardianName: effectiveGuardianName,
+        guardianRelationship: effectiveGuardianRel,
+        guardianPhone: effectiveGuardianPhone,
+        guardianEmail: effectiveGuardianEmail,
+      }),
+      nextClassId && nextClassId !== cur.current_class_id
+        ? tx.query(
+            `UPDATE public.gb_score_entries SET class_id = $2 WHERE student_id = $1 AND lock_status = 'OPEN'`,
+            [studentId, nextClassId]
+          )
+        : Promise.resolve(null),
+      wormAuditService.append(tx, {
+        schoolId: actor.school_id,
+        actorUserId: actor.sub,
+        actorRole: actor.primary_role,
+        actionCode: "SIS_STUDENT_UPDATED",
+        targetEntity: "sis_students",
+        targetId: studentId,
+        beforeState: { fullName: cur.full_name, classId: cur.current_class_id, exemption: cur.policy_exemption_pct },
+        afterState: {
+          fullName: nextName,
+          classId: nextClassId,
+          exemption: nextExemption,
+          guardianName: effectiveGuardianName || undefined,
+        },
+        reason: "Cập nhật thông tin hồ sơ học sinh và phụ huynh trên nguồn dữ liệu gốc SIS",
+      }),
+    ]);
 
     return { ...updated.rows[0], ...(guardianInfo || {}) };
   }

@@ -1,5 +1,12 @@
 import crypto from "node:crypto";
+import dns from "node:dns";
 import fs from "node:fs";
+
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch {
+  // ignore if unsupported in runtime
+}
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,13 +36,16 @@ let dbMode: DbMode = "EMBEDDED_SUPABASE_PGLITE";
 let initPromise: Promise<void> | null = null;
 
 // Khởi tạo @supabase/supabase-js chuẩn TypeScript Database Schema
-const configuredSupabaseKey =
+const configuredSupabaseUrl = process.env.SUPABASE_URL?.trim();
+const configuredSupabaseKey = (
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_ANON_KEY ||
+  ""
+).trim();
 
-if (process.env.SUPABASE_URL && configuredSupabaseKey) {
-  supabaseSdkClient = createClient<Database>(process.env.SUPABASE_URL, configuredSupabaseKey, {
+if (configuredSupabaseUrl && configuredSupabaseKey) {
+  supabaseSdkClient = createClient<Database>(configuredSupabaseUrl, configuredSupabaseKey, {
     auth: { persistSession: false },
   });
 }
@@ -49,11 +59,12 @@ export function getDatabaseMode(): DbMode {
 }
 
 async function invokeCloudEdgeRlsBridge<T = Record<string, any>>(payload: {
-  action?: "PING" | "QUERY";
+  action?: "PING" | "QUERY" | "BATCH";
   mode?: "TENANT_RLS" | "SYSTEM_BYPASS";
   schoolId?: string;
   sql?: string;
   params?: any[];
+  queries?: Array<{ sql: string; params?: any[] }>;
 }): Promise<T> {
   if (!edgeBridgeConfig) {
     throw new Error("Cloud Supabase Edge RLS Bridge is not initialized");
@@ -172,6 +183,101 @@ export async function initDatabase(): Promise<void> {
   return initPromise;
 }
 
+function createEdgeAutoBatchSqlClient(mode: "TENANT_RLS" | "SYSTEM_BYPASS", schoolId?: string): SqlClient {
+  interface PendingQuery {
+    sql: string;
+    params: any[];
+    resolve: (res: { rows: any[]; rowCount: number }) => void;
+    reject: (err: any) => void;
+  }
+
+  let pendingQueue: PendingQuery[] = [];
+  let flushScheduled = false;
+
+  const scheduleFlush = (fn: () => void) => {
+    if (typeof setImmediate === "function") {
+      setImmediate(fn);
+    } else {
+      setTimeout(fn, 0);
+    }
+  };
+
+  const flushBatch = async () => {
+    flushScheduled = false;
+    const batch = pendingQueue;
+    pendingQueue = [];
+    if (batch.length === 0) return;
+
+    if (batch.length === 1) {
+      const single = batch[0];
+      try {
+        const res = await invokeCloudEdgeRlsBridge<{ rows: any[]; rowCount: number }>({
+          action: "QUERY",
+          mode,
+          schoolId,
+          sql: single.sql,
+          params: single.params,
+        });
+        single.resolve(res);
+      } catch (err) {
+        single.reject(err);
+      }
+      return;
+    }
+
+    try {
+      const res = await invokeCloudEdgeRlsBridge<{
+        results?: Array<{ rows: any[]; rowCount: number }>;
+      }>({
+        action: "BATCH",
+        mode,
+        schoolId,
+        queries: batch.map((item) => ({ sql: item.sql, params: item.params })),
+      });
+
+      if (Array.isArray(res?.results) && res.results.length === batch.length) {
+        for (let i = 0; i < batch.length; i++) {
+          batch[i].resolve(res.results[i]);
+        }
+      } else {
+        await Promise.all(
+          batch.map(async (item) => {
+            try {
+              const singleRes = await invokeCloudEdgeRlsBridge<{ rows: any[]; rowCount: number }>({
+                action: "QUERY",
+                mode,
+                schoolId,
+                sql: item.sql,
+                params: item.params,
+              });
+              item.resolve(singleRes);
+            } catch (err) {
+              item.reject(err);
+            }
+          })
+        );
+      }
+    } catch (batchErr) {
+      for (const item of batch) {
+        item.reject(batchErr);
+      }
+    }
+  };
+
+  return {
+    query<R = Record<string, any>>(sql: string, params: any[] = []) {
+      return new Promise<{ rows: R[]; rowCount: number }>((resolve, reject) => {
+        pendingQueue.push({ sql, params, resolve: resolve as any, reject });
+        if (!flushScheduled) {
+          flushScheduled = true;
+          scheduleFlush(() => {
+            void flushBatch();
+          });
+        }
+      });
+    },
+  };
+}
 /**
  * M6.2 Multi-Tenant RLS Executor:
  * Thực thi truy vấn bên trong một Transaction PostgreSQL có gán cứng:
@@ -229,17 +335,7 @@ export async function withTenantRls<T>(
   }
 
   if (edgeBridgeConfig) {
-    const wrapped: SqlClient = {
-      async query<R = Record<string, any>>(sql: string, params: any[] = []) {
-        return invokeCloudEdgeRlsBridge<{ rows: R[]; rowCount: number }>({
-          action: "QUERY",
-          mode: "TENANT_RLS",
-          schoolId,
-          sql,
-          params,
-        });
-      },
-    };
+    const wrapped = createEdgeAutoBatchSqlClient("TENANT_RLS", schoolId);
     try {
       return await fn(wrapped);
     } catch (err) {
@@ -296,16 +392,7 @@ export async function withSystemBypass<T>(fn: (tx: SqlClient) => Promise<T>): Pr
   }
 
   if (edgeBridgeConfig) {
-    const wrapped: SqlClient = {
-      async query<R = Record<string, any>>(sql: string, params: any[] = []) {
-        return invokeCloudEdgeRlsBridge<{ rows: R[]; rowCount: number }>({
-          action: "QUERY",
-          mode: "SYSTEM_BYPASS",
-          sql,
-          params,
-        });
-      },
-    };
+    const wrapped = createEdgeAutoBatchSqlClient("SYSTEM_BYPASS");
     return fn(wrapped);
   }
 

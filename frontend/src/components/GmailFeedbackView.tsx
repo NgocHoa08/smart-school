@@ -133,8 +133,9 @@ export function GmailFeedbackPortalPanel({
   useEffect(() => {
     if (isActivelyEditingForm) return;
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       void onRefresh();
-    }, 15000);
+    }, 30000);
     return () => window.clearInterval(timer);
   }, [onRefresh, isActivelyEditingForm]);
 
@@ -301,7 +302,7 @@ export function GmailFeedbackPortalPanel({
       setAppPassword("");
       isSetupDirtyRef.current = false;
       hydratedSetupHasServerCfgRef.current = true;
-      await onRefresh();
+      void onRefresh();
 
       if (!isActive) {
         notify("Đã tạm tắt hiển thị hộp thư Gmail trên danh sách nhận phản ánh.");
@@ -433,7 +434,7 @@ export function GmailFeedbackPortalPanel({
           senderEmail: customEmail || thread.sender_email,
         }),
       });
-      await onRefresh();
+      void onRefresh();
       notify(
         updated.outbound_mail_note ||
           `Đã gửi lại phản ánh thành công ra hộp thư Gmail thật (${updated.recipient_gmail})!`

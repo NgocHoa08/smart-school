@@ -78,6 +78,14 @@ const STATUS_MAP: Record<
   LATE: { label: "Đi muộn", tone: "warning" },
   EXCUSED_ABSENT: { label: "Nghỉ có phép", tone: "info" },
   UNEXCUSED_ABSENT: { label: "Vắng không phép", tone: "danger" },
+
+  // Trạng thái tài khoản & vòng đời học sinh
+  ACTIVE: { label: "Đang hoạt động", tone: "success" },
+  LOCKED: { label: "Tạm khóa", tone: "danger" },
+  INACTIVE: { label: "Ngừng hoạt động", tone: "neutral" },
+  RESERVED: { label: "Bảo lưu", tone: "warning" },
+  TRANSFERRED_OUT: { label: "Đã chuyển trường", tone: "neutral" },
+  GRADUATED: { label: "Đã tốt nghiệp", tone: "info" },
 };
 
 export function formatRoleName(role?: string | null): string {

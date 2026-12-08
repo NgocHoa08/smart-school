@@ -14,6 +14,7 @@ import {
 } from "./ui/SharedUi";
 import { ClassTimetableView } from "./ClassTimetableView";
 import { GmailFeedbackPortalPanel } from "./GmailFeedbackView";
+import { PeopleDirectoryAdminPanel } from "./PeopleDirectoryAdminPanel";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -996,24 +997,36 @@ export function ParentFinanceHealthPanel({
   );
 }
 
-type AdminSubTab = "INFRA_SYNC" | "WORM_AUDIT" | "ARCHITECTURE";
+type AdminSubTab = "PEOPLE" | "INFRA_SYNC" | "WORM_AUDIT" | "ARCHITECTURE";
 
 export function AdminArchitectureAndSecurityPanel({
   archData,
   outboxData,
   wormData,
   opsInfraData,
+  peopleData,
   onRefresh,
+  onDirectoryChanged,
   notify,
 }: {
   archData: any;
   outboxData: any;
   wormData: any;
   opsInfraData: any;
+  peopleData?: any;
   onRefresh: () => Promise<void>;
+  onDirectoryChanged?: () => Promise<void>;
   notify: (msg: string, isErr?: boolean) => void;
 }) {
+  const { profile } = useAuth();
+  const canManageAllPeople = profile?.primary_role === "SCHOOL_ADMIN" || profile?.primary_role === "PRINCIPAL";
   const [subTab, setSubTab] = useState<AdminSubTab>("INFRA_SYNC");
+
+  useEffect(() => {
+    if (!canManageAllPeople && subTab === "PEOPLE") {
+      setSubTab("INFRA_SYNC");
+    }
+  }, [canManageAllPeople, subTab]);
 
   // Bộ lọc cho các tab Quản trị & An toàn thông tin
   const [outboxSearch, setOutboxSearch] = useState("");
@@ -1187,11 +1200,29 @@ export function AdminArchitectureAndSecurityPanel({
         active={subTab}
         onChange={setSubTab}
         tabs={[
+          ...(canManageAllPeople
+            ? [
+                {
+                  id: "PEOPLE" as AdminSubTab,
+                  label: `Sửa thông tin mọi người (${peopleData?.summary?.totalPeople ?? peopleData?.people?.length ?? 0})`,
+                },
+              ]
+            : []),
           { id: "INFRA_SYNC", label: "Cô lập RLS, Đồng bộ & Mạng VLAN", badge: dlqCount },
           { id: "WORM_AUDIT", label: `Nhật ký kiểm toán (${wormData?.totalRecords ?? 0})` },
           { id: "ARCHITECTURE", label: "Trạng thái 31 phân hệ" },
         ]}
       />
+
+      {canManageAllPeople && subTab === "PEOPLE" && (
+        <PeopleDirectoryAdminPanel
+          initialData={peopleData}
+          onRefresh={onRefresh}
+          onDirectoryChanged={onDirectoryChanged}
+          notify={notify}
+          embedded
+        />
+      )}
 
       {subTab === "INFRA_SYNC" && (
         <div className="space-y-6">

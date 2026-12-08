@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { getDatabaseMode } from "../config/supabase.js";
 import { identityAndVneidService } from "../layers/layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
 import { apiGatewayGuard, rbacAbacEngine, runInRequestTenant } from "../layers/layer2-identity-gateway/m2_3_4_gateway_and_abac.js";
+import { peopleDirectoryAdminService } from "../layers/layer2-identity-gateway/m2_5_people_directory.service.js";
 import { coreSisService } from "../layers/layer3-core-sis/m3_1_sis_hr.service.js";
 import { electronicGradebookService } from "../layers/layer3-core-sis/m3_2_gradebook.service.js";
 import { digitalTranscriptService } from "../layers/layer3-core-sis/m3_3_digital_transcript.service.js";
@@ -39,6 +40,40 @@ const handle = (fn: (req: Request, res: Response) => Promise<any>) => async (req
   }
 };
 
+let cachedBootstrapPayload: { data: any; expiresAtMs: number } | null = null;
+let inflightBootstrapPromise: Promise<any> | null = null;
+const cachedRlsProofBySchool = new Map<string, { proof: any; expiresAtMs: number }>();
+const workspaceSliceCache = new Map<string, { schoolId: string; value: any; expiresAtMs: number }>();
+const inflightSliceMap = new Map<string, Promise<any>>();
+
+export function invalidateBootstrapCache() {
+  cachedBootstrapPayload = null;
+}
+
+export function invalidateSchoolReadCache(schoolId?: string) {
+  if (!schoolId) {
+    workspaceSliceCache.clear();
+    return;
+  }
+  for (const [k, entry] of workspaceSliceCache.entries()) {
+    if (entry.schoolId === schoolId) {
+      workspaceSliceCache.delete(k);
+    }
+  }
+}
+
+// Tự động xóa cache đọc của trường ngay khi có bất kỳ thao tác ghi (POST / PUT / PATCH / DELETE)
+apiRouter.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    const schoolId = req.auth?.school_id;
+    invalidateSchoolReadCache(schoolId);
+    res.on("finish", () => {
+      invalidateSchoolReadCache(req.auth?.school_id || schoolId);
+    });
+  }
+  next();
+});
+
 // === PUBLIC & SSO ENDPOINTS (LỚP 2: M2.1, M2.2 & LỚP 6: M6.1) ===
 apiRouter.get("/health", (_req, res) => {
   res.json({ status: "OK", version: "4.0.0", databaseMode: getDatabaseMode(), modulesActive: 31 });
@@ -47,11 +82,25 @@ apiRouter.get("/health", (_req, res) => {
 apiRouter.get(
   "/public/bootstrap",
   handle(async () => {
-    const [accounts, catalogs] = await Promise.all([
-      identityAndVneidService.listDemoAccountsAndSchools(),
-      masterDataAndTenantService.listMasterCatalogs(),
-    ]);
-    return { ...accounts, masterCatalogs: catalogs, databaseMode: getDatabaseMode() };
+    const now = Date.now();
+    if (cachedBootstrapPayload && cachedBootstrapPayload.expiresAtMs > now) {
+      return cachedBootstrapPayload.data;
+    }
+    if (inflightBootstrapPromise) {
+      return inflightBootstrapPromise;
+    }
+    inflightBootstrapPromise = (async () => {
+      const [accounts, catalogs] = await Promise.all([
+        identityAndVneidService.listDemoAccountsAndSchools(),
+        masterDataAndTenantService.listMasterCatalogs(),
+      ]);
+      const payload = { ...accounts, masterCatalogs: catalogs, databaseMode: getDatabaseMode() };
+      cachedBootstrapPayload = { data: payload, expiresAtMs: Date.now() + 60_000 };
+      return payload;
+    })().finally(() => {
+      inflightBootstrapPromise = null;
+    });
+    return inflightBootstrapPromise;
   })
 );
 
@@ -85,9 +134,17 @@ apiRouter.post(
 apiRouter.post(
   "/identity/vneid/verify",
   handle(async (req) =>
-    runInRequestTenant(req, (tx, actor) =>
-      identityAndVneidService.verifyVneidCitizen(tx, actor.school_id, actor.sub, req.body.citizenNumber || "001200012345", Boolean(req.body.simulateBusy))
-    )
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await identityAndVneidService.verifyVneidCitizen(
+        tx,
+        actor.school_id,
+        actor.sub,
+        req.body.citizenNumber || "001200012345",
+        Boolean(req.body.simulateBusy)
+      );
+      invalidateBootstrapCache();
+      return out;
+    })
   )
 );
 
@@ -97,6 +154,204 @@ apiRouter.post(
     runInRequestTenant(req, (tx, actor) =>
       identityAndVneidService.revokeUserSessions(tx, actor.school_id, String(req.params.userId), actor)
     )
+  )
+);
+
+// === QUẢN TRỊ & SỬA THÔNG TIN MỌI NGƯỜI TOÀN TRƯỜNG (CHỈ ADMIN & HIỆU TRƯỞNG) ===
+apiRouter.get(
+  "/identity/people",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => peopleDirectoryAdminService.listAllSchoolPeople(tx, actor))
+  )
+);
+
+apiRouter.put(
+  "/identity/people/users/:userId",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await peopleDirectoryAdminService.updateUserPerson(tx, actor, String(req.params.userId), req.body || {});
+      invalidateBootstrapCache();
+      return out;
+    })
+  )
+);
+
+apiRouter.put(
+  "/identity/people/students/:studentId",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await peopleDirectoryAdminService.updateStudentOnlyPerson(
+        tx,
+        actor,
+        String(req.params.studentId),
+        req.body || {}
+      );
+      invalidateBootstrapCache();
+      return out;
+    })
+  )
+);
+
+// === BFF GOM DỮ LIỆU MỘT LƯỢT TẢI (SINGLE-ROUNDTRIP WORKSPACE BUNDLE) ===
+apiRouter.get(
+  "/portals/workspace-bundle",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const requested = Array.from(
+        new Set(
+          String(req.query.slices || "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
+      );
+      const role = actor.primary_role;
+
+      const canBi = ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT"].includes(role);
+      const canSis = [
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+        "REGISTRAR",
+        "HOMEROOM_TEACHER",
+        "SUBJECT_TEACHER",
+        "HEAD_OF_DEPT",
+        "STUDENT",
+        "PARENT",
+      ].includes(role);
+      const canGb = [
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+        "REGISTRAR",
+        "HOMEROOM_TEACHER",
+        "SUBJECT_TEACHER",
+        "HEAD_OF_DEPT",
+        "STUDENT",
+        "PARENT",
+      ].includes(role);
+      const canTr = [
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+        "REGISTRAR",
+        "CLERK_SEAL",
+        "HOMEROOM_TEACHER",
+        "SUBJECT_TEACHER",
+        "HEAD_OF_DEPT",
+      ].includes(role);
+      const canLms = [
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+        "HEAD_OF_DEPT",
+        "HOMEROOM_TEACHER",
+        "SUBJECT_TEACHER",
+        "STUDENT",
+      ].includes(role);
+      const canPar = ["PARENT", "HOMEROOM_TEACHER", "REGISTRAR", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+      const canRes = [
+        "PARENT",
+        "SCHOOL_NURSE",
+        "ACCOUNTANT",
+        "ASSET_MANAGER",
+        "HOMEROOM_TEACHER",
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+      ].includes(role);
+      const canAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+      const canPeople = ["SCHOOL_ADMIN", "PRINCIPAL"].includes(role);
+      const canMail = [
+        "PRINCIPAL",
+        "VICE_PRINCIPAL",
+        "HEAD_OF_DEPT",
+        "HOMEROOM_TEACHER",
+        "SUBJECT_TEACHER",
+        "REGISTRAR",
+        "STUDENT",
+        "PARENT",
+      ].includes(role);
+
+      const slices: Record<string, any> = {};
+      const jobs: Promise<void>[] = [];
+
+      const enqueue = (key: string, allowed: boolean, loader: () => Promise<any>) => {
+        if (!allowed || !requested.includes(key)) return;
+        const isSchoolSharedSlice = ["bi", "arch", "obx", "worm", "ops", "people"].includes(key);
+        const cacheScope = isSchoolSharedSlice
+          ? `${actor.school_id}:SHARED:${actor.primary_role}:${key}`
+          : `${actor.school_id}:${actor.sub}:${actor.primary_role}:${key}`;
+
+        const cached = workspaceSliceCache.get(cacheScope);
+        if (cached && cached.expiresAtMs > Date.now()) {
+          slices[key] = cached.value;
+          return;
+        }
+
+        const existingInflight = inflightSliceMap.get(cacheScope);
+        if (existingInflight) {
+          jobs.push(
+            existingInflight
+              .then((val) => {
+                if (val !== undefined) slices[key] = val;
+              })
+              .catch(() => undefined)
+          );
+          return;
+        }
+
+        const p = loader().then((val) => {
+          workspaceSliceCache.set(cacheScope, {
+            schoolId: actor.school_id,
+            value: val,
+            expiresAtMs: Date.now() + 25_000,
+          });
+          return val;
+        });
+        inflightSliceMap.set(cacheScope, p);
+        p.finally(() => {
+          inflightSliceMap.delete(cacheScope);
+        }).catch(() => undefined);
+
+        jobs.push(
+          p
+            .then((val) => {
+              slices[key] = val;
+            })
+            .catch(() => undefined)
+        );
+      };
+
+      const getCachedRlsProof = async () => {
+        const hit = cachedRlsProofBySchool.get(actor.school_id);
+        if (hit && hit.expiresAtMs > Date.now()) return hit.proof;
+        const proof = await masterDataAndTenantService.verifyCrossTenantRlsIsolation(actor.school_id);
+        cachedRlsProofBySchool.set(actor.school_id, { proof, expiresAtMs: Date.now() + 60_000 });
+        return proof;
+      };
+
+      enqueue("bi", canBi, () => earlyWarningAndBiService.getExecutiveBiAndQd4725Scorecard(tx));
+      enqueue("sis", canSis, () => coreSisService.getSchoolAcademicStructure(tx, actor));
+      enqueue("gb", canGb, () => electronicGradebookService.getGradebookOverview(tx, actor));
+      enqueue("tr", canTr, () => digitalTranscriptService.listTranscripts(tx, actor));
+      enqueue("lms", canLms, () => lmsAndLcmsService.getEducationWorkspace(tx, actor));
+      enqueue("ex", canLms, () => examAndSmartClassroomService.getExamsAndClassroomState(tx, actor));
+      enqueue("ai", canLms, () => governedAiService.listRecentAiLogs(tx, actor));
+      enqueue("ews", canLms, () => earlyWarningAndBiService.listEarlyWarnings(tx, actor));
+      enqueue("par", canPar, () => rolePortalsBffService.getParentPortalOverview(tx, actor));
+      enqueue("res", canRes, () => financeAssetHealthService.getOperationsResourceSummary(tx, actor));
+      enqueue("mail", canMail, () => gmailFeedbackPortalService.getMailFeedbackWorkspace(tx, actor));
+      enqueue("arch", canAdminSec, async () => {
+        const [modules, rlsProof] = await Promise.all([
+          rolePortalsBffService.getAll31ModulesLiveRegistry(tx),
+          getCachedRlsProof(),
+        ]);
+        return { modules, rlsProof, databaseMode: getDatabaseMode() };
+      });
+      enqueue("obx", canAdminSec, () => outboxAndExternalConnectorsService.listOutboxAndDlq(tx));
+      enqueue("worm", canAdminSec, () => wormAuditService.listAndVerifyChain(tx, actor.school_id));
+      enqueue("ops", canAdminSec, () => observabilityAndInfraService.getSecurityAndOpsOverview(tx));
+      enqueue("people", canPeople, () => peopleDirectoryAdminService.listAllSchoolPeople(tx, actor));
+
+      await Promise.all(jobs);
+      return { slices, fetchedAt: Date.now() };
+    })
   )
 );
 
@@ -209,22 +464,34 @@ apiRouter.delete(
 
 apiRouter.post(
   "/sis/staff",
-  handle(async (req) => runInRequestTenant(req, (tx, actor) => coreSisService.createStaffTeacher(tx, actor, req.body)))
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.createStaffTeacher(tx, actor, req.body);
+      invalidateBootstrapCache();
+      return out;
+    })
+  )
 );
 
 apiRouter.put(
   "/sis/staff/:id",
   handle(async (req) =>
-    runInRequestTenant(req, (tx, actor) =>
-      coreSisService.updateStaffTeacher(tx, actor, String(req.params.id), req.body || {})
-    )
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.updateStaffTeacher(tx, actor, String(req.params.id), req.body || {});
+      invalidateBootstrapCache();
+      return out;
+    })
   )
 );
 
 apiRouter.delete(
   "/sis/staff/:id",
   handle(async (req) =>
-    runInRequestTenant(req, (tx, actor) => coreSisService.deleteStaffTeacher(tx, actor, String(req.params.id)))
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.deleteStaffTeacher(tx, actor, String(req.params.id));
+      invalidateBootstrapCache();
+      return out;
+    })
   )
 );
 

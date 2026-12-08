@@ -6,13 +6,21 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PageHeader, SectionCard, StatusBadge, formatRoleName } from "../components/ui/SharedUi";
 
-export function AccountSecurityPage({ notify }: { notify: (msg: string, isError?: boolean) => void }) {
+export function AccountSecurityPage({
+  notify,
+  sisData,
+}: {
+  notify: (msg: string, isError?: boolean) => void;
+  sisData?: any;
+}) {
   const { claims, profile, vneidVerified, signOut, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [directRlsSchools, setDirectRlsSchools] = useState<any[]>([]);
   const [citizenNumber, setCitizenNumber] = useState("001085019923");
   const [verifyingVneid, setVerifyingVneid] = useState(false);
-  const [studentRecords, setStudentRecords] = useState<any[]>([]);
+  const [studentRecords, setStudentRecords] = useState<any[]>(() =>
+    Array.isArray(sisData?.students) ? sisData.students : []
+  );
   const [loadingStudentProfile, setLoadingStudentProfile] = useState(false);
 
   const isStudentOrParent =
@@ -37,6 +45,11 @@ export function AccountSecurityPage({ notify }: { notify: (msg: string, isError?
       setStudentRecords([]);
       return;
     }
+    if (Array.isArray(sisData?.students) && sisData.students.length > 0) {
+      setStudentRecords(sisData.students);
+      setLoadingStudentProfile(false);
+      return;
+    }
     let cancelled = false;
     setLoadingStudentProfile(true);
     api
@@ -55,7 +68,7 @@ export function AccountSecurityPage({ notify }: { notify: (msg: string, isError?
     return () => {
       cancelled = true;
     };
-  }, [profile?.sub, isStudentOrParent]);
+  }, [profile?.sub, isStudentOrParent, sisData?.students]);
 
   const handleVneidVerify = async (e: React.FormEvent, simulateBusy = false) => {
     e.preventDefault();

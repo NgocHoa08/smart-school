@@ -347,25 +347,48 @@ export class GmailFeedbackPortalService {
             [actor.sub]
           );
 
-    const [myConfigRes, recipientsRes, schoolRelayRes, linkedStudentsRes, threadsRes] = await Promise.all([
+    const repliesPromise = isLeadership
+      ? tx.query(
+          `SELECT rp.*
+           FROM public.portal_feedback_replies rp
+           WHERE rp.thread_id IN (
+             SELECT t.thread_id FROM public.portal_feedback_threads t
+             ORDER BY t.updated_at DESC, t.created_at DESC LIMIT 50
+           )
+           ORDER BY rp.created_at ASC`
+        )
+      : canSetupGmail
+        ? tx.query(
+            `SELECT rp.*
+             FROM public.portal_feedback_replies rp
+             WHERE rp.thread_id IN (
+               SELECT t.thread_id FROM public.portal_feedback_threads t
+               WHERE t.recipient_user_id = $1 OR t.sender_user_id = $1
+               ORDER BY t.updated_at DESC, t.created_at DESC LIMIT 50
+             )
+             ORDER BY rp.created_at ASC`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT rp.*
+             FROM public.portal_feedback_replies rp
+             WHERE rp.thread_id IN (
+               SELECT t.thread_id FROM public.portal_feedback_threads t
+               WHERE t.sender_user_id = $1
+               ORDER BY t.updated_at DESC, t.created_at DESC LIMIT 50
+             )
+             ORDER BY rp.created_at ASC`,
+            [actor.sub]
+          );
+
+    const [myConfigRes, recipientsRes, schoolRelayRes, linkedStudentsRes, threadsRes, repliesRes] = await Promise.all([
       myConfigPromise,
       recipientsPromise,
       schoolRelayCheckPromise,
       linkedStudentsPromise,
       threadsPromise,
+      repliesPromise,
     ]);
-
-    const threadIds = threadsRes.rows.map((t: any) => t.thread_id);
-    const repliesRes =
-      threadIds.length > 0
-        ? await tx.query(
-            `SELECT *
-             FROM public.portal_feedback_replies
-             WHERE thread_id = ANY($1::uuid[])
-             ORDER BY created_at ASC`,
-            [threadIds]
-          )
-        : { rows: [] as any[], rowCount: 0 };
 
     const repliesByThread = new Map<string, any[]>();
     for (const rp of repliesRes.rows) {
@@ -597,7 +620,7 @@ export class GmailFeedbackPortalService {
     subject: string;
     content: string;
   }): Promise<{ outboundStatus: string; outboundNote: string }> {
-    const mailToStaff = await this.dispatchGmailSmtp({
+    const staffMailPromise = this.dispatchGmailSmtp({
       creds: params.creds,
       fromDisplayName: `${params.senderName} (${params.senderRoleVi} - ${params.schoolName})`,
       replyTo: params.senderEmail,
@@ -624,6 +647,31 @@ export class GmailFeedbackPortalService {
       `,
     });
 
+    const ackMailPromise = params.autoSendAck
+      ? this.dispatchGmailSmtp({
+          creds: params.creds,
+          fromDisplayName: `${params.recipientName} - ${params.schoolName}`,
+          replyTo: params.recipientGmail,
+          to: params.senderEmail,
+          subject: `[Đã tiếp nhận phản ánh] ${params.subject}`,
+          text: `Xin chào ${params.senderName},\n\nHệ thống Trường học số xác nhận phản ánh "${params.subject}" của bạn đã được gửi tới hộp thư Gmail ${params.recipientGmail} của ${params.recipientName}.\nKhi Thầy/Cô phản hồi, thư trả lời sẽ được gửi trực tiếp về hộp thư ${params.senderEmail}.\n`,
+          html: `
+            <div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #BAE6FD;border-radius:12px;overflow:hidden">
+              <div style="background:#0284C7;color:#fff;padding:14px 20px;font-weight:700">
+                Xác nhận đã chuyển phản ánh tới ${escapeHtml(params.recipientName)}
+              </div>
+              <div style="padding:18px 20px;color:#1E293B;font-size:14px;line-height:1.6">
+                <p>Xin chào <strong>${escapeHtml(params.senderName)}</strong>,</p>
+                <p>Phản ánh <strong>"${escapeHtml(params.subject)}"</strong> của bạn đã được gửi trực tiếp tới hộp thư Gmail <strong>${escapeHtml(params.recipientGmail)}</strong> của <strong>${escapeHtml(params.recipientName)}</strong>.</p>
+                <p>Khi Giáo viên / Hiệu trưởng trả lời, nội dung phản hồi sẽ được gửi thẳng về địa chỉ email <strong>${escapeHtml(params.senderEmail)}</strong> này của bạn.</p>
+              </div>
+            </div>
+          `,
+        })
+      : Promise.resolve(null);
+
+    const [mailToStaff, ackRes] = await Promise.all([staffMailPromise, ackMailPromise]);
+
     if (!mailToStaff.ok) {
       return {
         outboundStatus: "SMTP_ERROR",
@@ -631,32 +679,7 @@ export class GmailFeedbackPortalService {
       };
     }
 
-    let ackSummary = "";
-    if (params.autoSendAck) {
-      const ackRes = await this.dispatchGmailSmtp({
-        creds: params.creds,
-        fromDisplayName: `${params.recipientName} - ${params.schoolName}`,
-        replyTo: params.recipientGmail,
-        to: params.senderEmail,
-        subject: `[Đã tiếp nhận phản ánh] ${params.subject}`,
-        text: `Xin chào ${params.senderName},\n\nHệ thống Trường học số xác nhận phản ánh "${params.subject}" của bạn đã được gửi tới hộp thư Gmail ${params.recipientGmail} của ${params.recipientName}.\nKhi Thầy/Cô phản hồi, thư trả lời sẽ được gửi trực tiếp về hộp thư ${params.senderEmail}.\n`,
-        html: `
-          <div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #BAE6FD;border-radius:12px;overflow:hidden">
-            <div style="background:#0284C7;color:#fff;padding:14px 20px;font-weight:700">
-              Xác nhận đã chuyển phản ánh tới ${escapeHtml(params.recipientName)}
-            </div>
-            <div style="padding:18px 20px;color:#1E293B;font-size:14px;line-height:1.6">
-              <p>Xin chào <strong>${escapeHtml(params.senderName)}</strong>,</p>
-              <p>Phản ánh <strong>"${escapeHtml(params.subject)}"</strong> của bạn đã được gửi trực tiếp tới hộp thư Gmail <strong>${escapeHtml(params.recipientGmail)}</strong> của <strong>${escapeHtml(params.recipientName)}</strong>.</p>
-              <p>Khi Giáo viên / Hiệu trưởng trả lời, nội dung phản hồi sẽ được gửi thẳng về địa chỉ email <strong>${escapeHtml(params.senderEmail)}</strong> này của bạn.</p>
-            </div>
-          </div>
-        `,
-      });
-      if (ackRes.ok) {
-        ackSummary = ` & đã gửi thư xác nhận về ${params.senderEmail}`;
-      }
-    }
+    const ackSummary = ackRes?.ok ? ` & đã gửi thư xác nhận về ${params.senderEmail}` : "";
 
     return {
       outboundStatus: "SENT_GMAIL_SMTP",

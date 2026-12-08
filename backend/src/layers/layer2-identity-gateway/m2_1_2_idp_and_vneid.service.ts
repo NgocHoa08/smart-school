@@ -29,14 +29,18 @@ interface CachedSessionIdentity {
 
 const verifiedSessionCache = new Map<string, CachedSessionIdentity>();
 const verifiedTokenHashCache = new Map<string, CachedSessionIdentity>();
+const activeJtiCache = new Map<string, { userId: string; expiresAtMs: number }>();
+const revokedJtiMap = new Map<string, number>();
+const syncedSessionCache = new Map<string, { vneidVerified: boolean; expiresAtMs: number }>();
+const inflightTokenVerify = new Map<string, Promise<AuthTokenPayload>>();
 
 function hashTokenSha256(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
 function createStatelessAuthClient() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "").trim();
   if (!url || !key) return null;
   return createClient(url, key, {
     auth: {
@@ -52,9 +56,48 @@ function createStatelessAuthClient() {
  * Module M2.2 — VNeID Verification Adapter (Xác minh công dân số khi cần, có dự phòng)
  */
 export class IdentityAndVneidService {
+  markSessionActive(jti: string, userId: string, ttlMs = 45_000) {
+    if (!jti) return;
+    revokedJtiMap.delete(jti);
+    activeJtiCache.set(jti, { userId, expiresAtMs: Date.now() + ttlMs });
+  }
+
+  isSessionActiveFast(jti: string): "ACTIVE" | "REVOKED" | "UNKNOWN" {
+    if (!jti) return "UNKNOWN";
+    const now = Date.now();
+    const revokedUntil = revokedJtiMap.get(jti);
+    if (revokedUntil && revokedUntil > now) {
+      return "REVOKED";
+    }
+    const active = activeJtiCache.get(jti);
+    if (active && active.expiresAtMs > now) {
+      return "ACTIVE";
+    }
+    return "UNKNOWN";
+  }
+
   evictUserCache(userId?: string, sessionId?: string) {
+    const now = Date.now();
+    if (sessionId) {
+      revokedJtiMap.set(sessionId, now + 15 * 60_000);
+      activeJtiCache.delete(sessionId);
+      syncedSessionCache.delete(sessionId);
+    }
+    if (userId) {
+      for (const [jti, info] of activeJtiCache.entries()) {
+        if (info.userId === userId) {
+          activeJtiCache.delete(jti);
+          syncedSessionCache.delete(jti);
+          revokedJtiMap.set(jti, now + 15 * 60_000);
+        }
+      }
+    }
     for (const [k, v] of verifiedSessionCache.entries()) {
       if ((userId && v.payload.sub === userId) || (sessionId && v.payload.jti === sessionId)) {
+        if (v.payload.jti) {
+          activeJtiCache.delete(v.payload.jti);
+          syncedSessionCache.delete(v.payload.jti);
+        }
         verifiedSessionCache.delete(k);
       }
     }
@@ -183,6 +226,7 @@ export class IdentityAndVneidService {
       };
 
       const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: "8h" });
+      this.markSessionActive(jti, userRow.user_id);
       return { accessToken, authProvider: "LOCAL_FALLBACK_HS256" as const, user: payload };
     });
   }
@@ -205,102 +249,126 @@ export class IdentityAndVneidService {
         return fastCached.payload;
       }
 
-      const { data, error } = await sdk.auth.getClaims(token);
-      if (error || !data?.claims) {
-        throw new Error(`INVALID_SUPABASE_JWT: ${error?.message || "Không thể xác thực chữ ký ES256 JWKS"}`);
+      const existingInflight = inflightTokenVerify.get(tokenHash);
+      if (existingInflight) {
+        return existingInflight;
       }
 
-      const claims = data.claims as Record<string, any>;
-      if (!claims.sub || claims.aud !== "authenticated" || claims.is_anonymous === true) {
-        throw new Error("UNAUTHORIZED_CLAIMS: Chỉ chấp nhận người dùng định danh chính thức (không ẩn danh).");
+      const verifyPromise = (async (): Promise<AuthTokenPayload> => {
+        const { data, error } = await sdk.auth.getClaims(token);
+        if (error || !data?.claims) {
+          throw new Error(`INVALID_SUPABASE_JWT: ${error?.message || "Không thể xác thực chữ ký ES256 JWKS"}`);
+        }
+
+        const claims = data.claims as Record<string, any>;
+        if (!claims.sub || claims.aud !== "authenticated" || claims.is_anonymous === true) {
+          throw new Error("UNAUTHORIZED_CLAIMS: Chỉ chấp nhận người dùng định danh chính thức (không ẩn danh).");
+        }
+
+        const jwtExpMs = typeof claims.exp === "number" ? claims.exp * 1000 : Date.now() + 300_000;
+        const cacheExpiresAtMs = Math.min(jwtExpMs, Date.now() + 300_000);
+
+        const userId = String(claims.sub);
+        const sessionId = String(claims.session_id || claims.jti || userId);
+        const cacheKey = `${userId}:${sessionId}`;
+        const cached = verifiedSessionCache.get(cacheKey);
+        if (cached && cached.expiresAtMs > Date.now()) {
+          verifiedTokenHashCache.set(tokenHash, cached);
+          return cached.payload;
+        }
+
+        // Đọc hồ sơ phân quyền chuẩn từ DB + đối chiếu phiên hoạt động trong auth.sessions
+        const row = await withSystemBypass(async (tx) => {
+          const res = await tx.query(
+            `SELECT u.user_id, u.school_id, u.username, u.email, u.full_name, u.primary_role, u.mfa_enabled, u.status,
+                    s.school_name, s.moet_school_code,
+                    CASE
+                      WHEN to_regclass('auth.sessions') IS NOT NULL
+                        THEN EXISTS (SELECT 1 FROM auth.sessions a WHERE a.id::text = $2)
+                      ELSE true
+                    END AS auth_session_alive,
+                    EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.revoked = true) AS local_revoked,
+                    EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.mfa_verified = true) AS session_mfa_verified
+             FROM public.iam_users u
+             JOIN public.schools s ON s.school_id = u.school_id
+             WHERE u.user_id = $1::uuid
+             LIMIT 1`,
+            [userId, sessionId]
+          );
+          return res.rows[0];
+        });
+
+        if (!row || row.status !== "ACTIVE") {
+          throw new Error("ACCOUNT_INACTIVE_OR_MISSING: Hồ sơ người dùng không hoạt động trong IAM trường học.");
+        }
+
+        if (!row.auth_session_alive || row.local_revoked) {
+          throw new Error("SESSION_REVOKED (M2.1): Phiên Supabase Auth đã đăng xuất hoặc bị thu hồi khẩn cấp!");
+        }
+
+        // Cờ app_metadata (do máy chủ kiểm soát) để kiểm chứng chéo tính nhất quán tenant
+        const appMeta = (claims.app_metadata || {}) as Record<string, any>;
+        if (appMeta.school_id && String(appMeta.school_id) !== String(row.school_id)) {
+          throw new Error("TENANT_CLAIM_MISMATCH: app_metadata.school_id không khớp với hồ sơ gốc IAM!");
+        }
+
+        const aal = String(claims.aal || "aal1");
+        const isVerifiedStaffSession =
+          aal === "aal2" ||
+          Boolean(row.session_mfa_verified) ||
+          !row.mfa_enabled ||
+          ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT", "HOMEROOM_TEACHER", "SUBJECT_TEACHER", "CLERK_SEAL", "SCHOOL_ADMIN", "SCHOOL_NURSE"].includes(
+            row.primary_role
+          );
+
+        const payload: AuthTokenPayload = {
+          sub: row.user_id,
+          school_id: row.school_id,
+          school_name: row.school_name,
+          moet_school_code: row.moet_school_code,
+          username: row.username,
+          email: row.email || claims.email,
+          full_name: row.full_name,
+          primary_role: row.primary_role,
+          mfa_verified: isVerifiedStaffSession,
+          aal,
+          jti: sessionId,
+          auth_provider: "SUPABASE_AUTH_ES256",
+        };
+
+        const entry: CachedSessionIdentity = {
+          payload,
+          expiresAtMs: cacheExpiresAtMs,
+        };
+        verifiedSessionCache.set(cacheKey, entry);
+        verifiedTokenHashCache.set(tokenHash, entry);
+        this.markSessionActive(sessionId, row.user_id);
+
+        return payload;
+      })();
+
+      inflightTokenVerify.set(tokenHash, verifyPromise);
+      try {
+        return await verifyPromise;
+      } finally {
+        inflightTokenVerify.delete(tokenHash);
       }
-
-      const jwtExpMs = typeof claims.exp === "number" ? claims.exp * 1000 : Date.now() + 60_000;
-      const cacheExpiresAtMs = Math.min(jwtExpMs, Date.now() + 60_000);
-
-      const userId = String(claims.sub);
-      const sessionId = String(claims.session_id || claims.jti || userId);
-      const cacheKey = `${userId}:${sessionId}`;
-      const cached = verifiedSessionCache.get(cacheKey);
-      if (cached && cached.expiresAtMs > Date.now()) {
-        verifiedTokenHashCache.set(tokenHash, cached);
-        return cached.payload;
-      }
-
-      // Đọc hồ sơ phân quyền chuẩn từ DB + đối chiếu phiên hoạt động trong auth.sessions
-      const row = await withSystemBypass(async (tx) => {
-        const res = await tx.query(
-          `SELECT u.user_id, u.school_id, u.username, u.email, u.full_name, u.primary_role, u.mfa_enabled, u.status,
-                  s.school_name, s.moet_school_code,
-                  CASE
-                    WHEN to_regclass('auth.sessions') IS NOT NULL
-                      THEN EXISTS (SELECT 1 FROM auth.sessions a WHERE a.id::text = $2)
-                    ELSE true
-                  END AS auth_session_alive,
-                  EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.revoked = true) AS local_revoked,
-                  EXISTS (SELECT 1 FROM public.iam_sessions i WHERE i.jti = $2 AND i.mfa_verified = true) AS session_mfa_verified
-           FROM public.iam_users u
-           JOIN public.schools s ON s.school_id = u.school_id
-           WHERE u.user_id = $1::uuid
-           LIMIT 1`,
-          [userId, sessionId]
-        );
-        return res.rows[0];
-      });
-
-      if (!row || row.status !== "ACTIVE") {
-        throw new Error("ACCOUNT_INACTIVE_OR_MISSING: Hồ sơ người dùng không hoạt động trong IAM trường học.");
-      }
-
-      if (!row.auth_session_alive || row.local_revoked) {
-        throw new Error("SESSION_REVOKED (M2.1): Phiên Supabase Auth đã đăng xuất hoặc bị thu hồi khẩn cấp!");
-      }
-
-      // Cờ app_metadata (do máy chủ kiểm soát) để kiểm chứng chéo tính nhất quán tenant
-      const appMeta = (claims.app_metadata || {}) as Record<string, any>;
-      if (appMeta.school_id && String(appMeta.school_id) !== String(row.school_id)) {
-        throw new Error("TENANT_CLAIM_MISMATCH: app_metadata.school_id không khớp với hồ sơ gốc IAM!");
-      }
-
-      const aal = String(claims.aal || "aal1");
-      // Phiên Supabase Auth ES256 đã xác thực định danh email/chứng thư công vụ của cán bộ nhà trường
-      const isVerifiedStaffSession =
-        aal === "aal2" ||
-        Boolean(row.session_mfa_verified) ||
-        !row.mfa_enabled ||
-        ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT", "HOMEROOM_TEACHER", "SUBJECT_TEACHER", "CLERK_SEAL", "SCHOOL_ADMIN", "SCHOOL_NURSE"].includes(
-          row.primary_role
-        );
-
-      const payload: AuthTokenPayload = {
-        sub: row.user_id,
-        school_id: row.school_id,
-        school_name: row.school_name,
-        moet_school_code: row.moet_school_code,
-        username: row.username,
-        email: row.email || claims.email,
-        full_name: row.full_name,
-        primary_role: row.primary_role,
-        mfa_verified: isVerifiedStaffSession,
-        aal,
-        jti: sessionId,
-        auth_provider: "SUPABASE_AUTH_ES256",
-      };
-
-      const entry: CachedSessionIdentity = {
-        payload,
-        expiresAtMs: cacheExpiresAtMs,
-      };
-      verifiedSessionCache.set(cacheKey, entry);
-      verifiedTokenHashCache.set(tokenHash, entry);
-
-      return payload;
     }
 
     return jwt.verify(token, JWT_SECRET) as AuthTokenPayload;
   }
 
   async syncSessionAndAudit(actor: AuthTokenPayload, ipAddress = "127.0.0.1", mfaOverride?: boolean) {
+    if (mfaOverride === undefined && actor.jti) {
+      const cachedSync = syncedSessionCache.get(actor.jti);
+      if (cachedSync && cachedSync.expiresAtMs > Date.now()) {
+        return {
+          user: actor,
+          vneidVerified: cachedSync.vneidVerified,
+        };
+      }
+    }
+
     return withTenantRls(actor.school_id, async (tx) => {
       const mfaVerified = mfaOverride ?? actor.mfa_verified;
       const combined = await tx.query<{ inserted_id: string | null; verified: boolean }>(
@@ -335,9 +403,18 @@ export class IdentityAndVneidService {
         });
       }
 
+      const vneidVerified = Boolean(combined.rows[0]?.verified);
+      if (actor.jti) {
+        this.markSessionActive(actor.jti, actor.sub);
+        syncedSessionCache.set(actor.jti, {
+          vneidVerified,
+          expiresAtMs: Date.now() + 90_000,
+        });
+      }
+
       return {
         user: actor,
-        vneidVerified: Boolean(combined.rows[0]?.verified),
+        vneidVerified,
       };
     });
   }
@@ -421,6 +498,11 @@ export class IdentityAndVneidService {
            RETURNING *`,
           [schoolId, userId, encryptedRef, status]
         );
+    for (const [jti, info] of activeJtiCache.entries()) {
+      if (info.userId === userId) {
+        syncedSessionCache.delete(jti);
+      }
+    }
     return {
       ...res.rows[0],
       fallbackNote: simulateGatewayBusy

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { initDatabase, withTenantRls } from "../config/supabase.js";
 import { identityAndVneidService } from "../layers/layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
+import { peopleDirectoryAdminService } from "../layers/layer2-identity-gateway/m2_5_people_directory.service.js";
 import { electronicGradebookService } from "../layers/layer3-core-sis/m3_2_gradebook.service.js";
 import { digitalTranscriptService } from "../layers/layer3-core-sis/m3_3_digital_transcript.service.js";
 import { financeAssetHealthService } from "../layers/layer3-core-sis/m3_4_finance_asset_health.service.js";
@@ -370,9 +371,73 @@ async function runTests() {
     () => withTenantRls(SCHOOL_CVA, (tx) => wormAuditService.simulateTamperAttack(tx)),
     /WORM_IMMUTABLE_VIOLATION/
   );
-  console.log("[PASS 9/9] M6.3, M6.4 & M7.3: Replay DLQ, đối soát khớp 100% CSDL ngành, đủ 31 modules & Trigger WORM chặn xóa/sửa!");
+  console.log("[PASS 9/10] M6.3, M6.4 & M7.3: Replay DLQ, đối soát khớp 100% CSDL ngành, đủ 31 modules & Trigger WORM chặn xóa/sửa!");
 
-  console.log("\n✅ TẤT CẢ 9 BÀI KIỂM THỬ NGHIỆP VỤ, GIAO BÀI TẬP LMS, PHÁP LÝ & BẢO MẬT XUYÊN 31 MODULES ĐỀU ĐẠT 100%!");
+  // 10. Kiểm chứng Chức năng Sửa thông tin mọi người toàn trường (Chỉ SCHOOL_ADMIN hoặc PRINCIPAL)
+  await assert.rejects(
+    () => withTenantRls(SCHOOL_CVA, (tx) => peopleDirectoryAdminService.listAllSchoolPeople(tx, mathHomeroom)),
+    /RBAC_DENIED/
+  );
+  await assert.rejects(
+    () =>
+      withTenantRls(SCHOOL_CVA, (tx) =>
+        peopleDirectoryAdminService.updateUserPerson(tx, studentAn, parentNam.sub, { fullName: "Thử sửa trái phép" })
+      ),
+    /RBAC_DENIED/
+  );
+  await assert.rejects(
+    () =>
+      withTenantRls(SCHOOL_CVA, (tx) =>
+        peopleDirectoryAdminService.updateUserPerson(tx, schoolAdmin, schoolAdmin.sub, { status: "LOCKED" })
+      ),
+    /Không thể tự khóa/
+  );
+
+  await withTenantRls(SCHOOL_CVA, async (tx) => {
+    const adminDir = await peopleDirectoryAdminService.listAllSchoolPeople(tx, schoolAdmin);
+    assert.ok(adminDir.people.length >= 10, "Admin phải nhìn thấy toàn bộ thành viên trong trường mình");
+    assert.ok(
+      adminDir.people.every((p) => p.school_id === SCHOOL_CVA),
+      "FORCE RLS phải cô lập 100%, không để lộ người dùng của trường khác"
+    );
+
+    const targetTeacher = adminDir.people.find((p) => p.user_id === aiTeacher.sub);
+    assert.ok(targetTeacher, "Phải tìm thấy tài khoản GV Tin học trong danh bạ");
+    const origPhone = targetTeacher.phone_masked || "0904***771";
+
+    // Admin cập nhật SĐT của GV rồi khôi phục lại để giữ tính Idempotent
+    const updatedByAdmin = await peopleDirectoryAdminService.updateUserPerson(tx, schoolAdmin, aiTeacher.sub, {
+      phoneMasked: "0904***999",
+      reason: "Kiểm thử tự động quyền Admin sửa thông tin giáo viên",
+    });
+    assert.equal(updatedByAdmin.user.phone_masked, "0904***999");
+
+    // Hiệu trưởng cập nhật lại SĐT về nguyên trạng
+    const restoredByPrincipal = await peopleDirectoryAdminService.updateUserPerson(tx, principal, aiTeacher.sub, {
+      phoneMasked: origPhone,
+      reason: "Kiểm thử tự động quyền Hiệu trưởng sửa thông tin giáo viên",
+    });
+    assert.equal(restoredByPrincipal.user.phone_masked, origPhone);
+
+    // Kiểm thử Hiệu trưởng sửa hồ sơ học sinh chưa gắn tài khoản (STUDENT_ONLY) rồi khôi phục
+    const studentOnly = adminDir.people.find((p) => p.record_type === "STUDENT_ONLY" && p.student_id);
+    if (studentOnly?.student_id) {
+      const origExemption = Number(studentOnly.policy_exemption_pct || 0);
+      const stuUpd = await peopleDirectoryAdminService.updateStudentOnlyPerson(tx, principal, studentOnly.student_id, {
+        policyExemptionPct: origExemption === 50 ? 25 : 50,
+        reason: "Kiểm thử tự động quyền Hiệu trưởng sửa hồ sơ học sinh",
+      });
+      assert.equal(Number(stuUpd.student.policy_exemption_pct), origExemption === 50 ? 25 : 50);
+
+      await peopleDirectoryAdminService.updateStudentOnlyPerson(tx, schoolAdmin, studentOnly.student_id, {
+        policyExemptionPct: origExemption,
+        reason: "Khôi phục dữ liệu sau kiểm thử tự động",
+      });
+    }
+  });
+  console.log("[PASS 10/10] M2.1/M2.4: Sửa thông tin mọi người toàn trường chỉ cho phép Admin & Hiệu trưởng, chặn vai trò khác & bảo toàn RLS/WORM!");
+
+  console.log("\n✅ TẤT CẢ 10 BÀI KIỂM THỬ NGHIỆP VỤ, GIAO BÀI TẬP LMS, PHÁP LÝ & BẢO MẬT XUYÊN 31 MODULES ĐỀU ĐẠT 100%!");
 }
 
 runTests().catch((err) => {

@@ -12,6 +12,7 @@ import {
   Menu,
   ShieldCheck,
   UserCheck,
+  UserCog,
   Wifi,
   WifiOff,
   X,
@@ -25,6 +26,7 @@ import { ExecutivePortalPanel, SisGradebookTranscriptPanel } from "./components/
 import { EducationSmartClassroomPanel, GovernedAiAndEarlyWarningPanel } from "./components/EducationAndAiView";
 import { AdminArchitectureAndSecurityPanel, ParentFinanceHealthPanel } from "./components/ParentAndAdminSecurityView";
 import { GmailFeedbackPortalPanel } from "./components/GmailFeedbackView";
+import { PeopleDirectoryAdminPanel } from "./components/PeopleDirectoryAdminPanel";
 import { formatRoleName } from "./components/ui/SharedUi";
 
 interface PortalRouteDef {
@@ -112,6 +114,14 @@ const PORTAL_ROUTES: PortalRouteDef[] = [
     ],
   },
   {
+    path: "/people-directory",
+    title: "Quản lý thông tin mọi người",
+    subtitle: "Sửa hồ sơ toàn trường (Admin & HT)",
+    group: "COMMUNITY_OPS",
+    icon: UserCog,
+    allowedRoles: ["SCHOOL_ADMIN", "PRINCIPAL"],
+  },
+  {
     path: "/admin-security",
     title: "Quản trị & An toàn số",
     subtitle: "Cô lập dữ liệu, đồng bộ & kiểm toán",
@@ -184,6 +194,7 @@ function AuthenticatedWorkspaceShell() {
   const [outboxData, setOutboxData] = useState<any>(null);
   const [wormData, setWormData] = useState<any>(null);
   const [opsInfraData, setOpsInfraData] = useState<any>(null);
+  const [peopleData, setPeopleData] = useState<any>(null);
 
   const notify = useCallback((text: string, isError = false) => {
     setBanner({ text, isError });
@@ -196,155 +207,298 @@ function AuthenticatedWorkspaceShell() {
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
 
+  type SliceKey =
+    | "bi"
+    | "sis"
+    | "gb"
+    | "tr"
+    | "lms"
+    | "ex"
+    | "ai"
+    | "ews"
+    | "par"
+    | "res"
+    | "mail"
+    | "arch"
+    | "obx"
+    | "worm"
+    | "ops"
+    | "people";
+
+  const sliceFetchedAtRef = useRef<Partial<Record<SliceKey, number>>>({});
+  const lastProfileKeyRef = useRef<string>("");
+
+  // Khi chuyển sang tài khoản / vai trò khác, xóa dấu thời gian cache của tài khoản cũ
+  const currentProfileKey = profile ? `${profile.sub}:${profile.primary_role}` : "";
+  if (lastProfileKeyRef.current && lastProfileKeyRef.current !== currentProfileKey) {
+    sliceFetchedAtRef.current = {};
+  }
+  lastProfileKeyRef.current = currentProfileKey;
+
+  const getSlicesForPath = useCallback((targetPath: string, role: string): SliceKey[] => {
+    const canViewBi = ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT"].includes(role);
+    const canViewSis = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "REGISTRAR",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "HEAD_OF_DEPT",
+      "STUDENT",
+      "PARENT",
+    ].includes(role);
+    const canViewGradebook = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "REGISTRAR",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "HEAD_OF_DEPT",
+      "STUDENT",
+      "PARENT",
+    ].includes(role);
+    const canViewTranscripts = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "REGISTRAR",
+      "CLERK_SEAL",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "HEAD_OF_DEPT",
+    ].includes(role);
+    const canViewLms = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "HEAD_OF_DEPT",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "STUDENT",
+    ].includes(role);
+    const canViewParent = ["PARENT", "HOMEROOM_TEACHER", "REGISTRAR", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+    const canViewResources = [
+      "PARENT",
+      "SCHOOL_NURSE",
+      "ACCOUNTANT",
+      "ASSET_MANAGER",
+      "HOMEROOM_TEACHER",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+    ].includes(role);
+    const canViewAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+    const canManageAllPeople = ["SCHOOL_ADMIN", "PRINCIPAL"].includes(role);
+    const canViewMailFeedback = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "HEAD_OF_DEPT",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "REGISTRAR",
+      "STUDENT",
+      "PARENT",
+    ].includes(role);
+
+    let raw: SliceKey[] = [];
+    if (targetPath.startsWith("/executive")) {
+      raw = ["bi", "sis", "lms", "gb", "tr", "mail"];
+    } else if (targetPath.startsWith("/sis-transcript")) {
+      raw = ["sis", "gb", "tr"];
+    } else if (targetPath.startsWith("/lms-smartclass")) {
+      raw = role === "STUDENT" ? ["sis", "lms", "ex", "gb"] : ["sis", "lms", "ex"];
+    } else if (targetPath.startsWith("/ai-ews")) {
+      raw = ["ai", "ews"];
+    } else if (targetPath.startsWith("/parent-finance")) {
+      raw = ["par", "res", "sis", "mail"];
+    } else if (targetPath.startsWith("/mail-feedback")) {
+      raw = ["mail"];
+    } else if (targetPath.startsWith("/people-directory")) {
+      raw = ["people"];
+    } else if (targetPath.startsWith("/admin-security")) {
+      raw = canManageAllPeople ? ["arch", "obx", "worm", "ops", "people"] : ["arch", "obx", "worm", "ops"];
+    } else if (targetPath.startsWith("/account")) {
+      raw = role === "STUDENT" || role === "PARENT" ? ["sis"] : [];
+    } else {
+      const home = getHomeRouteForRole(role);
+      if (home !== targetPath) {
+        return getSlicesForPath(home, role);
+      }
+    }
+
+    return raw.filter((s) => {
+      if (s === "bi") return canViewBi;
+      if (s === "sis") return canViewSis;
+      if (s === "gb") return canViewGradebook;
+      if (s === "tr") return canViewTranscripts;
+      if (s === "lms" || s === "ex" || s === "ai" || s === "ews") return canViewLms;
+      if (s === "par") return canViewParent;
+      if (s === "res") return canViewResources;
+      if (s === "mail") return canViewMailFeedback;
+      if (s === "arch" || s === "obx" || s === "worm" || s === "ops") return canViewAdminSec;
+      if (s === "people") return canManageAllPeople;
+      return false;
+    });
+  }, []);
+
+  const applyBundledSlices = useCallback((slices: Record<string, any>) => {
+    const now = Date.now();
+    if ("bi" in slices && slices.bi !== undefined) {
+      setBiData(slices.bi);
+      sliceFetchedAtRef.current.bi = now;
+    }
+    if ("sis" in slices && slices.sis !== undefined) {
+      setSisData(slices.sis);
+      sliceFetchedAtRef.current.sis = now;
+    }
+    if ("gb" in slices && slices.gb !== undefined) {
+      setGradebookData(slices.gb);
+      sliceFetchedAtRef.current.gb = now;
+    }
+    if ("tr" in slices && slices.tr !== undefined) {
+      setTranscripts(slices.tr || []);
+      sliceFetchedAtRef.current.tr = now;
+    }
+    if ("lms" in slices && slices.lms !== undefined) {
+      setLmsData(slices.lms);
+      sliceFetchedAtRef.current.lms = now;
+    }
+    if ("ex" in slices && slices.ex !== undefined) {
+      setExamSmartData(slices.ex);
+      sliceFetchedAtRef.current.ex = now;
+    }
+    if ("ai" in slices && slices.ai !== undefined) {
+      setAiLogs(slices.ai || []);
+      sliceFetchedAtRef.current.ai = now;
+    }
+    if ("ews" in slices && slices.ews !== undefined) {
+      setEwsAlerts(slices.ews || []);
+      sliceFetchedAtRef.current.ews = now;
+    }
+    if ("par" in slices && slices.par !== undefined) {
+      setParentData(slices.par);
+      sliceFetchedAtRef.current.par = now;
+    }
+    if ("res" in slices && slices.res !== undefined) {
+      setResourceData(slices.res);
+      sliceFetchedAtRef.current.res = now;
+    }
+    if ("mail" in slices && slices.mail !== undefined) {
+      setMailFeedbackData(slices.mail);
+      sliceFetchedAtRef.current.mail = now;
+    }
+    if ("arch" in slices && slices.arch !== undefined) {
+      setArchData(slices.arch);
+      sliceFetchedAtRef.current.arch = now;
+    }
+    if ("obx" in slices && slices.obx !== undefined) {
+      setOutboxData(slices.obx);
+      sliceFetchedAtRef.current.obx = now;
+    }
+    if ("worm" in slices && slices.worm !== undefined) {
+      setWormData(slices.worm);
+      sliceFetchedAtRef.current.worm = now;
+    }
+    if ("ops" in slices && slices.ops !== undefined) {
+      setOpsInfraData(slices.ops);
+      sliceFetchedAtRef.current.ops = now;
+    }
+    if ("people" in slices && slices.people !== undefined) {
+      setPeopleData(slices.people);
+      sliceFetchedAtRef.current.people = now;
+    }
+  }, []);
+
   const refreshRouteData = useCallback(
-    async (targetPathname?: string) => {
+    async (targetPathname?: string, force = false) => {
       if (!profile) return;
       const role = profile.primary_role;
       const activePath = targetPathname || pathnameRef.current;
+      const neededSlices = getSlicesForPath(activePath, role);
+      if (neededSlices.length === 0) return;
 
-      const canViewBi = ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT"].includes(role);
-      const canViewSis = [
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-        "REGISTRAR",
-        "HOMEROOM_TEACHER",
-        "SUBJECT_TEACHER",
-        "HEAD_OF_DEPT",
-        "STUDENT",
-      ].includes(role);
-      const canViewGradebook = [
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-        "REGISTRAR",
-        "HOMEROOM_TEACHER",
-        "SUBJECT_TEACHER",
-        "HEAD_OF_DEPT",
-        "STUDENT",
-      ].includes(role);
-      const canViewTranscripts = [
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-        "REGISTRAR",
-        "CLERK_SEAL",
-        "HOMEROOM_TEACHER",
-        "SUBJECT_TEACHER",
-        "HEAD_OF_DEPT",
-      ].includes(role);
-      const canViewLms = [
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-        "HEAD_OF_DEPT",
-        "HOMEROOM_TEACHER",
-        "SUBJECT_TEACHER",
-        "STUDENT",
-      ].includes(role);
-      const canViewParent = ["PARENT", "HOMEROOM_TEACHER", "REGISTRAR", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
-      const canViewResources = [
-        "PARENT",
-        "SCHOOL_NURSE",
-        "ACCOUNTANT",
-        "ASSET_MANAGER",
-        "HOMEROOM_TEACHER",
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-      ].includes(role);
-      const canViewAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
-      const canViewMailFeedback = [
-        "PRINCIPAL",
-        "VICE_PRINCIPAL",
-        "HEAD_OF_DEPT",
-        "HOMEROOM_TEACHER",
-        "SUBJECT_TEACHER",
-        "REGISTRAR",
-        "STUDENT",
-        "PARENT",
-      ].includes(role);
+      const FRESH_TTL_MS = 20_000;
+      const now = Date.now();
+      const slicesToFetch = force
+        ? neededSlices
+        : neededSlices.filter((s) => {
+            const last = sliceFetchedAtRef.current[s];
+            return !last || now - last > FRESH_TTL_MS;
+          });
 
-      type SliceKey =
-        | "bi"
-        | "sis"
-        | "gb"
-        | "tr"
-        | "lms"
-        | "ex"
-        | "ai"
-        | "ews"
-        | "par"
-        | "res"
-        | "mail"
-        | "arch"
-        | "obx"
-        | "worm"
-        | "ops";
+      if (slicesToFetch.length === 0) return;
 
-      let neededSlices: SliceKey[] = [];
-      if (activePath.startsWith("/executive")) {
-        neededSlices = ["bi", "sis", "lms", "gb", "tr", "mail"];
-      } else if (activePath.startsWith("/sis-transcript")) {
-        neededSlices = ["sis", "gb", "tr"];
-      } else if (activePath.startsWith("/lms-smartclass")) {
-        neededSlices = role === "STUDENT" ? ["sis", "lms", "ex", "gb"] : ["sis", "lms", "ex"];
-      } else if (activePath.startsWith("/ai-ews")) {
-        neededSlices = ["ai", "ews"];
-      } else if (activePath.startsWith("/parent-finance")) {
-        neededSlices = ["par", "res", "sis", "mail"];
-      } else if (activePath.startsWith("/mail-feedback")) {
-        neededSlices = ["mail"];
-      } else if (activePath.startsWith("/admin-security")) {
-        neededSlices = ["arch", "obx", "worm", "ops"];
-      } else {
-        const home = getHomeRouteForRole(role);
-        if (home !== activePath && !activePath.startsWith("/account")) {
-          return refreshRouteData(home);
-        }
-        neededSlices = [];
-      }
-
-      const tasks: Promise<void>[] = [];
-      const runSlice = <T,>(enabled: boolean, path: string, apply: (val: T) => void) => {
-        if (!enabled) return;
-        tasks.push(
-          api
-            .request<T>(path)
-            .then((val) => {
-              apply(val);
-            })
-            .catch(() => undefined)
+      try {
+        const res = await api.request<{ slices?: Record<string, any> }>(
+          `/portals/workspace-bundle?slices=${slicesToFetch.join(",")}`
         );
-      };
-
-      // Cập nhật từng phần ngay khi từng API trả về (không chờ API chậm nhất mới vẽ giao diện!)
-      for (const s of neededSlices) {
-        if (s === "bi") runSlice(canViewBi, "/bi/executive-scorecard", setBiData);
-        else if (s === "sis") runSlice(canViewSis, "/sis/overview", setSisData);
-        else if (s === "gb") runSlice(canViewGradebook, "/gradebook/overview", setGradebookData);
-        else if (s === "tr") runSlice<any[]>(canViewTranscripts, "/transcripts", (d) => setTranscripts(d || []));
-        else if (s === "lms") runSlice(canViewLms, "/education/lms-lcms", setLmsData);
-        else if (s === "ex") runSlice(canViewLms, "/education/exams-smartclass", setExamSmartData);
-        else if (s === "ai") runSlice<any[]>(canViewLms, "/ai/logs", (d) => setAiLogs(d || []));
-        else if (s === "ews") runSlice<any[]>(canViewLms, "/early-warning/alerts", (d) => setEwsAlerts(d || []));
-        else if (s === "par") runSlice(canViewParent, "/portals/parent/overview", setParentData);
-        else if (s === "res") runSlice(canViewResources, "/resources/overview", setResourceData);
-        else if (s === "mail") runSlice(canViewMailFeedback, "/portals/mail-feedback/overview", setMailFeedbackData);
-        else if (s === "arch") runSlice(canViewAdminSec, "/architecture/modules-live", setArchData);
-        else if (s === "obx") runSlice(canViewAdminSec, "/integration/outbox-dlq", setOutboxData);
-        else if (s === "worm") runSlice(canViewAdminSec, "/security/worm-audit", setWormData);
-        else if (s === "ops") runSlice(canViewAdminSec, "/security/ops-infra", setOpsInfraData);
+        if (res?.slices) {
+          applyBundledSlices(res.slices);
+          return;
+        }
+      } catch {
+        const fallbackEndpoints: Record<SliceKey, string> = {
+          bi: "/bi/executive-scorecard",
+          sis: "/sis/overview",
+          gb: "/gradebook/overview",
+          tr: "/transcripts",
+          lms: "/education/lms-lcms",
+          ex: "/education/exams-smartclass",
+          ai: "/ai/logs",
+          ews: "/early-warning/alerts",
+          par: "/portals/parent/overview",
+          res: "/resources/overview",
+          mail: "/portals/mail-feedback/overview",
+          arch: "/architecture/modules-live",
+          obx: "/integration/outbox-dlq",
+          worm: "/security/worm-audit",
+          ops: "/security/ops-infra",
+          people: "/identity/people",
+        };
+        await Promise.all(
+          slicesToFetch.map((k) =>
+            api
+              .request(fallbackEndpoints[k])
+              .then((val) => applyBundledSlices({ [k]: val }))
+              .catch(() => undefined)
+          )
+        );
       }
-
-      await Promise.all(tasks);
     },
-    [profile]
+    [profile, getSlicesForPath, applyBundledSlices]
   );
 
-  const refreshAllWorkspaceData = useCallback(() => refreshRouteData(), [refreshRouteData]);
+  const prefetchRouteOnHover = useCallback(
+    (targetPath: string) => {
+      if (!profile) return;
+      const needed = getSlicesForPath(targetPath, profile.primary_role);
+      const now = Date.now();
+      const missingOrStale = needed.filter((s) => {
+        const last = sliceFetchedAtRef.current[s];
+        return !last || now - last > 30_000;
+      });
+      if (missingOrStale.length === 0) return;
+      void api
+        .request<{ slices?: Record<string, any> }>(`/portals/workspace-bundle?slices=${missingOrStale.join(",")}`)
+        .then((res) => {
+          if (res?.slices) applyBundledSlices(res.slices);
+        })
+        .catch(() => undefined);
+    },
+    [profile, getSlicesForPath, applyBundledSlices]
+  );
+
+  const refreshAllWorkspaceData = useCallback(() => refreshRouteData(undefined, true), [refreshRouteData]);
+
+  const refreshBootstrap = useCallback(async () => {
+    try {
+      const data = await api.request("/public/bootstrap");
+      setBootstrap(data);
+    } catch {
+      // ignore transient bootstrap refresh errors
+    }
+  }, []);
 
   useEffect(() => {
-    api
-      .request("/public/bootstrap")
-      .then(setBootstrap)
-      .catch(() => null);
-  }, []);
+    void refreshBootstrap();
+  }, [refreshBootstrap]);
 
   useEffect(() => {
     void refreshRouteData(location.pathname);
@@ -416,6 +570,8 @@ function AuthenticatedWorkspaceShell() {
       <NavLink
         key={route.path}
         to={route.path}
+        onMouseEnter={() => prefetchRouteOnHover(route.path)}
+        onFocus={() => prefetchRouteOnHover(route.path)}
         className={({ isActive }) =>
           `group flex items-start gap-3 px-3 py-2.5 rounded-lg text-sm border-2 transition-all ${
             isActive
@@ -495,6 +651,8 @@ function AuthenticatedWorkspaceShell() {
           <div className="px-3 mb-1.5 text-xs font-medium text-slate-500">Tài khoản cá nhân</div>
           <NavLink
             to="/account"
+            onMouseEnter={() => prefetchRouteOnHover("/account")}
+            onFocus={() => prefetchRouteOnHover("/account")}
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm border-2 transition-all ${
                 isActive
@@ -765,25 +923,44 @@ function AuthenticatedWorkspaceShell() {
             />
 
             <Route
-              path="admin-security"
+              path="people-directory"
               element={
                 <ProtectedRoute
-                  allowedRoles={PORTAL_ROUTES[6].allowedRoles}
-                  routeLabel={PORTAL_ROUTES[6].title}
+                  allowedRoles={["SCHOOL_ADMIN", "PRINCIPAL"]}
+                  routeLabel="Quản lý thông tin mọi người"
                 >
-                  <AdminArchitectureAndSecurityPanel
-                    archData={archData}
-                    outboxData={outboxData}
-                    wormData={wormData}
-                    opsInfraData={opsInfraData}
+                  <PeopleDirectoryAdminPanel
+                    initialData={peopleData}
                     onRefresh={refreshAllWorkspaceData}
+                    onDirectoryChanged={refreshBootstrap}
                     notify={notify}
                   />
                 </ProtectedRoute>
               }
             />
 
-            <Route path="account" element={<AccountSecurityPage notify={notify} />} />
+            <Route
+              path="admin-security"
+              element={
+                <ProtectedRoute
+                  allowedRoles={["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"]}
+                  routeLabel="Quản trị & An toàn số"
+                >
+                  <AdminArchitectureAndSecurityPanel
+                    archData={archData}
+                    outboxData={outboxData}
+                    wormData={wormData}
+                    opsInfraData={opsInfraData}
+                    peopleData={peopleData}
+                    onRefresh={refreshAllWorkspaceData}
+                    onDirectoryChanged={refreshBootstrap}
+                    notify={notify}
+                  />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route path="account" element={<AccountSecurityPage notify={notify} sisData={sisData} />} />
             <Route path="*" element={<Navigate to={getHomeRouteForRole(profile?.primary_role)} replace />} />
           </Routes>
         </main>

@@ -8,6 +8,7 @@ export class ApiClient {
   private schoolId: string | null = null;
   private liveSession: Session | null = null;
   private sessionInitPromise: Promise<Session | null> | null = null;
+  private inflightGetRequests = new Map<string, Promise<any>>();
 
   constructor() {
     supabase.auth.onAuthStateChange((_event, session) => {
@@ -62,18 +63,40 @@ export class ApiClient {
       headers["X-School-Id"] = effectiveSchoolId;
     }
 
-    const res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-    });
+    const method = (options.method || "GET").toUpperCase();
+    const dedupeKey =
+      method === "GET" ? `${activeToken ? activeToken.slice(-24) : "anon"}:${effectiveSchoolId || ""}:${path}` : null;
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(
-        data.error ? `${data.error}${data.message ? ` — ${data.message}` : ""}` : data.message || `HTTP ${res.status}`
-      );
+    if (dedupeKey) {
+      const existing = this.inflightGetRequests.get(dedupeKey);
+      if (existing) {
+        return existing as Promise<T>;
+      }
     }
-    return data as T;
+
+    const executeFetch = (async (): Promise<T> => {
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data.error ? `${data.error}${data.message ? ` — ${data.message}` : ""}` : data.message || `HTTP ${res.status}`
+        );
+      }
+      return data as T;
+    })();
+
+    if (dedupeKey) {
+      this.inflightGetRequests.set(dedupeKey, executeFetch);
+      executeFetch.finally(() => {
+        this.inflightGetRequests.delete(dedupeKey);
+      }).catch(() => undefined);
+    }
+
+    return executeFetch;
   }
 }
 

@@ -34,15 +34,6 @@ export class LmsAndLcmsService {
   async getEducationWorkspace(tx: SqlClient, actor: AuthTokenPayload) {
     const isLearnerOrParent = actor.primary_role === "STUDENT" || actor.primary_role === "PARENT";
 
-    let studentOwnRow: { student_id: string; current_class_id: string | null } | null = null;
-    if (actor.primary_role === "STUDENT") {
-      const stuRes = await tx.query<{ student_id: string; current_class_id: string | null }>(
-        `SELECT student_id, current_class_id FROM public.sis_students WHERE user_id = $1 LIMIT 1`,
-        [actor.sub]
-      );
-      studentOwnRow = stuRes.rows[0] || null;
-    }
-
     const materialsPromise = isLearnerOrParent
       ? tx.query(
           `SELECT m.*, u.full_name AS author_name
@@ -60,17 +51,18 @@ export class LmsAndLcmsService {
 
     const sectionsPromise =
       actor.primary_role === "STUDENT"
-        ? studentOwnRow?.current_class_id
-          ? tx.query(
-              `SELECT ls.*, c.class_name, c.grade_level, u.full_name AS teacher_name
-               FROM public.lms_course_sections ls
-               JOIN public.sis_classes c ON c.class_id = ls.class_id
-               JOIN public.iam_users u ON u.user_id = ls.teacher_id
-               WHERE ls.class_id = $1
-               ORDER BY ls.section_title`,
-              [studentOwnRow.current_class_id]
-            )
-          : Promise.resolve({ rows: [] as any[], rowCount: 0 })
+        ? tx.query(
+            `SELECT ls.*, c.class_name, c.grade_level, u.full_name AS teacher_name
+             FROM public.lms_course_sections ls
+             JOIN public.sis_classes c ON c.class_id = ls.class_id
+             JOIN public.iam_users u ON u.user_id = ls.teacher_id
+             WHERE ls.class_id IN (
+               SELECT s.current_class_id FROM public.sis_students s
+               WHERE s.user_id = $1 AND s.current_class_id IS NOT NULL
+             )
+             ORDER BY ls.section_title`,
+            [actor.sub]
+          )
         : tx.query(
             `SELECT ls.*, c.class_name, c.grade_level, u.full_name AS teacher_name
              FROM public.lms_course_sections ls
@@ -81,20 +73,21 @@ export class LmsAndLcmsService {
 
     const assignmentsPromise =
       actor.primary_role === "STUDENT"
-        ? studentOwnRow?.current_class_id
-          ? tx.query(
-              `SELECT a.*, ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
-                      c.class_name, u.full_name AS teacher_name, m.title AS material_title
-               FROM public.lms_assignments a
-               JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
-               JOIN public.sis_classes c ON c.class_id = ls.class_id
-               JOIN public.iam_users u ON u.user_id = ls.teacher_id
-               LEFT JOIN public.lcms_materials m ON m.material_id = a.material_id
-               WHERE ls.class_id = $1
-               ORDER BY a.is_homework_active DESC, a.due_at ASC`,
-              [studentOwnRow.current_class_id]
-            )
-          : Promise.resolve({ rows: [] as any[], rowCount: 0 })
+        ? tx.query(
+            `SELECT a.*, ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
+                    c.class_name, u.full_name AS teacher_name, m.title AS material_title
+             FROM public.lms_assignments a
+             JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
+             JOIN public.sis_classes c ON c.class_id = ls.class_id
+             JOIN public.iam_users u ON u.user_id = ls.teacher_id
+             LEFT JOIN public.lcms_materials m ON m.material_id = a.material_id
+             WHERE ls.class_id IN (
+               SELECT s.current_class_id FROM public.sis_students s
+               WHERE s.user_id = $1 AND s.current_class_id IS NOT NULL
+             )
+             ORDER BY a.is_homework_active DESC, a.due_at ASC`,
+            [actor.sub]
+          )
         : tx.query(
             `SELECT a.*, ls.section_title, ls.subject_code, ls.class_id, ls.teacher_id,
                     c.class_name, u.full_name AS teacher_name, m.title AS material_title,
@@ -110,20 +103,18 @@ export class LmsAndLcmsService {
 
     const submissionsPromise =
       actor.primary_role === "STUDENT"
-        ? studentOwnRow?.student_id
-          ? tx.query(
-              `SELECT sub.*, s.full_name AS student_name, s.moet_student_code,
-                      a.title AS assignment_title, ls.class_id, ls.subject_code, c.class_name
-               FROM public.lms_submissions sub
-               JOIN public.sis_students s ON s.student_id = sub.student_id
-               JOIN public.lms_assignments a ON a.assignment_id = sub.assignment_id
-               JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
-               JOIN public.sis_classes c ON c.class_id = ls.class_id
-               WHERE sub.student_id = $1
-               ORDER BY sub.submitted_at DESC`,
-              [studentOwnRow.student_id]
-            )
-          : Promise.resolve({ rows: [] as any[], rowCount: 0 })
+        ? tx.query(
+            `SELECT sub.*, s.full_name AS student_name, s.moet_student_code,
+                    a.title AS assignment_title, ls.class_id, ls.subject_code, c.class_name
+             FROM public.lms_submissions sub
+             JOIN public.sis_students s ON s.student_id = sub.student_id
+             JOIN public.lms_assignments a ON a.assignment_id = sub.assignment_id
+             JOIN public.lms_course_sections ls ON ls.section_id = a.section_id
+             JOIN public.sis_classes c ON c.class_id = ls.class_id
+             WHERE s.user_id = $1
+             ORDER BY sub.submitted_at DESC`,
+            [actor.sub]
+          )
         : actor.primary_role === "PARENT"
           ? tx.query(
               `SELECT sub.*, s.full_name AS student_name, s.moet_student_code,

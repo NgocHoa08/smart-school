@@ -81,37 +81,37 @@ export class ElectronicGradebookService {
       };
     }
 
-    const entries = await tx.query(
-      `SELECT g.*, s.full_name AS student_name, s.moet_student_code, c.class_name
-       FROM public.gb_score_entries g
-       JOIN public.sis_students s ON s.student_id = g.student_id
-       JOIN public.sis_classes c ON c.class_id = g.class_id
-       WHERE s.lifecycle_status = 'ACTIVE'
-         AND ($1::uuid IS NULL OR g.class_id = $1)
-         AND ($2::varchar IS NULL OR g.subject_code = $2)
-       ORDER BY s.moet_student_code, g.subject_code`,
-      [classId || null, subjectCode || null]
-    );
-
-    const proposals = await tx.query(
-      `SELECT p.*, s.full_name AS student_name, s.moet_student_code,
-              COALESCE(e.title, la.title, 'Bài đánh giá trực tuyến') AS exam_title
-       FROM public.gb_proposed_scores p
-       JOIN public.sis_students s ON s.student_id = p.student_id
-       LEFT JOIN public.exam_sessions e ON e.exam_id = p.exam_id
-       LEFT JOIN public.lms_assignments la ON la.assignment_id = p.exam_id
-       ORDER BY p.submitted_at DESC`
-    );
-
-    const unlockRequests = await tx.query(
-      `SELECT u.*, s.full_name AS student_name, g.subject_code, g.class_id, c.class_name, usr.full_name AS requester_name
-       FROM public.gb_unlock_requests u
-       JOIN public.gb_score_entries g ON g.entry_id = u.entry_id
-       JOIN public.sis_students s ON s.student_id = g.student_id
-       JOIN public.sis_classes c ON c.class_id = g.class_id
-       JOIN public.iam_users usr ON usr.user_id = u.requested_by
-       ORDER BY u.created_at DESC`
-    );
+    const [entries, proposals, unlockRequests] = await Promise.all([
+      tx.query(
+        `SELECT g.*, s.full_name AS student_name, s.moet_student_code, c.class_name
+         FROM public.gb_score_entries g
+         JOIN public.sis_students s ON s.student_id = g.student_id
+         JOIN public.sis_classes c ON c.class_id = g.class_id
+         WHERE s.lifecycle_status = 'ACTIVE'
+           AND ($1::uuid IS NULL OR g.class_id = $1)
+           AND ($2::varchar IS NULL OR g.subject_code = $2)
+         ORDER BY s.moet_student_code, g.subject_code`,
+        [classId || null, subjectCode || null]
+      ),
+      tx.query(
+        `SELECT p.*, s.full_name AS student_name, s.moet_student_code,
+                COALESCE(e.title, la.title, 'Bài đánh giá trực tuyến') AS exam_title
+         FROM public.gb_proposed_scores p
+         JOIN public.sis_students s ON s.student_id = p.student_id
+         LEFT JOIN public.exam_sessions e ON e.exam_id = p.exam_id
+         LEFT JOIN public.lms_assignments la ON la.assignment_id = p.exam_id
+         ORDER BY p.submitted_at DESC`
+      ),
+      tx.query(
+        `SELECT u.*, s.full_name AS student_name, g.subject_code, g.class_id, c.class_name, usr.full_name AS requester_name
+         FROM public.gb_unlock_requests u
+         JOIN public.gb_score_entries g ON g.entry_id = u.entry_id
+         JOIN public.sis_students s ON s.student_id = g.student_id
+         JOIN public.sis_classes c ON c.class_id = g.class_id
+         JOIN public.iam_users usr ON usr.user_id = u.requested_by
+         ORDER BY u.created_at DESC`
+      ),
+    ]);
 
     return {
       entries: entries.rows,

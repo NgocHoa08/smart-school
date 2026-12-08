@@ -55,17 +55,18 @@ export class ExamAndSmartClassroomService {
   ) {
     if (["PRINCIPAL", "VICE_PRINCIPAL"].includes(actor.primary_role)) return;
 
-    const clsCheck = await tx.query<{ homeroom_teacher_id: string | null }>(
-      `SELECT homeroom_teacher_id FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
-      [classId]
-    );
-    if (actor.primary_role === "HOMEROOM_TEACHER" && clsCheck.rows[0]?.homeroom_teacher_id === actor.sub) {
-      // GVCN được phép giao/quản lý đề cho lớp chủ nhiệm nếu môn đó chưa phân công GV khác hoặc chính GVCN dạy
-      const otherAssigned = await tx.query<{ teacher_id: string }>(
+    const [clsCheck, otherAssigned] = await Promise.all([
+      tx.query<{ homeroom_teacher_id: string | null }>(
+        `SELECT homeroom_teacher_id FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+        [classId]
+      ),
+      tx.query<{ teacher_id: string }>(
         `SELECT teacher_id FROM public.sis_teaching_assignments
          WHERE class_id = $1 AND subject_code = $2 AND active = true LIMIT 1`,
         [classId, subjectCode]
-      );
+      ),
+    ]);
+    if (actor.primary_role === "HOMEROOM_TEACHER" && clsCheck.rows[0]?.homeroom_teacher_id === actor.sub) {
       if (!otherAssigned.rows[0] || otherAssigned.rows[0].teacher_id === actor.sub) {
         return;
       }
@@ -400,45 +401,46 @@ export class ExamAndSmartClassroomService {
     await this.assertCanManageExamClassSubject(tx, actor, cur.class_id, cur.subject_code);
 
     const dueAtIso = params.dueAt ? new Date(params.dueAt).toISOString() : null;
-    const updated = await tx.query(
-      `UPDATE public.exam_sessions
-       SET status = $2::varchar,
-           assigned_by_user_id = CASE
-             WHEN $2::text = 'OPEN' THEN $3::uuid
-             ELSE COALESCE(assigned_by_user_id, $3::uuid)
-           END,
-           assigned_at = CASE
-             WHEN $2::text = 'OPEN' THEN now()
-             WHEN $2::text = 'SEALED' THEN NULL
-             ELSE assigned_at
-           END,
-           due_at = COALESCE($4::timestamptz, due_at, now() + interval '7 days')
-       WHERE exam_id = $1::uuid
-       RETURNING *`,
-      [examId, nextStatus, actor.sub, dueAtIso]
-    );
-
-    await wormAuditService.append(tx, {
-      schoolId: actor.school_id,
-      actorUserId: actor.sub,
-      actorRole: actor.primary_role,
-      actionCode:
-        nextStatus === "OPEN"
-          ? "EXAM_ASSIGNED_TO_STUDENTS"
-          : nextStatus === "SEALED"
-            ? "EXAM_UNASSIGNED_SEALED"
-            : "EXAM_CLOSED_SUBMISSIONS",
-      targetEntity: "exam_sessions",
-      targetId: examId,
-      beforeState: { status: cur.status },
-      afterState: { status: nextStatus, className: cur.class_name },
-      reason:
-        nextStatus === "OPEN"
-          ? `${actor.full_name} giao bài kiểm tra "${cur.title}" cho học sinh lớp ${cur.class_name}`
-          : nextStatus === "SEALED"
-            ? `${actor.full_name} thu hồi / tạm ẩn bài kiểm tra "${cur.title}" khỏi danh sách học sinh`
-            : `${actor.full_name} khóa nhận bài nộp cho bài kiểm tra "${cur.title}"`,
-    });
+    const [updated] = await Promise.all([
+      tx.query(
+        `UPDATE public.exam_sessions
+         SET status = $2::varchar,
+             assigned_by_user_id = CASE
+               WHEN $2::text = 'OPEN' THEN $3::uuid
+               ELSE COALESCE(assigned_by_user_id, $3::uuid)
+             END,
+             assigned_at = CASE
+               WHEN $2::text = 'OPEN' THEN now()
+               WHEN $2::text = 'SEALED' THEN NULL
+               ELSE assigned_at
+             END,
+             due_at = COALESCE($4::timestamptz, due_at, now() + interval '7 days')
+         WHERE exam_id = $1::uuid
+         RETURNING *`,
+        [examId, nextStatus, actor.sub, dueAtIso]
+      ),
+      wormAuditService.append(tx, {
+        schoolId: actor.school_id,
+        actorUserId: actor.sub,
+        actorRole: actor.primary_role,
+        actionCode:
+          nextStatus === "OPEN"
+            ? "EXAM_ASSIGNED_TO_STUDENTS"
+            : nextStatus === "SEALED"
+              ? "EXAM_UNASSIGNED_SEALED"
+              : "EXAM_CLOSED_SUBMISSIONS",
+        targetEntity: "exam_sessions",
+        targetId: examId,
+        beforeState: { status: cur.status },
+        afterState: { status: nextStatus, className: cur.class_name },
+        reason:
+          nextStatus === "OPEN"
+            ? `${actor.full_name} giao bài kiểm tra "${cur.title}" cho học sinh lớp ${cur.class_name}`
+            : nextStatus === "SEALED"
+              ? `${actor.full_name} thu hồi / tạm ẩn bài kiểm tra "${cur.title}" khỏi danh sách học sinh`
+              : `${actor.full_name} khóa nhận bài nộp cho bài kiểm tra "${cur.title}"`,
+      }),
+    ]);
 
     return {
       ...updated.rows[0],
@@ -463,7 +465,15 @@ export class ExamAndSmartClassroomService {
       throw new Error("RBAC_DENIED (M4.3): Vai trò hiện tại không có quyền nộp bài kiểm tra trực tuyến.");
     }
 
-    const examRes = await tx.query(`SELECT * FROM public.exam_sessions WHERE exam_id = $1`, [examId]);
+    const [examRes, ownStu] = await Promise.all([
+      tx.query(`SELECT * FROM public.exam_sessions WHERE exam_id = $1`, [examId]),
+      actor.primary_role === "STUDENT"
+        ? tx.query<{ student_id: string; current_class_id: string | null }>(
+            `SELECT student_id, current_class_id FROM public.sis_students WHERE user_id = $1 LIMIT 1`,
+            [actor.sub]
+          )
+        : Promise.resolve({ rows: [] as Array<{ student_id: string; current_class_id: string | null }>, rowCount: 0 }),
+    ]);
     const exam = examRes.rows[0];
     if (!exam) throw new Error("Không tìm thấy bài kiểm tra trực tuyến.");
     if (exam.status !== "OPEN") {
@@ -476,10 +486,6 @@ export class ExamAndSmartClassroomService {
 
     let effectiveStudentId = studentId;
     if (actor.primary_role === "STUDENT") {
-      const ownStu = await tx.query<{ student_id: string; current_class_id: string | null }>(
-        `SELECT student_id, current_class_id FROM public.sis_students WHERE user_id = $1 LIMIT 1`,
-        [actor.sub]
-      );
       if (!ownStu.rows[0]?.student_id) {
         throw new Error("Không tìm thấy hồ sơ học sinh gắn với tài khoản đang đăng nhập.");
       }

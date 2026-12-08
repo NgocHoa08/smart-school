@@ -38,6 +38,10 @@ const PROTECTED_ROUTE_ROLES: Array<{ prefix: string; roles: string[] }> = [
     prefix: "/integration/",
     roles: ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"],
   },
+  {
+    prefix: "/identity/people",
+    roles: ["SCHOOL_ADMIN", "PRINCIPAL"],
+  },
 ];
 
 /**
@@ -189,13 +193,22 @@ export const rbacAbacEngine = new RbacAbacPolicyEngine();
 
 export async function runInRequestTenant<T>(req: Request, fn: (tx: SqlClient, actor: AuthTokenPayload) => Promise<T>): Promise<T> {
   if (!req.auth) throw new Error("Missing authenticated context");
+  const jti = req.auth.jti;
+  const fastState = identityAndVneidService.isSessionActiveFast(jti);
+  if (fastState === "REVOKED") {
+    throw new Error("SESSION_REVOKED (M2.1): Phiên đăng nhập đã bị thu hồi khẩn cấp!");
+  }
   return withTenantRls(req.auth.school_id, async (tx) => {
-    const sess = await tx.query<{ revoked: boolean }>(
-      `SELECT revoked FROM public.iam_sessions WHERE jti = $1`,
-      [req.auth!.jti]
-    );
-    if (sess.rows[0]?.revoked) {
-      throw new Error("SESSION_REVOKED (M2.1): Phiên đăng nhập đã bị thu hồi khẩn cấp!");
+    if (fastState !== "ACTIVE") {
+      const sess = await tx.query<{ revoked: boolean }>(
+        `SELECT revoked FROM public.iam_sessions WHERE jti = $1`,
+        [jti]
+      );
+      if (sess.rows[0]?.revoked) {
+        identityAndVneidService.evictUserCache(undefined, jti);
+        throw new Error("SESSION_REVOKED (M2.1): Phiên đăng nhập đã bị thu hồi khẩn cấp!");
+      }
+      identityAndVneidService.markSessionActive(jti, req.auth!.sub);
     }
     return fn(tx, req.auth!);
   });

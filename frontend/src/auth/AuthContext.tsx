@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { api } from "../api/client";
 
@@ -82,51 +82,82 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [vneidVerified, setVneidVerified] = useState(false);
   const [databaseMode, setDatabaseMode] = useState("CLOUD_SUPABASE_EDGE_RLS");
   const [loading, setLoading] = useState(true);
+  const inflightSyncRef = useRef<Promise<AuthenticatedSchoolProfile | null> | null>(null);
+  const syncedTokenKeyRef = useRef<string | null>(null);
+  const syncedProfileRef = useRef<AuthenticatedSchoolProfile | null>(null);
 
   /**
    * Chuẩn bảo mật Supabase 2026:
    * 1. Xác thực chữ ký JWT bất đối xứng ES256 cục bộ bằng WebCrypto + JWKS qua supabase.auth.getClaims()
    * 2. Đồng bộ hồ sơ RBAC/ABAC chuẩn từ máy chủ (/auth/me) — tuyệt đối KHÔNG tin user_metadata!
    */
-  const syncVerifiedIdentity = useCallback(async (): Promise<AuthenticatedSchoolProfile | null> => {
-    try {
-      const { data, error } = await supabase.auth.getClaims();
-      if (error || !data?.claims?.sub) {
+  const syncVerifiedIdentity = useCallback(async (force = false): Promise<AuthenticatedSchoolProfile | null> => {
+    if (!force && inflightSyncRef.current) {
+      return inflightSyncRef.current;
+    }
+
+    const run = (async (): Promise<AuthenticatedSchoolProfile | null> => {
+      try {
+        const { data, error } = await supabase.auth.getClaims();
+        if (error || !data?.claims?.sub) {
+          api.setSession(null, null);
+          syncedTokenKeyRef.current = null;
+          syncedProfileRef.current = null;
+          setClaims(null);
+          setProfile(null);
+          setVneidVerified(false);
+          return null;
+        }
+
+        const verifiedClaims = data.claims as unknown as VerifiedJwtClaims;
+        setClaims(verifiedClaims);
+
+        const sessionKey = `${verifiedClaims.sub}:${verifiedClaims.session_id || ""}:${verifiedClaims.aal || ""}`;
+        if (!force && syncedTokenKeyRef.current === sessionKey && syncedProfileRef.current) {
+          return syncedProfileRef.current;
+        }
+
+        const me = await api.request<{
+          user: AuthenticatedSchoolProfile;
+          vneidVerified: boolean;
+          databaseMode: string;
+        }>("/auth/me");
+
+        api.setSession(null, me.user.school_id);
+        syncedTokenKeyRef.current = sessionKey;
+        syncedProfileRef.current = me.user;
+        setProfile(me.user);
+        setVneidVerified(Boolean(me.vneidVerified));
+        if (me.databaseMode) setDatabaseMode(me.databaseMode);
+        return me.user;
+      } catch {
         api.setSession(null, null);
+        syncedTokenKeyRef.current = null;
+        syncedProfileRef.current = null;
         setClaims(null);
         setProfile(null);
         setVneidVerified(false);
         return null;
       }
+    })();
 
-      const verifiedClaims = data.claims as unknown as VerifiedJwtClaims;
-      setClaims(verifiedClaims);
-
-      const me = await api.request<{
-        user: AuthenticatedSchoolProfile;
-        vneidVerified: boolean;
-        databaseMode: string;
-      }>("/auth/me");
-
-      api.setSession(null, me.user.school_id);
-      setProfile(me.user);
-      setVneidVerified(Boolean(me.vneidVerified));
-      if (me.databaseMode) setDatabaseMode(me.databaseMode);
-      return me.user;
-    } catch {
-      api.setSession(null, null);
-      setClaims(null);
-      setProfile(null);
-      setVneidVerified(false);
-      return null;
+    inflightSyncRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (inflightSyncRef.current === run) {
+        inflightSyncRef.current = null;
+      }
     }
   }, []);
+
+  const refreshProfile = useCallback(() => syncVerifiedIdentity(true), [syncVerifiedIdentity]);
 
   useEffect(() => {
     let mounted = true;
 
     (async () => {
-      await syncVerifiedIdentity();
+      await syncVerifiedIdentity(false);
       if (mounted) setLoading(false);
     })();
 
@@ -135,15 +166,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         api.setSession(null, null);
+        syncedTokenKeyRef.current = null;
+        syncedProfileRef.current = null;
         setClaims(null);
         setProfile(null);
         setVneidVerified(false);
         setLoading(false);
         return;
       }
+      if (event === "INITIAL_SESSION") {
+        return;
+      }
       // Tránh gọi bất đồng bộ khóa luồng callback nội bộ của GoTrue; chạy tách vi tác vụ an toàn
       queueMicrotask(() => {
-        syncVerifiedIdentity().finally(() => {
+        syncVerifiedIdentity(false).finally(() => {
           if (mounted) setLoading(false);
         });
       });
@@ -235,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUp,
         signInWithMagicLink,
         signOut,
-        refreshProfile: syncVerifiedIdentity,
+        refreshProfile,
       }}
     >
       {children}

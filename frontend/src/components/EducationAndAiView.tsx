@@ -879,7 +879,7 @@ export function EducationSmartClassroomPanel({
       setNewExamTitle("");
       setShowCreateExamForm(false);
       setSelectedExamId(created.exam_id);
-      await onRefresh();
+      void onRefresh();
     } catch (err: any) {
       notify(err.message, true);
     } finally {
@@ -898,13 +898,44 @@ export function EducationSmartClassroomPanel({
       );
       return;
     }
+
+    // Tính điểm tức thời (0ms) ngay trên trình duyệt để học sinh nhận phản hồi không phải chờ mạng
+    let totalPts = 0;
+    let maxPts = 0;
+    for (const q of qList) {
+      const pts = Number(q.points) || 0;
+      maxPts += pts;
+      if (Number(selected[q.id]) === Number(q.correctIndex)) {
+        totalPts += pts;
+      }
+    }
+    const normScore = maxPts > 0 && Math.abs(maxPts - 10) > 0.01 ? (totalPts / maxPts) * 10 : totalPts;
+    const previewScore = Math.round(normScore * 100) / 100;
+    const hadPrevOpt = optimisticStudentAttempts[examObj.exam_id];
+
+    setOptimisticStudentAttempts((prev) => ({
+      ...prev,
+      [examObj.exam_id]: {
+        exam_id: examObj.exam_id,
+        answers_json: selected,
+        auto_score: previewScore,
+        status: "SUBMITTED",
+        last_autosaved_at: new Date().toISOString(),
+      },
+    }));
+    notify(
+      `Em đã nộp bài kiểm tra thành công! Điểm đạt được: ${previewScore} / 10 điểm (đang đồng bộ kết quả về giáo viên giao bài...).`
+    );
+
+    const capturedBlur = tabBlurCount;
+    setTabBlurCount(0);
     setSubmittingExamId(examObj.exam_id);
     try {
       const res = await api.request(`/exams/${examObj.exam_id}/submit`, {
         method: "POST",
         body: JSON.stringify({
           selectedIndices: selected,
-          tabBlurCount,
+          tabBlurCount: capturedBlur,
         }),
       });
       setOptimisticStudentAttempts((prev) => ({
@@ -914,9 +945,14 @@ export function EducationSmartClassroomPanel({
       notify(
         `Em đã nộp bài kiểm tra thành công! Điểm đạt được: ${res.attempt?.auto_score} / 10 điểm (đã gửi kết quả về giáo viên giao bài chờ duyệt vào sổ điểm).`
       );
-      setTabBlurCount(0);
       void onRefresh();
     } catch (err: any) {
+      setOptimisticStudentAttempts((prev) => {
+        const next = { ...prev };
+        if (hadPrevOpt) next[examObj.exam_id] = hadPrevOpt;
+        else delete next[examObj.exam_id];
+        return next;
+      });
       notify(err.message, true);
     } finally {
       setSubmittingExamId(null);

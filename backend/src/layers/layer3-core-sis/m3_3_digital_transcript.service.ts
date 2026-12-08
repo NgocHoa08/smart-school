@@ -21,9 +21,9 @@ export class DigitalTranscriptService {
       );
     }
 
-    const pkgRes =
+    const pkgPromise =
       actor?.primary_role === "STUDENT"
-        ? await tx.query(
+        ? tx.query(
             `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
              FROM public.transcript_packages t
              JOIN public.sis_students s ON s.student_id = t.student_id
@@ -33,7 +33,7 @@ export class DigitalTranscriptService {
             [actor.sub]
           )
         : actor?.primary_role === "PARENT"
-          ? await tx.query(
+          ? tx.query(
               `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
                FROM public.sis_guardian_links gl
                JOIN public.sis_students s ON s.student_id = gl.student_id
@@ -43,7 +43,7 @@ export class DigitalTranscriptService {
                ORDER BY s.moet_student_code ASC, t.version_no DESC`,
               [actor.sub]
             )
-          : await tx.query(
+          : tx.query(
               `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
                FROM public.transcript_packages t
                JOIN public.sis_students s ON s.student_id = t.student_id
@@ -51,12 +51,15 @@ export class DigitalTranscriptService {
                ORDER BY s.moet_student_code ASC, t.version_no DESC`
             );
 
-    const sigRes = await tx.query(
-      `SELECT sig.*, u.full_name AS signer_name
-       FROM public.transcript_signatures sig
-       JOIN public.iam_users u ON u.user_id = sig.signer_user_id
-       ORDER BY sig.step_order ASC, sig.signed_at ASC`
-    );
+    const [pkgRes, sigRes] = await Promise.all([
+      pkgPromise,
+      tx.query(
+        `SELECT sig.*, u.full_name AS signer_name
+         FROM public.transcript_signatures sig
+         JOIN public.iam_users u ON u.user_id = sig.signer_user_id
+         ORDER BY sig.step_order ASC, sig.signed_at ASC`
+      ),
+    ]);
 
     const sigsByTranscript = new Map<string, any[]>();
     for (const s of sigRes.rows) {

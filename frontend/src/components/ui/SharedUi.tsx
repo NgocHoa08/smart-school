@@ -145,13 +145,53 @@ export function SegmentedTabs<T extends string>({
   active: T;
   onChange: (next: T) => void;
 }) {
+  const TAB_ACCENTS = [
+    {
+      inactive: "bg-[#E0F2FE] text-[#0C4A6E] border-[#38BDF8] hover:bg-[#BAE6FD] hover:border-[#0284C7]",
+      active: "bg-[#0284C7] text-white border-[#075985] shadow-md ring-2 ring-[#7DD3FC]",
+      badgeInactive: "bg-[#0284C7] text-white",
+      badgeActive: "bg-white text-[#075985]",
+    },
+    {
+      inactive: "bg-[#EEF2FF] text-[#312E81] border-[#818CF8] hover:bg-[#E0E7FF] hover:border-[#4F46E5]",
+      active: "bg-[#4F46E5] text-white border-[#312E81] shadow-md ring-2 ring-[#A5B4FC]",
+      badgeInactive: "bg-[#4F46E5] text-white",
+      badgeActive: "bg-white text-[#312E81]",
+    },
+    {
+      inactive: "bg-[#D1FAE5] text-[#064E3B] border-[#34D399] hover:bg-[#A7F3D0] hover:border-[#059669]",
+      active: "bg-[#059669] text-white border-[#064E3B] shadow-md ring-2 ring-[#6EE7B7]",
+      badgeInactive: "bg-[#059669] text-white",
+      badgeActive: "bg-white text-[#064E3B]",
+    },
+    {
+      inactive: "bg-[#FEF3C7] text-[#78350F] border-[#FBBF24] hover:bg-[#FDE68A] hover:border-[#D97706]",
+      active: "bg-[#D97706] text-white border-[#78350F] shadow-md ring-2 ring-[#FCD34D]",
+      badgeInactive: "bg-[#D97706] text-white",
+      badgeActive: "bg-white text-[#78350F]",
+    },
+    {
+      inactive: "bg-[#F3E8FF] text-[#4C1D95] border-[#A78BFA] hover:bg-[#E9D5FF] hover:border-[#7C3AED]",
+      active: "bg-[#7C3AED] text-white border-[#4C1D95] shadow-md ring-2 ring-[#C4B5FD]",
+      badgeInactive: "bg-[#7C3AED] text-white",
+      badgeActive: "bg-white text-[#4C1D95]",
+    },
+    {
+      inactive: "bg-[#CCFBF1] text-[#134E4A] border-[#2DD4BF] hover:bg-[#99F6E4] hover:border-[#0D9488]",
+      active: "bg-[#0D9488] text-white border-[#134E4A] shadow-md ring-2 ring-[#5EEAD4]",
+      badgeInactive: "bg-[#0D9488] text-white",
+      badgeActive: "bg-white text-[#134E4A]",
+    },
+  ];
+
   return (
     <div
       role="tablist"
-      className="inline-flex flex-wrap items-center gap-2 p-2 rounded-xl bg-[#E6F3FE] border-2 border-[#93C5FD] shadow-xs mb-6"
+      className="inline-flex flex-wrap items-center gap-2.5 p-2.5 rounded-2xl bg-white border-2 border-[#93C5FD] shadow-xs mb-6"
     >
-      {tabs.map((t) => {
+      {tabs.map((t, idx) => {
         const isSelected = active === t.id;
+        const pal = TAB_ACCENTS[idx % TAB_ACCENTS.length];
         return (
           <button
             key={t.id}
@@ -159,19 +199,15 @@ export function SegmentedTabs<T extends string>({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onChange(t.id)}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold border-2 transition-all cursor-pointer ${
-              isSelected
-                ? "bg-[#2584DB] text-white border-[#1B70C0] shadow-sm"
-                : "bg-white text-slate-800 border-slate-300 hover:bg-[#F0F9FF] hover:text-[#0369A1] hover:border-[#3898EC]"
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border-2 transition-all cursor-pointer ${
+              isSelected ? pal.active : pal.inactive
             }`}
           >
             <span>{t.label}</span>
             {t.badge !== undefined && Number(t.badge) > 0 && (
               <span
                 className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono leading-none ${
-                  isSelected
-                    ? "bg-white text-[#0369A1]"
-                    : "bg-[#E0F2FE] text-[#0369A1] border border-[#7DD3FC]"
+                  isSelected ? pal.badgeActive : pal.badgeInactive
                 }`}
               >
                 {t.badge}

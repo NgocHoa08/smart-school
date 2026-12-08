@@ -43,4 +43,10 @@ app.use(async (_req, _res, next) => {
 
 app.use(["/api/v1", "/v1"], apiRouter);
 
+if (!process.env.VERCEL) {
+  app.get("/", (_req, res) => {
+    res.redirect("http://localhost:5173/");
+  });
+}
+
 export default app;

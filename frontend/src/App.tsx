@@ -51,7 +51,7 @@ const PORTAL_ROUTES: PortalRouteDef[] = [
   {
     path: "/sis-transcript",
     title: "Học vụ & Học bạ số",
-    subtitle: "Hồ sơ gốc, thời khóa biểu, sổ điểm & ký số",
+    subtitle: "Quản lý lớp học, tài sản lớp, hồ sơ & sổ điểm",
     group: "ACADEMIC",
     icon: GraduationCap,
     allowedRoles: [
@@ -301,6 +301,7 @@ function AuthenticatedWorkspaceShell() {
       "HOMEROOM_TEACHER",
       "SUBJECT_TEACHER",
       "HEAD_OF_DEPT",
+      "ASSET_MANAGER",
       "STUDENT",
       "PARENT",
     ].includes(role);

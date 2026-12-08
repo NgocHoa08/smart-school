@@ -15,6 +15,7 @@ import {
 import { ClassTimetableView } from "./ClassTimetableView";
 import { GmailFeedbackPortalPanel } from "./GmailFeedbackView";
 import { PeopleDirectoryAdminPanel } from "./PeopleDirectoryAdminPanel";
+import { ClassManagementPanel } from "./ClassManagementPanel";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -989,6 +990,16 @@ export function ParentFinanceHealthPanel({
                   )}
                 </div>
               </SectionCard>
+            </div>
+          )}
+
+          {canViewAssets && (sisData?.classes || []).length > 0 && (
+            <div className="lg:col-span-12">
+              <ClassManagementPanel
+                sisData={sisData}
+                onRefresh={onRefresh}
+                notify={notify}
+              />
             </div>
           )}
         </div>

@@ -218,6 +218,8 @@ apiRouter.get(
         "HOMEROOM_TEACHER",
         "SUBJECT_TEACHER",
         "HEAD_OF_DEPT",
+        "ASSET_MANAGER",
+        "SCHOOL_ADMIN",
         "STUDENT",
         "PARENT",
       ].includes(role);
@@ -519,6 +521,33 @@ apiRouter.delete(
   "/sis/timetable/:slotId",
   handle(async (req) =>
     runInRequestTenant(req, (tx, actor) => coreSisService.deleteTimetableSlot(tx, actor, String(req.params.slotId)))
+  )
+);
+
+apiRouter.post(
+  "/sis/classes/:classId/assets",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      coreSisService.createClassAsset(tx, actor, String(req.params.classId), req.body || {})
+    )
+  )
+);
+
+apiRouter.put(
+  "/sis/class-assets/:assetItemId",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      coreSisService.updateClassAsset(tx, actor, String(req.params.assetItemId), req.body || {})
+    )
+  )
+);
+
+apiRouter.delete(
+  "/sis/class-assets/:assetItemId",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      coreSisService.deleteClassAsset(tx, actor, String(req.params.assetItemId))
+    )
   )
 );
 

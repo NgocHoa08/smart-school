@@ -33,6 +33,7 @@ import {
   StatusBadge,
 } from "./ui/SharedUi";
 import { ClassTimetableView } from "./ClassTimetableView";
+import { ClassManagementPanel } from "./ClassManagementPanel";
 import { GmailFeedbackPortalPanel } from "./GmailFeedbackView";
 
 const SUBJECT_NAMES: Record<string, string> = {
@@ -2339,7 +2340,7 @@ export function SchoolStudentsDirectorySection({
   );
 }
 
-type ExecutiveSubTab = "OVERVIEW" | "TEACHERS" | "STUDENTS" | "MAIL_FEEDBACK";
+type ExecutiveSubTab = "OVERVIEW" | "CLASSES" | "TEACHERS" | "STUDENTS" | "MAIL_FEEDBACK";
 
 export function ExecutivePortalPanel({
   biData,
@@ -2554,6 +2555,7 @@ export function ExecutivePortalPanel({
         onChange={setExecTab}
         tabs={[
           { id: "OVERVIEW", label: "Tổng quan & Phê duyệt", badge: totalPendingActions },
+          { id: "CLASSES", label: `Quản lý lớp học (${(sisData?.classes || []).length})` },
           { id: "TEACHERS", label: `Danh sách Giáo viên (${staffCount})` },
           { id: "STUDENTS", label: `Danh sách Học sinh (${studentCount})` },
           {
@@ -2565,6 +2567,15 @@ export function ExecutivePortalPanel({
           },
         ]}
       />
+
+      {execTab === "CLASSES" && (
+        <ClassManagementPanel
+          sisData={sisData}
+          gradebookData={gradebookData}
+          onRefresh={onRefresh}
+          notify={notify}
+        />
+      )}
 
       {execTab === "MAIL_FEEDBACK" && (
         <GmailFeedbackPortalPanel
@@ -2596,7 +2607,7 @@ export function ExecutivePortalPanel({
 
       {execTab === "OVERVIEW" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <button
               type="button"
               data-card-btn="true"
@@ -2613,6 +2624,27 @@ export function ExecutivePortalPanel({
               </div>
               <div className="mt-2.5 inline-flex items-center px-3 py-1 rounded-lg bg-[#E0F2FE] border border-[#3898EC] text-xs font-bold text-[#0369A1] group-hover:bg-[#2584DB] group-hover:text-white transition-colors">
                 Xem danh sách giáo viên & phân công dạy →
+              </div>
+            </button>
+
+            <button
+              type="button"
+              data-card-btn="true"
+              onClick={() => setExecTab("CLASSES")}
+              className="text-left bg-white hover:bg-[#F5FAFF] border border-[#93C5FD] hover:border-[#2584DB] rounded-xl p-4 transition-colors cursor-pointer group shadow-2xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">Quản lý Lớp học &amp; Tài sản lớp</span>
+                <Briefcase className="w-4 h-4 text-[#2584DB]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold font-mono text-[#0284C7]">{(sisData?.classes || []).length}</span>
+                <span className="text-xs text-slate-500">
+                  lớp · {(sisData?.classAssets || []).length} hạng mục tài sản
+                </span>
+              </div>
+              <div className="mt-2.5 inline-flex items-center px-3 py-1 rounded-lg bg-[#E0F2FE] border border-[#3898EC] text-xs font-bold text-[#0369A1] group-hover:bg-[#2584DB] group-hover:text-white transition-colors">
+                Bấm vào từng lớp xem HS &amp; Tivi, Quạt, Bàn ghế →
               </div>
             </button>
 
@@ -3226,7 +3258,7 @@ export function ExecutivePortalPanel({
   );
 }
 
-type AcademicSubTab = "GRADEBOOK" | "TIMETABLE" | "TRANSCRIPTS" | "ROSTER" | "TEACHERS";
+type AcademicSubTab = "CLASSES" | "GRADEBOOK" | "TIMETABLE" | "TRANSCRIPTS" | "ROSTER" | "TEACHERS";
 
 interface EditingScoreDraft {
   tx1: string;
@@ -3318,6 +3350,7 @@ export function SisGradebookTranscriptPanel({
       return [{ id: "TRANSCRIPTS" as AcademicSubTab, label: "Đóng dấu Học bạ số", badge: openTranscriptsCount }];
     }
     const base: Array<{ id: AcademicSubTab; label: string; badge?: number }> = [
+      { id: "CLASSES", label: `Quản lý lớp học (${sisData?.classes?.length || 0})` },
       { id: "GRADEBOOK", label: "Sổ điểm môn học", badge: myPendingProposals.length },
       { id: "TIMETABLE", label: `Thời khóa biểu (${sisData?.timetable?.length || 0})` },
       { id: "TRANSCRIPTS", label: "Ký số Học bạ (4 bước)", badge: openTranscriptsCount },
@@ -4188,6 +4221,15 @@ export function SisGradebookTranscriptPanel({
             </div>
           )}
         </SectionCard>
+      )}
+
+      {!isClerkOnly && subTab === "CLASSES" && (
+        <ClassManagementPanel
+          sisData={sisData}
+          gradebookData={gradebookData}
+          onRefresh={onRefresh}
+          notify={notify}
+        />
       )}
 
       {!isClerkOnly && subTab === "TIMETABLE" && (

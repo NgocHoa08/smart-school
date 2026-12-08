@@ -131,11 +131,11 @@ export class CoreSisService {
                ORDER BY c.class_name, ts.day_of_week, ts.period_no`
             );
 
-    const [school, years, classes, students, staff, assignments, timetable] = await Promise.all([
+    const [school, years, classes, students, staff, assignments, timetable, classAssets] = await Promise.all([
       tx.query(`SELECT * FROM public.schools WHERE school_id = public.current_tenant_school_id()`),
       tx.query(`SELECT * FROM public.sis_academic_years ORDER BY year_name DESC`),
       tx.query(
-        `SELECT c.*, u.full_name AS homeroom_teacher_name,
+        `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
                 (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
          FROM public.sis_classes c
          LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
@@ -190,6 +190,15 @@ export class CoreSisService {
          ORDER BY c.class_name, ta.subject_code`
       ),
       timetablePromise,
+      isLearnerOrParent
+        ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
+        : tx.query(
+            `SELECT ca.*, c.class_name, u.full_name AS updated_by_name
+             FROM public.sis_class_assets ca
+             JOIN public.sis_classes c ON c.class_id = ca.class_id
+             LEFT JOIN public.iam_users u ON u.user_id = ca.updated_by
+             ORDER BY c.class_name ASC, ca.asset_category ASC, ca.asset_name ASC`
+          ),
     ]);
 
     return {
@@ -200,6 +209,7 @@ export class CoreSisService {
       staff: staff.rows,
       teachingAssignments: assignments.rows,
       timetable: timetable.rows,
+      classAssets: classAssets.rows,
     };
   }
 
@@ -1176,6 +1186,276 @@ export class CoreSisService {
     });
 
     return { removedSlotId: slotId };
+  }
+
+  private assertCanManageClassAssets(actor: AuthTokenPayload) {
+    const allowed = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "REGISTRAR",
+      "ASSET_MANAGER",
+      "SCHOOL_ADMIN",
+      "HOMEROOM_TEACHER",
+      "HEAD_OF_DEPT",
+      "SUBJECT_TEACHER",
+    ];
+    if (!allowed.includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED (M3.1/M3.4): Vai trò hiện tại không có quyền quản lý tài sản phòng học.");
+    }
+  }
+
+  private normalizeClassAssetCounts(params: {
+    quantity?: number;
+    goodQuantity?: number;
+    maintenanceQuantity?: number;
+    brokenQuantity?: number;
+    conditionStatus?: string;
+  }) {
+    const validStatuses = ["GOOD", "MAINTENANCE_NEEDED", "BROKEN"];
+    const total = Math.max(1, Math.min(500, Math.round(Number(params.quantity ?? 1) || 1)));
+    let maint = Math.max(0, Math.min(total, Math.round(Number(params.maintenanceQuantity ?? 0) || 0)));
+    let broken = Math.max(0, Math.min(total - maint, Math.round(Number(params.brokenQuantity ?? 0) || 0)));
+    let good =
+      params.goodQuantity !== undefined
+        ? Math.max(0, Math.min(total, Math.round(Number(params.goodQuantity) || 0)))
+        : Math.max(0, total - maint - broken);
+
+    if (good + maint + broken !== total) {
+      good = Math.max(0, total - maint - broken);
+    }
+
+    let status =
+      params.conditionStatus && validStatuses.includes(params.conditionStatus)
+        ? params.conditionStatus
+        : broken > 0
+          ? "BROKEN"
+          : maint > 0
+            ? "MAINTENANCE_NEEDED"
+            : "GOOD";
+
+    if (status === "GOOD" && (maint > 0 || broken > 0) && params.maintenanceQuantity === undefined && params.brokenQuantity === undefined) {
+      good = total;
+      maint = 0;
+      broken = 0;
+    } else if (status === "MAINTENANCE_NEEDED" && maint === 0 && broken === 0) {
+      maint = 1;
+      good = Math.max(0, total - 1);
+    } else if (status === "BROKEN" && broken === 0) {
+      broken = 1;
+      good = Math.max(0, total - maint - 1);
+    }
+
+    return {
+      quantity: total,
+      goodQuantity: good,
+      maintenanceQuantity: maint,
+      brokenQuantity: broken,
+      conditionStatus: status,
+    };
+  }
+
+  async createClassAsset(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    classId: string,
+    params: {
+      assetName: string;
+      assetCategory?: string;
+      assetCode?: string;
+      unit?: string;
+      quantity?: number;
+      goodQuantity?: number;
+      maintenanceQuantity?: number;
+      brokenQuantity?: number;
+      conditionStatus?: string;
+      note?: string;
+    }
+  ) {
+    this.assertCanManageClassAssets(actor);
+    const name = String(params.assetName || "").trim();
+    if (!name) throw new Error("Vui lòng nhập tên tài sản lớp học (VD: Tivi 65 inch, Quạt trần, Bộ bàn ghế...).");
+
+    const clsRes = await tx.query<{ class_id: string; class_name: string }>(
+      `SELECT class_id, class_name FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+      [classId]
+    );
+    const cls = clsRes.rows[0];
+    if (!cls) throw new Error("Không tìm thấy lớp học cần thêm tài sản.");
+
+    const validCategories = ["TV_DISPLAY", "FAN_AC", "DESK_CHAIR", "BOARD_PROJECTOR", "LIGHTING_ELECTRICAL", "OTHER"];
+    const category =
+      params.assetCategory && validCategories.includes(params.assetCategory) ? params.assetCategory : "OTHER";
+    const unit = String(params.unit || "Chiếc").trim().slice(0, 24) || "Chiếc";
+    const counts = this.normalizeClassAssetCounts(params);
+    const code =
+      String(params.assetCode || "").trim().slice(0, 48) ||
+      `TS-${cls.class_name.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}-${Math.floor(100 + Math.random() * 899)}`;
+    const note = params.note ? String(params.note).trim() || null : null;
+
+    const inserted = await tx.query(
+      `INSERT INTO public.sis_class_assets
+        (school_id, class_id, asset_code, asset_name, asset_category, unit,
+         quantity, good_quantity, maintenance_quantity, broken_quantity, condition_status, note, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+       RETURNING *`,
+      [
+        actor.school_id,
+        classId,
+        code,
+        name,
+        category,
+        unit,
+        counts.quantity,
+        counts.goodQuantity,
+        counts.maintenanceQuantity,
+        counts.brokenQuantity,
+        counts.conditionStatus,
+        note,
+        actor.sub,
+      ]
+    );
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "CLASS_ASSET_CREATED",
+      targetEntity: "sis_class_assets",
+      targetId: inserted.rows[0].asset_item_id,
+      afterState: { className: cls.class_name, assetName: name, quantity: counts.quantity, status: counts.conditionStatus },
+      reason: `Thêm tài sản lớp ${cls.class_name}: ${name} (${counts.quantity} ${unit})`,
+    });
+
+    return {
+      ...inserted.rows[0],
+      class_name: cls.class_name,
+      updated_by_name: actor.full_name,
+    };
+  }
+
+  async updateClassAsset(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    assetItemId: string,
+    params: {
+      assetName?: string;
+      assetCategory?: string;
+      assetCode?: string;
+      unit?: string;
+      quantity?: number;
+      goodQuantity?: number;
+      maintenanceQuantity?: number;
+      brokenQuantity?: number;
+      conditionStatus?: string;
+      note?: string;
+    }
+  ) {
+    this.assertCanManageClassAssets(actor);
+
+    const existing = await tx.query(
+      `SELECT ca.*, c.class_name
+       FROM public.sis_class_assets ca
+       JOIN public.sis_classes c ON c.class_id = ca.class_id
+       WHERE ca.asset_item_id = $1 LIMIT 1`,
+      [assetItemId]
+    );
+    const cur = existing.rows[0];
+    if (!cur) throw new Error("Không tìm thấy tài sản lớp học cần cập nhật.");
+
+    const validCategories = ["TV_DISPLAY", "FAN_AC", "DESK_CHAIR", "BOARD_PROJECTOR", "LIGHTING_ELECTRICAL", "OTHER"];
+    const nextName = params.assetName !== undefined ? String(params.assetName).trim() || cur.asset_name : cur.asset_name;
+    const nextCategory =
+      params.assetCategory && validCategories.includes(params.assetCategory) ? params.assetCategory : cur.asset_category;
+    const nextCode = params.assetCode !== undefined ? String(params.assetCode).trim().slice(0, 48) || cur.asset_code : cur.asset_code;
+    const nextUnit = params.unit !== undefined ? String(params.unit).trim().slice(0, 24) || cur.unit : cur.unit;
+    const nextNote = params.note !== undefined ? String(params.note).trim() || null : cur.note;
+
+    const counts = this.normalizeClassAssetCounts({
+      quantity: params.quantity ?? cur.quantity,
+      goodQuantity: params.goodQuantity,
+      maintenanceQuantity: params.maintenanceQuantity ?? (params.conditionStatus === "GOOD" ? 0 : cur.maintenance_quantity),
+      brokenQuantity: params.brokenQuantity ?? (params.conditionStatus === "GOOD" ? 0 : cur.broken_quantity),
+      conditionStatus: params.conditionStatus ?? cur.condition_status,
+    });
+
+    const updated = await tx.query(
+      `UPDATE public.sis_class_assets
+       SET asset_code = $2,
+           asset_name = $3,
+           asset_category = $4,
+           unit = $5,
+           quantity = $6,
+           good_quantity = $7,
+           maintenance_quantity = $8,
+           broken_quantity = $9,
+           condition_status = $10,
+           note = $11,
+           updated_by = $12,
+           updated_at = now()
+       WHERE asset_item_id = $1
+       RETURNING *`,
+      [
+        assetItemId,
+        nextCode,
+        nextName,
+        nextCategory,
+        nextUnit,
+        counts.quantity,
+        counts.goodQuantity,
+        counts.maintenanceQuantity,
+        counts.brokenQuantity,
+        counts.conditionStatus,
+        nextNote,
+        actor.sub,
+      ]
+    );
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "CLASS_ASSET_UPDATED",
+      targetEntity: "sis_class_assets",
+      targetId: assetItemId,
+      beforeState: { quantity: cur.quantity, status: cur.condition_status },
+      afterState: { quantity: counts.quantity, status: counts.conditionStatus, note: nextNote },
+      reason: `Cập nhật tài sản lớp ${cur.class_name}: ${nextName}`,
+    });
+
+    return {
+      ...updated.rows[0],
+      class_name: cur.class_name,
+      updated_by_name: actor.full_name,
+    };
+  }
+
+  async deleteClassAsset(tx: SqlClient, actor: AuthTokenPayload, assetItemId: string) {
+    this.assertCanManageClassAssets(actor);
+
+    const existing = await tx.query(
+      `SELECT ca.*, c.class_name
+       FROM public.sis_class_assets ca
+       JOIN public.sis_classes c ON c.class_id = ca.class_id
+       WHERE ca.asset_item_id = $1 LIMIT 1`,
+      [assetItemId]
+    );
+    const cur = existing.rows[0];
+    if (!cur) throw new Error("Không tìm thấy tài sản lớp học cần xóa.");
+
+    await tx.query(`DELETE FROM public.sis_class_assets WHERE asset_item_id = $1`, [assetItemId]);
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "CLASS_ASSET_DELETED",
+      targetEntity: "sis_class_assets",
+      targetId: assetItemId,
+      beforeState: { className: cur.class_name, assetName: cur.asset_name, quantity: cur.quantity },
+      reason: `Xóa tài sản lớp ${cur.class_name}: ${cur.asset_name}`,
+    });
+
+    return { removedAssetItemId: assetItemId };
   }
 }
 

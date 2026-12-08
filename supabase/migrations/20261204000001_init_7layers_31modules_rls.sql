@@ -510,6 +510,28 @@ CREATE TABLE IF NOT EXISTS public.asset_maintenance_tickets (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.sis_class_assets (
+  asset_item_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL REFERENCES public.schools(school_id) ON DELETE CASCADE,
+  class_id uuid NOT NULL REFERENCES public.sis_classes(class_id) ON DELETE CASCADE,
+  asset_code varchar(48),
+  asset_name text NOT NULL,
+  asset_category varchar(32) NOT NULL DEFAULT 'OTHER' CHECK (
+    asset_category IN ('TV_DISPLAY', 'FAN_AC', 'DESK_CHAIR', 'BOARD_PROJECTOR', 'LIGHTING_ELECTRICAL', 'OTHER')
+  ),
+  unit varchar(24) NOT NULL DEFAULT 'Chiếc',
+  quantity int NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+  good_quantity int NOT NULL DEFAULT 1 CHECK (good_quantity >= 0),
+  maintenance_quantity int NOT NULL DEFAULT 0 CHECK (maintenance_quantity >= 0),
+  broken_quantity int NOT NULL DEFAULT 0 CHECK (broken_quantity >= 0),
+  condition_status varchar(24) NOT NULL DEFAULT 'GOOD' CHECK (
+    condition_status IN ('GOOD', 'MAINTENANCE_NEEDED', 'BROKEN')
+  ),
+  note text,
+  updated_by uuid REFERENCES public.iam_users(user_id),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.health_student_records (
   record_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id uuid NOT NULL REFERENCES public.schools(school_id),

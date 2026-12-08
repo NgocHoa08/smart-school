@@ -759,7 +759,9 @@ export class ExamAndSmartClassroomService {
         ? Math.max(5, Math.min(180, Number(params.durationMinutes) || 30))
         : cur.duration_minutes;
     const nextQuestions =
-      Array.isArray(params.questions) && params.questions.length > 0 ? params.questions : cur.questions_json;
+      Array.isArray(params.questions) && params.questions.length > 0
+        ? params.questions
+        : parseQuestionsArray(cur.questions_json);
     const nextDueAt = params.dueAt ? new Date(params.dueAt).toISOString() : cur.due_at;
 
     const updated = await tx.query(
@@ -782,7 +784,10 @@ export class ExamAndSmartClassroomService {
         nextDueAt,
       ]
     );
-    return updated.rows[0];
+    return {
+      ...updated.rows[0],
+      questions_json: parseQuestionsArray(updated.rows[0].questions_json),
+    };
   }
 
   async deleteExamSession(tx: SqlClient, actor: AuthTokenPayload, examId: string) {

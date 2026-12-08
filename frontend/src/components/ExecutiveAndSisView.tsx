@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Briefcase,
   Check,
+  Eye,
   FilePlus2,
   FileSignature,
   GraduationCap,
   Lock,
+  Mail,
+  MapPin,
   Pencil,
+  Phone,
   Plus,
   RefreshCw,
   Stamp,
@@ -13,6 +18,7 @@ import {
   Unlock,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -834,6 +840,7 @@ export function SchoolStudentsDirectorySection({
   const [optimisticStudents, setOptimisticStudents] = useState<any[]>([]);
   const [optimisticStudentEdits, setOptimisticStudentEdits] = useState<Record<string, any>>({});
   const [optimisticDeletedStudentIds, setOptimisticDeletedStudentIds] = useState<Record<string, boolean>>({});
+  const [viewingStudentId, setViewingStudentId] = useState<string | null>(null);
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState<string | null>(null);
   const [editStuDraft, setEditStuDraft] = useState({
@@ -843,6 +850,15 @@ export function SchoolStudentsDirectorySection({
     gender: "Nữ",
     dateOfBirth: "2011-06-18",
     policyExemptionPct: "0",
+    familyAddress: "",
+    fatherFullName: "",
+    fatherPhone: "",
+    fatherEmail: "",
+    fatherOccupation: "",
+    motherFullName: "",
+    motherPhone: "",
+    motherEmail: "",
+    motherOccupation: "",
     guardianName: "",
     guardianRelationship: "Bố đẻ",
     guardianPhone: "",
@@ -855,10 +871,28 @@ export function SchoolStudentsDirectorySection({
   const [newStuDob, setNewStuDob] = useState("2011-06-18");
   const [newStuClassId, setNewStuClassId] = useState("");
   const [newStuExemptPct, setNewStuExemptPct] = useState("0");
+  const [newFamilyAddress, setNewFamilyAddress] = useState("");
+  const [newFatherName, setNewFatherName] = useState("");
+  const [newFatherPhone, setNewFatherPhone] = useState("");
+  const [newFatherOccupation, setNewFatherOccupation] = useState("");
+  const [newFatherEmail, setNewFatherEmail] = useState("");
+  const [newMotherName, setNewMotherName] = useState("");
+  const [newMotherPhone, setNewMotherPhone] = useState("");
+  const [newMotherOccupation, setNewMotherOccupation] = useState("");
+  const [newMotherEmail, setNewMotherEmail] = useState("");
   const [newGuardianName, setNewGuardianName] = useState("");
   const [newGuardianRel, setNewGuardianRel] = useState("Bố đẻ");
   const [newGuardianPhone, setNewGuardianPhone] = useState("");
   const [newGuardianEmail, setNewGuardianEmail] = useState("");
+
+  useEffect(() => {
+    if (!viewingStudentId) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setViewingStudentId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [viewingStudentId]);
 
   useEffect(() => {
     if (!newStuClassId && sisData?.classes?.[0]?.class_id) {
@@ -903,12 +937,13 @@ export function SchoolStudentsDirectorySection({
 
   const filteredStudents = useMemo(() => {
     return allStudents.filter((st: any) => {
+      const hasParents = Boolean(st.father_full_name || st.mother_full_name || st.guardian_name);
       if (rosterFilterClassId !== "ALL" && st.current_class_id !== rosterFilterClassId) return false;
       if (rosterFilterGender !== "ALL" && st.gender !== rosterFilterGender) return false;
       if (rosterFilterExemption === "EXEMPT" && Number(st.policy_exemption_pct || 0) <= 0) return false;
       if (rosterFilterExemption === "NONE" && Number(st.policy_exemption_pct || 0) > 0) return false;
-      if (rosterFilterGuardian === "LINKED" && !st.guardian_name) return false;
-      if (rosterFilterGuardian === "UNLINKED" && Boolean(st.guardian_name)) return false;
+      if (rosterFilterGuardian === "LINKED" && !hasParents) return false;
+      if (rosterFilterGuardian === "UNLINKED" && hasParents) return false;
       const cls = classMap.get(st.current_class_id);
       return matchesVietnameseSearch(
         [
@@ -917,6 +952,15 @@ export function SchoolStudentsDirectorySection({
           st.class_name,
           cls?.homeroom_teacher_name,
           st.date_of_birth,
+          st.family_address,
+          st.father_full_name,
+          st.father_phone,
+          st.father_email,
+          st.father_occupation,
+          st.mother_full_name,
+          st.mother_phone,
+          st.mother_email,
+          st.mother_occupation,
           st.guardian_name,
           st.guardian_relationship,
           st.guardian_phone,
@@ -935,7 +979,14 @@ export function SchoolStudentsDirectorySection({
     classMap,
   ]);
 
-  const guardianLinkedCount = allStudents.filter((s: any) => Boolean(s.guardian_name)).length;
+  const viewingStudent = useMemo(
+    () => (viewingStudentId ? allStudents.find((s: any) => s.student_id === viewingStudentId) || null : null),
+    [allStudents, viewingStudentId]
+  );
+
+  const guardianLinkedCount = allStudents.filter((s: any) =>
+    Boolean(s.father_full_name || s.mother_full_name || s.guardian_name)
+  ).length;
   const policyExemptCount = allStudents.filter((s: any) => Number(s.policy_exemption_pct || 0) > 0).length;
 
   const handleEnroll = async (e: React.FormEvent) => {
@@ -944,8 +995,11 @@ export function SchoolStudentsDirectorySection({
       notify("Vui lòng nhập họ và tên học sinh trước khi tiếp nhận.", true);
       return;
     }
-    if (!newGuardianName.trim()) {
-      notify("Vui lòng nhập họ và tên phụ huynh / người giám hộ của học sinh.", true);
+    const fName = newFatherName.trim();
+    const mName = newMotherName.trim();
+    const rawGName = newGuardianName.trim();
+    if (!fName && !mName && !rawGName) {
+      notify("Vui lòng nhập thông tin Bố, Mẹ hoặc Người giám hộ của học sinh.", true);
       return;
     }
     const targetClassId = newStuClassId || sisData?.classes?.[0]?.class_id;
@@ -956,10 +1010,28 @@ export function SchoolStudentsDirectorySection({
     const submittedName = newStuName.trim();
     const submittedCode = newStuCode.trim();
     const submittedExempt = Math.max(0, Math.min(100, Number(newStuExemptPct) || 0));
-    const submittedGName = newGuardianName.trim();
-    const submittedGRel = newGuardianRel;
-    const submittedGPhone = newGuardianPhone.trim() || "090***889";
-    const submittedGEmail = newGuardianEmail.trim().toLowerCase();
+    const submittedAddress = newFamilyAddress.trim();
+
+    const submittedGRel = rawGName ? newGuardianRel : fName ? "Bố đẻ" : "Mẹ đẻ";
+    const submittedGName = rawGName || fName || mName;
+    const submittedGPhone =
+      newGuardianPhone.trim() || newFatherPhone.trim() || newMotherPhone.trim() || "090***889";
+    const submittedGEmail = (
+      newGuardianEmail.trim() ||
+      newFatherEmail.trim() ||
+      newMotherEmail.trim()
+    ).toLowerCase();
+
+    const finalFatherName = fName || (/bố|cha/i.test(submittedGRel) ? submittedGName : "");
+    const finalFatherPhone = newFatherPhone.trim() || (finalFatherName && !fName ? submittedGPhone : "");
+    const finalFatherEmail = newFatherEmail.trim().toLowerCase() || (finalFatherName && !fName ? submittedGEmail : "");
+    const finalFatherOcc = newFatherOccupation.trim();
+
+    const finalMotherName = mName || (/mẹ/i.test(submittedGRel) ? submittedGName : "");
+    const finalMotherPhone = newMotherPhone.trim() || (finalMotherName && !mName ? submittedGPhone : "");
+    const finalMotherEmail = newMotherEmail.trim().toLowerCase() || (finalMotherName && !mName ? submittedGEmail : "");
+    const finalMotherOcc = newMotherOccupation.trim();
+
     const targetClass = classMap.get(targetClassId);
     const tempId = `temp-stu-${Date.now()}`;
 
@@ -973,6 +1045,15 @@ export function SchoolStudentsDirectorySection({
         current_class_id: targetClassId,
         class_name: targetClass?.class_name || "10A1",
         policy_exemption_pct: submittedExempt,
+        family_address: submittedAddress || null,
+        father_full_name: finalFatherName || null,
+        father_phone: finalFatherPhone || null,
+        father_email: finalFatherEmail || null,
+        father_occupation: finalFatherOcc || null,
+        mother_full_name: finalMotherName || null,
+        mother_phone: finalMotherPhone || null,
+        mother_email: finalMotherEmail || null,
+        mother_occupation: finalMotherOcc || null,
         guardian_name: submittedGName,
         guardian_relationship: submittedGRel,
         guardian_phone: submittedGPhone,
@@ -983,12 +1064,21 @@ export function SchoolStudentsDirectorySection({
     setShowEnrollForm(false);
     setNewStuName("");
     setNewStuExemptPct("0");
+    setNewFamilyAddress("");
+    setNewFatherName("");
+    setNewFatherPhone("");
+    setNewFatherOccupation("");
+    setNewFatherEmail("");
+    setNewMotherName("");
+    setNewMotherPhone("");
+    setNewMotherOccupation("");
+    setNewMotherEmail("");
     setNewGuardianName("");
     setNewGuardianPhone("");
     setNewGuardianEmail("");
     setNewStuCode(`MOET-HS-${Math.floor(261025 + Math.random() * 870)}`);
     notify(
-      `Đã tiếp nhận học sinh "${submittedName}" kèm hồ sơ phụ huynh "${submittedGName}" và đồng bộ khung Sổ điểm học kỳ.`
+      `Đã tiếp nhận học sinh "${submittedName}" kèm hồ sơ gia đình (Bố · Mẹ) và đồng bộ khung Sổ điểm học kỳ.`
     );
 
     try {
@@ -1002,6 +1092,15 @@ export function SchoolStudentsDirectorySection({
           classId: targetClassId,
           policyExemptionPct: submittedExempt,
           citizenId: "001211099881",
+          familyAddress: submittedAddress || undefined,
+          fatherFullName: finalFatherName || undefined,
+          fatherPhone: finalFatherPhone || undefined,
+          fatherEmail: finalFatherEmail || undefined,
+          fatherOccupation: finalFatherOcc || undefined,
+          motherFullName: finalMotherName || undefined,
+          motherPhone: finalMotherPhone || undefined,
+          motherEmail: finalMotherEmail || undefined,
+          motherOccupation: finalMotherOcc || undefined,
           guardianName: submittedGName,
           guardianRelationship: submittedGRel,
           guardianPhone: submittedGPhone,
@@ -1015,6 +1114,15 @@ export function SchoolStudentsDirectorySection({
       setOptimisticStudents((prev) => prev.filter((x) => x.student_id !== tempId));
       setNewStuName(submittedName);
       setNewStuCode(submittedCode);
+      setNewFamilyAddress(submittedAddress);
+      setNewFatherName(fName);
+      setNewFatherPhone(finalFatherPhone);
+      setNewFatherOccupation(finalFatherOcc);
+      setNewFatherEmail(finalFatherEmail);
+      setNewMotherName(mName);
+      setNewMotherPhone(finalMotherPhone);
+      setNewMotherOccupation(finalMotherOcc);
+      setNewMotherEmail(finalMotherEmail);
       setNewGuardianName(submittedGName);
       setNewGuardianPhone(submittedGPhone);
       setNewGuardianEmail(submittedGEmail);
@@ -1025,6 +1133,7 @@ export function SchoolStudentsDirectorySection({
   const startEditStudent = (st: any) => {
     setShowEnrollForm(false);
     setConfirmDeleteStudentId(null);
+    setViewingStudentId(null);
     setEditingStudentId(st.student_id);
     setEditStuDraft({
       moetStudentCode: st.moet_student_code || "",
@@ -1033,7 +1142,16 @@ export function SchoolStudentsDirectorySection({
       gender: st.gender || "Nữ",
       dateOfBirth: String(st.date_of_birth || "2011-06-18").slice(0, 10),
       policyExemptionPct: String(st.policy_exemption_pct ?? 0),
-      guardianName: st.guardian_name || "",
+      familyAddress: st.family_address || "",
+      fatherFullName: st.father_full_name || "",
+      fatherPhone: st.father_phone || "",
+      fatherEmail: st.father_email || "",
+      fatherOccupation: st.father_occupation || "",
+      motherFullName: st.mother_full_name || "",
+      motherPhone: st.mother_phone || "",
+      motherEmail: st.mother_email || "",
+      motherOccupation: st.mother_occupation || "",
+      guardianName: st.guardian_name ? st.guardian_name.replace(/\s*\(PH.*\)$/i, "") : "",
       guardianRelationship: st.guardian_relationship || "Bố đẻ",
       guardianPhone: st.guardian_phone || "",
       guardianEmail: st.guardian_email || "",
@@ -1046,6 +1164,16 @@ export function SchoolStudentsDirectorySection({
     const targetId = editingStudentId;
     const targetCls = classMap.get(editStuDraft.classId);
     const exemptNum = Math.max(0, Math.min(100, Number(editStuDraft.policyExemptionPct) || 0));
+    const fName = editStuDraft.fatherFullName.trim();
+    const fPhone = editStuDraft.fatherPhone.trim();
+    const fEmail = editStuDraft.fatherEmail.trim().toLowerCase();
+    const fOcc = editStuDraft.fatherOccupation.trim();
+    const mName = editStuDraft.motherFullName.trim();
+    const mPhone = editStuDraft.motherPhone.trim();
+    const mEmail = editStuDraft.motherEmail.trim().toLowerCase();
+    const mOcc = editStuDraft.motherOccupation.trim();
+    const famAddr = editStuDraft.familyAddress.trim();
+
     const gName = editStuDraft.guardianName.trim();
     const gRel = editStuDraft.guardianRelationship || "Phụ huynh";
     const gPhone = editStuDraft.guardianPhone.trim();
@@ -1059,6 +1187,15 @@ export function SchoolStudentsDirectorySection({
       gender: editStuDraft.gender,
       date_of_birth: editStuDraft.dateOfBirth,
       policy_exemption_pct: exemptNum,
+      family_address: famAddr || null,
+      father_full_name: fName || null,
+      father_phone: fPhone || null,
+      father_email: fEmail || null,
+      father_occupation: fOcc || null,
+      mother_full_name: mName || null,
+      mother_phone: mPhone || null,
+      mother_email: mEmail || null,
+      mother_occupation: mOcc || null,
     };
     if (gName) {
       patch.guardian_name = gName;
@@ -1074,7 +1211,7 @@ export function SchoolStudentsDirectorySection({
 
     setOptimisticStudentEdits((prev) => ({ ...prev, [targetId]: patch }));
     setEditingStudentId(null);
-    notify(`Đã cập nhật hồ sơ học sinh "${patch.full_name}" và thông tin phụ huynh liên hệ.`);
+    notify(`Đã cập nhật hồ sơ học sinh "${patch.full_name}" cùng thông tin Bố · Mẹ.`);
 
     try {
       await api.request(`/sis/students/${targetId}`, {
@@ -1086,6 +1223,15 @@ export function SchoolStudentsDirectorySection({
           gender: patch.gender,
           dateOfBirth: patch.date_of_birth,
           policyExemptionPct: exemptNum,
+          familyAddress: famAddr,
+          fatherFullName: fName,
+          fatherPhone: fPhone,
+          fatherEmail: fEmail,
+          fatherOccupation: fOcc,
+          motherFullName: mName,
+          motherPhone: mPhone,
+          motherEmail: mEmail,
+          motherOccupation: mOcc,
           guardianName: gName || undefined,
           guardianRelationship: gName ? gRel : undefined,
           guardianPhone: gName ? gPhone : undefined,
@@ -1178,7 +1324,7 @@ export function SchoolStudentsDirectorySection({
 
       <SectionCard
         title="Danh sách Học sinh toàn trường"
-        subtitle="Tra cứu mã định danh Bộ GDĐT, lớp học, giáo viên chủ nhiệm, phụ huynh liên hệ và kết quả học tập"
+        subtitle="Bấm vào tên học sinh hoặc nút Xem hồ sơ để xem chi tiết thông tin cá nhân, Bố · Mẹ, địa chỉ gia đình và kết quả học tập"
         moduleTag="M3.1 · SIS"
         noPadding
         headerRight={
@@ -1263,21 +1409,117 @@ export function SchoolStudentsDirectorySection({
                     className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                   />
                 </div>
+                <div className="sm:col-span-2 lg:col-span-6">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Địa chỉ thường trú gia đình</label>
+                  <input
+                    value={newFamilyAddress}
+                    onChange={(e) => setNewFamilyAddress(e.target.value)}
+                    placeholder="VD: Số 24 Hoàng Quốc Việt, Quận Cầu Giấy, Hà Nội"
+                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#BAE6FD]/80 grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-3 rounded-xl bg-white border border-[#BAE6FD] space-y-2.5">
+                <div className="text-xs font-bold text-[#0369A1]">2. Thông tin Bố</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên Bố</label>
+                    <input
+                      value={newFatherName}
+                      onChange={(e) => setNewFatherName(e.target.value)}
+                      placeholder="VD: Ông Nguyễn Văn Thành"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">SĐT Bố</label>
+                    <input
+                      value={newFatherPhone}
+                      onChange={(e) => setNewFatherPhone(e.target.value)}
+                      placeholder="0912 345 678"
+                      className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Nghề nghiệp Bố</label>
+                    <input
+                      value={newFatherOccupation}
+                      onChange={(e) => setNewFatherOccupation(e.target.value)}
+                      placeholder="VD: Kỹ sư Xây dựng"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email Bố</label>
+                    <input
+                      type="email"
+                      value={newFatherEmail}
+                      onChange={(e) => setNewFatherEmail(e.target.value)}
+                      placeholder="bo.phuhuynh@gmail.com"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white border border-[#BAE6FD] space-y-2.5">
+                <div className="text-xs font-bold text-[#065F46]">3. Thông tin Mẹ</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên Mẹ</label>
+                    <input
+                      value={newMotherName}
+                      onChange={(e) => setNewMotherName(e.target.value)}
+                      placeholder="VD: Bà Trần Thu Hương"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">SĐT Mẹ</label>
+                    <input
+                      value={newMotherPhone}
+                      onChange={(e) => setNewMotherPhone(e.target.value)}
+                      placeholder="0988 123 456"
+                      className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Nghề nghiệp Mẹ</label>
+                    <input
+                      value={newMotherOccupation}
+                      onChange={(e) => setNewMotherOccupation(e.target.value)}
+                      placeholder="VD: Kế toán trưởng"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email Mẹ</label>
+                    <input
+                      type="email"
+                      value={newMotherEmail}
+                      onChange={(e) => setNewMotherEmail(e.target.value)}
+                      placeholder="me.phuhuynh@gmail.com"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
             <div className="pt-3 border-t border-[#BAE6FD]/80">
               <div className="text-xs font-bold text-[#0284C7] mb-2.5">
-                2. Thông tin Phụ huynh / Người giám hộ (Liên kết Sổ liên lạc số, Học phí VietQR & Y tế)
+                4. Người đại diện Cổng Phụ huynh (Tự động lấy từ Bố/Mẹ nếu để trống)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên phụ huynh *</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên người giám hộ</label>
                   <input
-                    required
                     value={newGuardianName}
                     onChange={(e) => setNewGuardianName(e.target.value)}
-                    placeholder="VD: Ông Nguyễn Văn Thành"
+                    placeholder="Để trống sẽ tự chọn Bố hoặc Mẹ"
                     className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
                   />
                 </div>
@@ -1296,9 +1538,8 @@ export function SchoolStudentsDirectorySection({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Số điện thoại liên hệ *</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">SĐT nhận thông báo</label>
                   <input
-                    required
                     value={newGuardianPhone}
                     onChange={(e) => setNewGuardianPhone(e.target.value)}
                     placeholder="VD: 0912 345 678"
@@ -1306,7 +1547,7 @@ export function SchoolStudentsDirectorySection({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Email phụ huynh (tuỳ chọn)</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Email Cổng Phụ huynh</label>
                   <input
                     type="email"
                     value={newGuardianEmail}
@@ -1331,7 +1572,7 @@ export function SchoolStudentsDirectorySection({
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
-                  Lưu tiếp nhận học sinh & phụ huynh
+                  Lưu tiếp nhận học sinh & gia đình
                 </button>
               </div>
             </div>
@@ -1405,20 +1646,117 @@ export function SchoolStudentsDirectorySection({
                     className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
                   />
                 </div>
+                <div className="sm:col-span-2 lg:col-span-6">
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Địa chỉ thường trú gia đình</label>
+                  <input
+                    value={editStuDraft.familyAddress}
+                    onChange={(e) => setEditStuDraft((p) => ({ ...p, familyAddress: e.target.value }))}
+                    placeholder="Nhập địa chỉ thường trú gia đình..."
+                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[#BAE6FD] grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="p-3 rounded-xl bg-white border border-[#BAE6FD] space-y-2.5">
+                <div className="text-xs font-bold text-[#0369A1]">2. Thông tin Bố</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên Bố</label>
+                    <input
+                      value={editStuDraft.fatherFullName}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, fatherFullName: e.target.value }))}
+                      placeholder="VD: Ông Nguyễn Văn Thành"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Số điện thoại Bố</label>
+                    <input
+                      value={editStuDraft.fatherPhone}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, fatherPhone: e.target.value }))}
+                      placeholder="0912 345 678"
+                      className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Nghề nghiệp Bố</label>
+                    <input
+                      value={editStuDraft.fatherOccupation}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, fatherOccupation: e.target.value }))}
+                      placeholder="VD: Kỹ sư Xây dựng"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email Bố</label>
+                    <input
+                      type="email"
+                      value={editStuDraft.fatherEmail}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, fatherEmail: e.target.value }))}
+                      placeholder="bo.phuhuynh@gmail.com"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white border border-[#BAE6FD] space-y-2.5">
+                <div className="text-xs font-bold text-[#065F46]">3. Thông tin Mẹ</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên Mẹ</label>
+                    <input
+                      value={editStuDraft.motherFullName}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, motherFullName: e.target.value }))}
+                      placeholder="VD: Bà Trần Thu Hương"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Số điện thoại Mẹ</label>
+                    <input
+                      value={editStuDraft.motherPhone}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, motherPhone: e.target.value }))}
+                      placeholder="0988 123 456"
+                      className="w-full px-2.5 py-1.5 text-sm font-mono border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Nghề nghiệp Mẹ</label>
+                    <input
+                      value={editStuDraft.motherOccupation}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, motherOccupation: e.target.value }))}
+                      placeholder="VD: Chuyên viên Ngân hàng"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Email Mẹ</label>
+                    <input
+                      type="email"
+                      value={editStuDraft.motherEmail}
+                      onChange={(e) => setEditStuDraft((p) => ({ ...p, motherEmail: e.target.value }))}
+                      placeholder="me.phuhuynh@gmail.com"
+                      className="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
             <div className="pt-3 border-t border-[#BAE6FD]">
               <div className="text-xs font-bold text-[#0284C7] mb-2.5">
-                2. Thông tin Phụ huynh / Người giám hộ liên hệ
+                4. Người đại diện liên kết Cổng Phụ huynh / Người giám hộ
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên phụ huynh</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên người giám hộ</label>
                   <input
                     value={editStuDraft.guardianName}
                     onChange={(e) => setEditStuDraft((p) => ({ ...p, guardianName: e.target.value }))}
-                    placeholder="Nhập họ và tên phụ huynh..."
+                    placeholder="Nhập họ và tên người giám hộ..."
                     className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
                   />
                 </div>
@@ -1471,7 +1809,7 @@ export function SchoolStudentsDirectorySection({
                   type="submit"
                   className="px-4 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
                 >
-                  Lưu cập nhật học sinh & phụ huynh
+                  Lưu cập nhật học sinh & Bố Mẹ
                 </button>
               </div>
             </div>
@@ -1483,7 +1821,7 @@ export function SchoolStudentsDirectorySection({
             className=""
             searchValue={rosterSearch}
             onSearchChange={setRosterSearch}
-            searchPlaceholder="Tìm tên học sinh, mã Bộ GDĐT, lớp, tên / SĐT / email phụ huynh..."
+            searchPlaceholder="Tìm tên học sinh, mã Bộ GDĐT, lớp, tên / SĐT / email của Bố hoặc Mẹ..."
             selects={[
               {
                 id: "roster-class",
@@ -1561,14 +1899,12 @@ export function SchoolStudentsDirectorySection({
                   <th className="py-3 px-4">Họ và tên học sinh</th>
                   <th className="py-3 px-4">Lớp & GVCN</th>
                   <th className="py-3 px-4">Ngày sinh · Giới tính</th>
-                  <th className="py-3 px-4">Phụ huynh liên hệ</th>
+                  <th className="py-3 px-4">Thông tin Bố · Mẹ</th>
                   <th className="py-3 px-4">Học tập · Rèn luyện</th>
                   <th className="py-3 px-4 text-right">Chính sách</th>
-                  {canEnrollStudent && (
-                    <th className="py-3 px-4 text-right bg-[#EEF7FF] text-[#0369A1] font-bold border-l border-[#DBEAFE]">
-                      Vùng thao tác
-                    </th>
-                  )}
+                  <th className="py-3 px-4 text-right bg-[#EEF7FF] text-[#0369A1] font-bold border-l border-[#DBEAFE]">
+                    Hồ sơ & Thao tác
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -1577,22 +1913,33 @@ export function SchoolStudentsDirectorySection({
                   const avgScore = avgScoreByStudent.get(st.student_id);
                   const exemptPct = Number(st.policy_exemption_pct || 0);
                   const isConfirmingDel = confirmDeleteStudentId === st.student_id;
+                  const hasParents = Boolean(st.father_full_name || st.mother_full_name || st.guardian_name);
 
                   return (
-                    <tr key={st.student_id} className="hover:bg-slate-50/80">
+                    <tr
+                      key={st.student_id}
+                      onClick={() => setViewingStudentId(st.student_id)}
+                      className="hover:bg-[#F0F9FF]/80 cursor-pointer transition-colors group"
+                    >
                       <td className="py-3.5 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
                         {st.moet_student_code}
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{st.full_name}</div>
-                        <div className="text-xs text-[#065F46] mt-0.5">Đang theo học chính khóa</div>
+                        <div className="font-semibold text-slate-900 group-hover:text-[#0284C7] group-hover:underline">
+                          {st.full_name}
+                        </div>
+                        <div className="text-[11px] text-[#0284C7] font-medium mt-0.5">
+                          Bấm xem hồ sơ &amp; Bố Mẹ →
+                        </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#E0F2FE] text-[#0284C7] border border-[#BAE6FD] text-xs font-semibold">
                           Lớp {st.class_name || cls?.class_name || "—"}
                         </span>
-                        {cls?.homeroom_teacher_name && (
-                          <div className="text-xs text-slate-500 mt-1">GVCN: {cls.homeroom_teacher_name}</div>
+                        {(st.homeroom_teacher_name || cls?.homeroom_teacher_name) && (
+                          <div className="text-xs text-slate-500 mt-1">
+                            GVCN: {st.homeroom_teacher_name || cls?.homeroom_teacher_name}
+                          </div>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1600,10 +1947,37 @@ export function SchoolStudentsDirectorySection({
                         <div className="text-xs text-slate-500 mt-0.5">Giới tính: {st.gender}</div>
                       </td>
                       <td className="py-3.5 px-4">
-                        {st.guardian_name ? (
+                        {st.father_full_name || st.mother_full_name ? (
+                          <div className="space-y-1 text-xs">
+                            {st.father_full_name && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="px-1.5 py-0.2 rounded bg-[#E0F2FE] border border-[#BAE6FD] text-[#0369A1] font-bold text-[10px]">
+                                  Bố
+                                </span>
+                                <span className="font-semibold text-slate-900">{st.father_full_name}</span>
+                                {st.father_phone && (
+                                  <span className="font-mono text-slate-500">({st.father_phone})</span>
+                                )}
+                              </div>
+                            )}
+                            {st.mother_full_name && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="px-1.5 py-0.2 rounded bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] font-bold text-[10px]">
+                                  Mẹ
+                                </span>
+                                <span className="font-semibold text-slate-900">{st.mother_full_name}</span>
+                                {st.mother_phone && (
+                                  <span className="font-mono text-slate-500">({st.mother_phone})</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ) : hasParents ? (
                           <div className="space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-slate-900">{st.guardian_name.replace(/\s*\(PH.*\)$/i, "")}</span>
+                              <span className="font-semibold text-slate-900">
+                                {st.guardian_name.replace(/\s*\(PH.*\)$/i, "")}
+                              </span>
                               {st.guardian_relationship && (
                                 <span className="px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600">
                                   {st.guardian_relationship}
@@ -1612,20 +1986,22 @@ export function SchoolStudentsDirectorySection({
                             </div>
                             <div className="text-xs font-mono text-slate-500">
                               {st.guardian_phone ? `SĐT: ${st.guardian_phone}` : "Chưa có SĐT"}
-                              {st.guardian_email ? ` · ${st.guardian_email}` : ""}
                             </div>
                           </div>
                         ) : canEnrollStudent ? (
                           <button
                             type="button"
-                            onClick={() => startEditStudent(st)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              startEditStudent(st);
+                            }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
-                            Bổ sung phụ huynh
+                            Bổ sung Bố · Mẹ
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">Chưa cập nhật PH</span>
+                          <span className="text-xs text-slate-400">Chưa cập nhật Bố · Mẹ</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4">
@@ -1656,47 +2032,60 @@ export function SchoolStudentsDirectorySection({
                           <span className="text-xs text-slate-500">Mức thu chuẩn</span>
                         )}
                       </td>
-                      {canEnrollStudent && (
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100">
-                          {isConfirmingDel ? (
-                            <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteStudent(st)}
-                                className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
-                              >
-                                Xác nhận xóa
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteStudentId(null)}
-                                className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
-                              >
-                                Hủy
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
-                              <button
-                                type="button"
-                                onClick={() => startEditStudent(st)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
-                              >
-                                <Pencil className="w-3 h-3" />
-                                Sửa
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteStudentId(st.student_id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                Xóa
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      )}
+                      <td
+                        onClick={(e) => e.stopPropagation()}
+                        className="py-3.5 px-4 text-right whitespace-nowrap bg-[#F8FBFF]/60 border-l border-slate-100"
+                      >
+                        {isConfirmingDel ? (
+                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5]">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStudent(st)}
+                              className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Xác nhận xóa
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteStudentId(null)}
+                              className="px-2.5 py-1 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
+                            <button
+                              type="button"
+                              onClick={() => setViewingStudentId(st.student_id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Hồ sơ
+                            </button>
+                            {canEnrollStudent && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditStudent(st)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  Sửa
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteStudentId(st.student_id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  Xóa
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -1705,6 +2094,248 @@ export function SchoolStudentsDirectorySection({
           </div>
         )}
       </SectionCard>
+
+      {viewingStudent && (() => {
+        const vCls = classMap.get(viewingStudent.current_class_id);
+        const vAvgScore = avgScoreByStudent.get(viewingStudent.student_id);
+        const vExemptPct = Number(viewingStudent.policy_exemption_pct || 0);
+        const vTeacherName = viewingStudent.homeroom_teacher_name || vCls?.homeroom_teacher_name || "Đang cập nhật";
+        const vRoomCode = viewingStudent.room_code || vCls?.room_code || "Phòng chính khóa";
+
+        return (
+          <div
+            onClick={() => setViewingStudentId(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Hồ sơ chi tiết học sinh ${viewingStudent.full_name}`}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl border-2 border-[#7DD3FC] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              <div className="px-5 py-4 bg-[#EEF7FF] border-b-2 border-[#BAE6FD] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#2584DB] text-white flex items-center justify-center font-bold text-base shrink-0">
+                    <GraduationCap className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-slate-900">{viewingStudent.full_name}</h3>
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] text-[#0284C7] border border-[#7DD3FC] text-xs font-bold">
+                        Lớp {viewingStudent.class_name || vCls?.class_name || "—"}
+                      </span>
+                      <StatusBadge code="ACTIVE" customLabel="Đang theo học chính khóa" />
+                    </div>
+                    <p className="text-xs text-slate-600 font-mono mt-0.5">
+                      Mã định danh Bộ GDĐT: <strong>{viewingStudent.moet_student_code}</strong> · Phòng học: {vRoomCode}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-2 p-1 rounded-xl bg-white border border-[#BAE6FD]">
+                  {canEnrollStudent && (
+                    <button
+                      type="button"
+                      onClick={() => startEditStudent(viewingStudent)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Chỉnh sửa hồ sơ &amp; Bố Mẹ
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setViewingStudentId(null)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Đóng
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-y-auto p-5 space-y-5 flex-1">
+                {/* 1. Thông tin Học sinh & Kết quả Học tập */}
+                <div>
+                  <div className="text-xs font-bold text-[#0369A1] uppercase tracking-wide mb-2.5">
+                    1. Thông tin Học sinh &amp; Học tập
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Họ và tên học sinh</div>
+                      <div className="font-bold text-slate-900 mt-0.5">{viewingStudent.full_name}</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Ngày sinh &amp; Giới tính</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        <span className="font-mono">{String(viewingStudent.date_of_birth).slice(0, 10)}</span> ·{" "}
+                        {viewingStudent.gender}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Giáo viên chủ nhiệm</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">{vTeacherName}</div>
+                      {viewingStudent.homeroom_teacher_email && (
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                          {viewingStudent.homeroom_teacher_email}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Kết quả học tập &amp; ĐTB kỳ</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {vAvgScore ? (
+                          <>
+                            ĐTB: <span className="font-mono text-[#0284C7] font-bold">{vAvgScore}</span>
+                          </>
+                        ) : (
+                          formatRatingVi(viewingStudent.academic_rating) || "Đang tổng hợp"
+                        )}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Rèn luyện &amp; Chuyên cần</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {formatRatingVi(viewingStudent.conduct_rating) || "Tốt"}
+                        {Number(viewingStudent.unexcused_absences || 0) > 0
+                          ? ` · Vắng KP: ${viewingStudent.unexcused_absences} buổi`
+                          : " · Chuyên cần đầy đủ"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="text-xs text-slate-500">Chính sách học phí</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {vExemptPct > 0 ? `Hưởng miễn giảm ${vExemptPct}%` : "Mức thu chuẩn"}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2 lg:col-span-3 p-3 rounded-xl bg-[#F8FBFF] border border-[#BAE6FD] flex items-start gap-2.5">
+                      <MapPin className="w-4 h-4 text-[#0284C7] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-xs text-slate-500">Địa chỉ thường trú gia đình</div>
+                        <div className="font-semibold text-slate-900 mt-0.5">
+                          {viewingStudent.family_address || "Chưa cập nhật địa chỉ thường trú"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Thông tin Gia đình: Bố & Mẹ */}
+                <div>
+                  <div className="text-xs font-bold text-[#0369A1] uppercase tracking-wide mb-2.5">
+                    2. Thông tin Phụ huynh — Bố &amp; Mẹ của Học sinh
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Thẻ Thông tin Bố */}
+                    <div className="p-4 rounded-2xl bg-[#F0F9FF] border-2 border-[#7DD3FC] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#BAE6FD]">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#2584DB] text-white text-xs font-bold">
+                          Thông tin Bố
+                        </span>
+                        <span className="text-[11px] font-medium text-[#0369A1]">Cha / Phụ huynh</span>
+                      </div>
+                      <div>
+                        <div className="text-xs text-slate-500">Họ và tên Bố</div>
+                        <div className="text-sm font-bold text-slate-900 mt-0.5">
+                          {viewingStudent.father_full_name || "Chưa cập nhật họ tên Bố"}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 text-xs pt-1">
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Phone className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                          <span>Số điện thoại:</span>
+                          <strong className="font-mono text-slate-900">
+                            {viewingStudent.father_phone || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Briefcase className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                          <span>Nghề nghiệp:</span>
+                          <strong className="text-slate-900">
+                            {viewingStudent.father_occupation || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Mail className="w-3.5 h-3.5 text-[#0284C7] shrink-0" />
+                          <span>Email:</span>
+                          <strong className="font-mono text-slate-900 break-all">
+                            {viewingStudent.father_email || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Thẻ Thông tin Mẹ */}
+                    <div className="p-4 rounded-2xl bg-[#ECFDF5]/80 border-2 border-[#6EE7B7] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#A7F3D0]">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#059669] text-white text-xs font-bold">
+                          Thông tin Mẹ
+                        </span>
+                        <span className="text-[11px] font-medium text-[#065F46]">Mẹ / Phụ huynh</span>
+                      </div>
+                      <div>
+                        <div className="text-xs text-slate-500">Họ và tên Mẹ</div>
+                        <div className="text-sm font-bold text-slate-900 mt-0.5">
+                          {viewingStudent.mother_full_name || "Chưa cập nhật họ tên Mẹ"}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 text-xs pt-1">
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Phone className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                          <span>Số điện thoại:</span>
+                          <strong className="font-mono text-slate-900">
+                            {viewingStudent.mother_phone || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Briefcase className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                          <span>Nghề nghiệp:</span>
+                          <strong className="text-slate-900">
+                            {viewingStudent.mother_occupation || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                        <div className="flex items-center gap-2 text-slate-700">
+                          <Mail className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                          <span>Email:</span>
+                          <strong className="font-mono text-slate-900 break-all">
+                            {viewingStudent.mother_email || "Chưa cập nhật"}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Tài khoản Người giám hộ liên kết Cổng Phụ huynh */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <div className="font-bold text-slate-800">
+                      Người đại diện liên kết Cổng Phụ huynh &amp; Sổ liên lạc điện tử
+                    </div>
+                    <div className="text-slate-600 mt-0.5">
+                      {viewingStudent.guardian_name ? (
+                        <>
+                          <strong>{viewingStudent.guardian_name.replace(/\s*\(PH.*\)$/i, "")}</strong> (
+                          {viewingStudent.guardian_relationship || "Phụ huynh"})
+                          {viewingStudent.guardian_phone ? ` · SĐT: ${viewingStudent.guardian_phone}` : ""}
+                          {viewingStudent.guardian_email ? ` · Email: ${viewingStudent.guardian_email}` : ""}
+                        </>
+                      ) : (
+                        "Chưa gắn tài khoản đăng nhập Cổng Phụ huynh riêng"
+                      )}
+                    </div>
+                  </div>
+                  <StatusBadge
+                    code={viewingStudent.guardian_name ? "APPROVED" : "PENDING"}
+                    customLabel={viewingStudent.guardian_name ? "Đã đồng bộ Sổ liên lạc" : "Chưa liên kết TK"}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

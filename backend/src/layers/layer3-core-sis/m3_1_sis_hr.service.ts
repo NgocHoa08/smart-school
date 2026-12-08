@@ -14,28 +14,60 @@ export class CoreSisService {
     const studentsPromise =
       role === "STUDENT" && actor
         ? tx.query(
-            `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender, s.current_class_id, s.policy_exemption_pct, c.class_name, c.grade_level
+            `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender,
+                    s.ethnicity_code, s.current_class_id, s.policy_exemption_pct, s.lifecycle_status,
+                    s.father_full_name, s.father_phone, s.father_email, s.father_occupation,
+                    s.mother_full_name, s.mother_phone, s.mother_email, s.mother_occupation, s.family_address,
+                    c.class_name, c.grade_level, c.room_code,
+                    hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
+                    gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
+                    gl_info.guardian_phone, gl_info.guardian_email,
+                    cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
              FROM public.sis_students s
              LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+             LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+             LEFT JOIN LATERAL (
+               SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
+                      u.phone_masked AS guardian_phone, u.email AS guardian_email
+               FROM public.sis_guardian_links gl
+               JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+               WHERE gl.student_id = s.student_id AND gl.active = true
+               LIMIT 1
+             ) gl_info ON true
+             LEFT JOIN LATERAL (
+               SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
+               FROM public.gb_conduct_summaries gcs
+               WHERE gcs.student_id = s.student_id
+               ORDER BY gcs.semester DESC LIMIT 1
+             ) cs ON true
              WHERE s.user_id = $1`,
             [actor.sub]
           )
         : role === "PARENT" && actor
           ? tx.query(
-              `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender, s.current_class_id, s.policy_exemption_pct, c.class_name, c.grade_level
+              `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender,
+                      s.ethnicity_code, s.current_class_id, s.policy_exemption_pct, s.lifecycle_status,
+                      s.father_full_name, s.father_phone, s.father_email, s.father_occupation,
+                      s.mother_full_name, s.mother_phone, s.mother_email, s.mother_occupation, s.family_address,
+                      c.class_name, c.grade_level, c.room_code,
+                      hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
+                      gl.relationship AS guardian_relationship
                FROM public.sis_guardian_links gl
                JOIN public.sis_students s ON s.student_id = gl.student_id
                LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
                WHERE gl.guardian_user_id = $1 AND gl.active = true`,
               [actor.sub]
             )
           : tx.query(
-              `SELECT s.*, c.class_name, c.grade_level,
+              `SELECT s.*, c.class_name, c.grade_level, c.room_code,
+                      hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
                       gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
                       gl_info.guardian_phone, gl_info.guardian_email,
                       cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
                FROM public.sis_students s
                LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
                LEFT JOIN LATERAL (
                  SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
                         u.phone_masked AS guardian_phone, u.email AS guardian_email
@@ -311,6 +343,15 @@ export class CoreSisService {
       guardianRelationship?: string;
       guardianPhone?: string;
       guardianEmail?: string;
+      fatherFullName?: string;
+      fatherPhone?: string;
+      fatherEmail?: string;
+      fatherOccupation?: string;
+      motherFullName?: string;
+      motherPhone?: string;
+      motherEmail?: string;
+      motherOccupation?: string;
+      familyAddress?: string;
     }
   ) {
     if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
@@ -321,10 +362,41 @@ export class CoreSisService {
       ? kmsCryptoService.encryptField(actor.school_id, params.citizenId)
       : null;
 
+    const fatherName =
+      (params.fatherFullName || "").trim() ||
+      ((params.guardianRelationship || "").includes("Bố") ? (params.guardianName || "").trim() : "") ||
+      null;
+    const fatherPhone =
+      (params.fatherPhone || "").trim() ||
+      ((params.guardianRelationship || "").includes("Bố") ? (params.guardianPhone || "").trim() : "") ||
+      null;
+    const fatherEmail =
+      (params.fatherEmail || "").trim().toLowerCase() ||
+      ((params.guardianRelationship || "").includes("Bố") ? (params.guardianEmail || "").trim().toLowerCase() : "") ||
+      null;
+    const fatherOccupation = (params.fatherOccupation || "").trim() || null;
+
+    const motherName =
+      (params.motherFullName || "").trim() ||
+      ((params.guardianRelationship || "").includes("Mẹ") ? (params.guardianName || "").trim() : "") ||
+      null;
+    const motherPhone =
+      (params.motherPhone || "").trim() ||
+      ((params.guardianRelationship || "").includes("Mẹ") ? (params.guardianPhone || "").trim() : "") ||
+      null;
+    const motherEmail =
+      (params.motherEmail || "").trim().toLowerCase() ||
+      ((params.guardianRelationship || "").includes("Mẹ") ? (params.guardianEmail || "").trim().toLowerCase() : "") ||
+      null;
+    const motherOccupation = (params.motherOccupation || "").trim() || null;
+    const familyAddress = (params.familyAddress || "").trim() || null;
+
     const inserted = await tx.query(
       `INSERT INTO public.sis_students
-        (school_id, moet_student_code, full_name, date_of_birth, gender, current_class_id, policy_exemption_pct, encrypted_citizen_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        (school_id, moet_student_code, full_name, date_of_birth, gender, current_class_id, policy_exemption_pct, encrypted_citizen_id,
+         father_full_name, father_phone, father_email, father_occupation,
+         mother_full_name, mother_phone, mother_email, mother_occupation, family_address)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING *`,
       [
         actor.school_id,
@@ -335,6 +407,15 @@ export class CoreSisService {
         params.classId,
         params.policyExemptionPct ?? 0,
         encryptedCitizen,
+        fatherName,
+        fatherPhone,
+        fatherEmail,
+        fatherOccupation,
+        motherName,
+        motherPhone,
+        motherEmail,
+        motherOccupation,
+        familyAddress,
       ]
     );
     const student = inserted.rows[0];
@@ -357,11 +438,17 @@ export class CoreSisService {
       }
     }
 
+    const effectiveGuardianName = (params.guardianName || "").trim() || fatherName || motherName || "";
+    const effectiveGuardianRel =
+      (params.guardianRelationship || "").trim() || (fatherName ? "Bố đẻ" : motherName ? "Mẹ đẻ" : "Phụ huynh");
+    const effectiveGuardianPhone = (params.guardianPhone || "").trim() || fatherPhone || motherPhone || "";
+    const effectiveGuardianEmail = (params.guardianEmail || "").trim() || fatherEmail || motherEmail || "";
+
     const guardianInfo = await this.upsertStudentGuardianLink(tx, actor.school_id, student.student_id, {
-      guardianName: params.guardianName,
-      guardianRelationship: params.guardianRelationship,
-      guardianPhone: params.guardianPhone,
-      guardianEmail: params.guardianEmail,
+      guardianName: effectiveGuardianName,
+      guardianRelationship: effectiveGuardianRel,
+      guardianPhone: effectiveGuardianPhone,
+      guardianEmail: effectiveGuardianEmail,
     });
 
     // Ghi Transactional Outbox trong cùng giao dịch ACID (M6.3)
@@ -610,6 +697,15 @@ export class CoreSisService {
       guardianRelationship?: string;
       guardianPhone?: string;
       guardianEmail?: string;
+      fatherFullName?: string;
+      fatherPhone?: string;
+      fatherEmail?: string;
+      fatherOccupation?: string;
+      motherFullName?: string;
+      motherPhone?: string;
+      motherEmail?: string;
+      motherOccupation?: string;
+      familyAddress?: string;
     }
   ) {
     if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
@@ -630,6 +726,26 @@ export class CoreSisService {
         ? Math.max(0, Math.min(100, Number(params.policyExemptionPct) || 0))
         : Number(cur.policy_exemption_pct || 0);
 
+    const nextFatherName =
+      params.fatherFullName !== undefined ? params.fatherFullName.trim() || null : cur.father_full_name;
+    const nextFatherPhone =
+      params.fatherPhone !== undefined ? params.fatherPhone.trim() || null : cur.father_phone;
+    const nextFatherEmail =
+      params.fatherEmail !== undefined ? params.fatherEmail.trim().toLowerCase() || null : cur.father_email;
+    const nextFatherOcc =
+      params.fatherOccupation !== undefined ? params.fatherOccupation.trim() || null : cur.father_occupation;
+
+    const nextMotherName =
+      params.motherFullName !== undefined ? params.motherFullName.trim() || null : cur.mother_full_name;
+    const nextMotherPhone =
+      params.motherPhone !== undefined ? params.motherPhone.trim() || null : cur.mother_phone;
+    const nextMotherEmail =
+      params.motherEmail !== undefined ? params.motherEmail.trim().toLowerCase() || null : cur.mother_email;
+    const nextMotherOcc =
+      params.motherOccupation !== undefined ? params.motherOccupation.trim() || null : cur.mother_occupation;
+    const nextFamilyAddress =
+      params.familyAddress !== undefined ? params.familyAddress.trim() || null : cur.family_address;
+
     const updated = await tx.query(
       `UPDATE public.sis_students
        SET moet_student_code = $2,
@@ -637,10 +753,36 @@ export class CoreSisService {
            date_of_birth = $4,
            gender = $5,
            current_class_id = $6,
-           policy_exemption_pct = $7
+           policy_exemption_pct = $7,
+           father_full_name = $8,
+           father_phone = $9,
+           father_email = $10,
+           father_occupation = $11,
+           mother_full_name = $12,
+           mother_phone = $13,
+           mother_email = $14,
+           mother_occupation = $15,
+           family_address = $16
        WHERE student_id = $1
        RETURNING *`,
-      [studentId, nextCode, nextName, nextDob, nextGender, nextClassId, nextExemption]
+      [
+        studentId,
+        nextCode,
+        nextName,
+        nextDob,
+        nextGender,
+        nextClassId,
+        nextExemption,
+        nextFatherName,
+        nextFatherPhone,
+        nextFatherEmail,
+        nextFatherOcc,
+        nextMotherName,
+        nextMotherPhone,
+        nextMotherEmail,
+        nextMotherOcc,
+        nextFamilyAddress,
+      ]
     );
 
     if (nextClassId && nextClassId !== cur.current_class_id) {
@@ -650,11 +792,20 @@ export class CoreSisService {
       );
     }
 
+    const effectiveGuardianName = (params.guardianName || "").trim() || nextFatherName || nextMotherName || "";
+    const effectiveGuardianRel =
+      (params.guardianRelationship || "").trim() ||
+      (nextFatherName ? "Bố đẻ" : nextMotherName ? "Mẹ đẻ" : "Phụ huynh");
+    const effectiveGuardianPhone =
+      (params.guardianPhone || "").trim() || nextFatherPhone || nextMotherPhone || "";
+    const effectiveGuardianEmail =
+      (params.guardianEmail || "").trim() || nextFatherEmail || nextMotherEmail || "";
+
     const guardianInfo = await this.upsertStudentGuardianLink(tx, actor.school_id, studentId, {
-      guardianName: params.guardianName,
-      guardianRelationship: params.guardianRelationship,
-      guardianPhone: params.guardianPhone,
-      guardianEmail: params.guardianEmail,
+      guardianName: effectiveGuardianName,
+      guardianRelationship: effectiveGuardianRel,
+      guardianPhone: effectiveGuardianPhone,
+      guardianEmail: effectiveGuardianEmail,
     });
 
     await wormAuditService.append(tx, {

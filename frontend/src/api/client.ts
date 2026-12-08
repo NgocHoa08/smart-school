@@ -15,6 +15,7 @@ export class ApiClient {
   private bootstrapCache: { data: any; expiresAt: number } | null = null;
   private pendingCount = 0;
   private pendingListeners = new Set<(count: number) => void>();
+  private unauthorizedListeners = new Set<(reason: string) => void>();
 
   constructor() {
     supabase.auth.onAuthStateChange((_event, session) => {
@@ -51,6 +52,19 @@ export class ApiClient {
     return () => {
       this.pendingListeners.delete(listener);
     };
+  }
+
+  subscribeUnauthorized(listener: (reason: string) => void): () => void {
+    this.unauthorizedListeners.add(listener);
+    return () => {
+      this.unauthorizedListeners.delete(listener);
+    };
+  }
+
+  private emitUnauthorized(reason: string) {
+    for (const listener of this.unauthorizedListeners) {
+      listener(reason);
+    }
   }
 
   setLiveSession(session: Session | null) {
@@ -173,9 +187,14 @@ export class ApiClient {
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(
-            data.error ? `${data.error}${data.message ? ` — ${data.message}` : ""}` : data.message || `HTTP ${res.status}`
-          );
+          const errMessage = data.error
+            ? `${data.error}${data.message ? ` — ${data.message}` : ""}`
+            : data.message || `HTTP ${res.status}`;
+          if (res.status === 401 && !isPublicEndpoint && path !== "/auth/me" && path !== "/auth/logout") {
+            this.recentBundleCache.clear();
+            this.emitUnauthorized(errMessage);
+          }
+          throw new Error(errMessage);
         }
         if (dedupeKey && isBundleGet) {
           this.recentBundleCache.set(dedupeKey, { data, expiresAt: Date.now() + 8_000 });

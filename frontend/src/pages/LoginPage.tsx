@@ -20,7 +20,7 @@ import { api } from "../api/client";
 import { getHomeRouteForRole, useAuth } from "../auth/AuthContext";
 import { formatRoleName, matchesVietnameseSearch } from "../components/ui/SharedUi";
 
-type AuthMode = "SIGN_IN" | "SIGN_UP" | "MAGIC_LINK";
+type AuthMode = "SIGN_IN" | "SIGN_UP" | "MAGIC_LINK" | "RESET_PASSWORD";
 type RoleBoardGroupId = "ALL" | "LEADERSHIP_ADMIN" | "TEACHING" | "OPERATIONS" | "STUDENTS" | "PARENTS";
 
 interface RoleBoardConfig {
@@ -123,7 +123,8 @@ function getRoleBadgePalette(role: string): string {
 }
 
 export function LoginPage() {
-  const { signInWithPassword, signUp, signInWithMagicLink } = useAuth();
+  const { signInWithPassword, signUp, signInWithMagicLink, resetPasswordForEmail, sessionNotice, clearSessionNotice } =
+    useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -167,6 +168,7 @@ export function LoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    clearSessionNotice();
     setSubmitting(true);
 
     try {
@@ -187,6 +189,9 @@ export function LoginPage() {
         } else if (res.profile) {
           redirectAfterLogin(res.profile.primary_role);
         }
+      } else if (mode === "RESET_PASSWORD") {
+        await resetPasswordForEmail(email);
+        setInfoMsg("Đã gửi email hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (kể cả mục Spam).");
       } else {
         await signInWithMagicLink(email);
         setInfoMsg("Đã gửi liên kết đăng nhập tới hộp thư email của bạn.");
@@ -305,6 +310,12 @@ export function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            {sessionNotice && (
+              <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E]">
+                {sessionNotice}
+              </div>
+            )}
+
             {fromPathname && fromPathname !== "/login" && (
               <div className="p-3 rounded-lg bg-[#E0F2FE] border border-[#BAE6FD] text-xs text-[#0284C7]">
                 Đăng nhập để mở trang bạn vừa yêu cầu (<span className="font-mono">{fromPathname}</span>).
@@ -383,9 +394,24 @@ export function LoginPage() {
               </div>
             </div>
 
-            {mode !== "MAGIC_LINK" && (
+            {mode !== "MAGIC_LINK" && mode !== "RESET_PASSWORD" && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Mật khẩu</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-slate-700">Mật khẩu</label>
+                  {mode === "SIGN_IN" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("RESET_PASSWORD");
+                        setErrorMsg(null);
+                        setInfoMsg(null);
+                      }}
+                      className="text-xs font-medium text-[#0284C7] hover:underline cursor-pointer"
+                    >
+                      Quên mật khẩu?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
@@ -401,6 +427,12 @@ export function LoginPage() {
               </div>
             )}
 
+            {mode === "RESET_PASSWORD" && (
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                Nhập địa chỉ email tài khoản để nhận liên kết khôi phục mật khẩu an toàn qua Supabase Auth (PKCE).
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={submitting}
@@ -408,15 +440,31 @@ export function LoginPage() {
             >
               {mode === "SIGN_IN" && <KeyRound className="w-4 h-4" />}
               {mode === "SIGN_UP" && <UserPlus className="w-4 h-4" />}
-              {mode === "MAGIC_LINK" && <Sparkles className="w-4 h-4" />}
+              {(mode === "MAGIC_LINK" || mode === "RESET_PASSWORD") && <Sparkles className="w-4 h-4" />}
               {submitting
                 ? "Đang xử lý..."
                 : mode === "SIGN_IN"
                   ? "Đăng nhập"
                   : mode === "SIGN_UP"
                     ? "Đăng ký tài khoản"
-                    : "Gửi liên kết qua Email"}
+                    : mode === "RESET_PASSWORD"
+                      ? "Gửi email đặt lại mật khẩu"
+                      : "Gửi liên kết qua Email"}
             </button>
+
+            {mode === "RESET_PASSWORD" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("SIGN_IN");
+                  setErrorMsg(null);
+                  setInfoMsg(null);
+                }}
+                className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+              >
+                Quay lại đăng nhập bằng mật khẩu
+              </button>
+            )}
           </form>
         </section>
 

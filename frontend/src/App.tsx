@@ -22,6 +22,8 @@ import { api } from "./api/client";
 import { getHomeRouteForRole, useAuth } from "./auth/AuthContext";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute";
 import { LoginPage } from "./pages/LoginPage";
+import { AuthCallbackPage } from "./pages/AuthCallbackPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { AccountSecurityPage } from "./pages/AccountSecurityPage";
 import { ExecutivePortalPanel, SisGradebookTranscriptPanel } from "./components/ExecutiveAndSisView";
 import { EducationSmartClassroomPanel, GovernedAiAndEarlyWarningPanel } from "./components/EducationAndAiView";
@@ -1234,6 +1236,8 @@ export default function App() {
           </PublicOnlyRoute>
         }
       />
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
         path="/*"
         element={

@@ -46,10 +46,17 @@ interface AuthContextValue {
   vneidVerified: boolean;
   databaseMode: string;
   loading: boolean;
+  isPasswordRecovery: boolean;
+  sessionNotice: string | null;
+  clearSessionNotice: () => void;
+  clearPasswordRecovery: () => void;
   signInWithPassword: (email: string, password: string) => Promise<AuthenticatedSchoolProfile>;
   signUp: (input: SignUpInput) => Promise<{ needsEmailConfirmation: boolean; profile: AuthenticatedSchoolProfile | null }>;
   signInWithMagicLink: (email: string) => Promise<void>;
+  resetPasswordForEmail: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
   signOut: () => Promise<void>;
+  signOutAllDevices: () => Promise<void>;
   refreshProfile: () => Promise<AuthenticatedSchoolProfile | null>;
 }
 
@@ -110,6 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [vneidVerified, setVneidVerified] = useState(false);
   const [databaseMode, setDatabaseMode] = useState("CLOUD_SUPABASE_EDGE_RLS");
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const inflightSyncRef = useRef<Promise<AuthenticatedSchoolProfile | null> | null>(null);
   const syncedTokenKeyRef = useRef<string | null>(null);
   const syncedProfileRef = useRef<AuthenticatedSchoolProfile | null>(null);
@@ -180,6 +189,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshProfile = useCallback(() => syncVerifiedIdentity(true), [syncVerifiedIdentity]);
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
+  const clearPasswordRecovery = useCallback(() => setIsPasswordRecovery(false), []);
 
   useEffect(() => {
     let mounted = true;
@@ -189,18 +200,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (mounted) setLoading(false);
     })();
 
+    const unsubscribeUnauthorized = api.subscribeUnauthorized(() => {
+      api.setSession(null, null);
+      api.setLiveSession(null);
+      syncedTokenKeyRef.current = null;
+      syncedProfileRef.current = null;
+      setClaims(null);
+      setProfile(null);
+      setVneidVerified(false);
+      setIsPasswordRecovery(false);
+      setSessionNotice("Phiên đăng nhập đã hết hạn hoặc đã được thu hồi. Vui lòng đăng nhập lại.");
+      void supabase.auth.signOut({ scope: "local" }).catch(() => null);
+    });
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         api.setSession(null, null);
+        api.setLiveSession(null);
         syncedTokenKeyRef.current = null;
         syncedProfileRef.current = null;
         setClaims(null);
         setProfile(null);
         setVneidVerified(false);
+        setIsPasswordRecovery(false);
         setLoading(false);
         return;
+      }
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
       }
       if (event === "INITIAL_SESSION") {
         return;
@@ -215,12 +244,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false;
+      unsubscribeUnauthorized();
       subscription.unsubscribe();
     };
   }, [syncVerifiedIdentity]);
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<AuthenticatedSchoolProfile> => {
+      setSessionNotice(null);
+      setIsPasswordRecovery(false);
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
         password,
@@ -250,10 +282,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (input: SignUpInput) => {
+      setSessionNotice(null);
       const { data, error } = await supabase.auth.signUp({
         email: input.email.trim().toLowerCase(),
         password: input.password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           // Trigger private.handle_new_auth_user() trên Postgres sẽ kiểm duyệt cứng chỉ cho phép STUDENT/PARENT
           // và ghi school_id, primary_role chính thức vào raw_app_meta_data!
           data: {
@@ -281,7 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
       },
     });
     if (error) {
@@ -289,14 +323,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const resetPasswordForEmail = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string) => {
+    if (!newPassword || newPassword.length < 8) {
+      throw new Error("Mật khẩu mới phải có tối thiểu 8 ký tự.");
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new Error(error.message);
+    }
+    setIsPasswordRecovery(false);
+    await supabase.auth.refreshSession().catch(() => null);
+    await syncVerifiedIdentity(true);
+  }, [syncVerifiedIdentity]);
+
   const signOut = useCallback(async () => {
     await api.request("/auth/logout", { method: "POST" }).catch(() => null);
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     api.setSession(null, null);
+    api.setLiveSession(null);
+    syncedTokenKeyRef.current = null;
+    syncedProfileRef.current = null;
     setClaims(null);
     setProfile(null);
     setVneidVerified(false);
+    setIsPasswordRecovery(false);
   }, []);
+
+  const signOutAllDevices = useCallback(async () => {
+    if (profile?.sub) {
+      await api.request(`/identity/sessions/${profile.sub}/revoke`, { method: "POST" }).catch(() => null);
+    }
+    await api.request("/auth/logout", { method: "POST" }).catch(() => null);
+    await supabase.auth.signOut({ scope: "global" }).catch(() => supabase.auth.signOut({ scope: "local" }));
+    api.setSession(null, null);
+    api.setLiveSession(null);
+    syncedTokenKeyRef.current = null;
+    syncedProfileRef.current = null;
+    setClaims(null);
+    setProfile(null);
+    setVneidVerified(false);
+    setIsPasswordRecovery(false);
+  }, [profile?.sub]);
 
   return (
     <AuthContext.Provider
@@ -306,10 +382,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         vneidVerified,
         databaseMode,
         loading,
+        isPasswordRecovery,
+        sessionNotice,
+        clearSessionNotice,
+        clearPasswordRecovery,
         signInWithPassword,
         signUp,
         signInWithMagicLink,
+        resetPasswordForEmail,
+        updatePassword,
         signOut,
+        signOutAllDevices,
         refreshProfile,
       }}
     >

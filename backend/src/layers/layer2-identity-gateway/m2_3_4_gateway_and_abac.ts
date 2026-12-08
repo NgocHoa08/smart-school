@@ -31,6 +31,10 @@ const PROTECTED_ROUTE_ROLES: Array<{ prefix: string; roles: string[] }> = [
     roles: ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT"],
   },
   {
+    prefix: "/security/worm-audit",
+    roles: ["SCHOOL_ADMIN"],
+  },
+  {
     prefix: "/security/",
     roles: ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"],
   },
@@ -41,6 +45,23 @@ const PROTECTED_ROUTE_ROLES: Array<{ prefix: string; roles: string[] }> = [
   {
     prefix: "/identity/people",
     roles: ["SCHOOL_ADMIN", "PRINCIPAL"],
+  },
+  {
+    prefix: "/finance/",
+    roles: ["ACCOUNTANT", "PRINCIPAL", "VICE_PRINCIPAL", "PARENT"],
+  },
+  {
+    prefix: "/assets/",
+    roles: [
+      "ASSET_MANAGER",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "HEAD_OF_DEPT",
+      "REGISTRAR",
+      "SCHOOL_ADMIN",
+    ],
   },
 ];
 

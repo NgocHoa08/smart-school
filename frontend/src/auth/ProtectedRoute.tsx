@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ allowedRoles, routeLabel, children }: ProtectedRouteProps) {
-  const { claims, profile, loading } = useAuth();
+  const { claims, profile, loading, isPasswordRecovery } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -31,6 +31,10 @@ export function ProtectedRoute({ allowedRoles, routeLabel, children }: Protected
 
   if (!claims || !profile) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (isPasswordRecovery && location.pathname !== "/reset-password") {
+    return <Navigate to="/reset-password" replace />;
   }
 
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(profile.primary_role)) {
@@ -91,17 +95,23 @@ export function ProtectedRoute({ allowedRoles, routeLabel, children }: Protected
 }
 
 export function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
-  const { claims, profile, loading } = useAuth();
+  const { claims, profile, loading, isPasswordRecovery } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return null;
   }
 
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />;
+  }
+
   if (claims && profile) {
     const requestedPath = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
     const target =
-      requestedPath && requestedPath !== "/login" ? requestedPath : getHomeRouteForRole(profile.primary_role);
+      requestedPath && requestedPath !== "/login" && requestedPath !== "/auth/callback"
+        ? requestedPath
+        : getHomeRouteForRole(profile.primary_role);
     return <Navigate to={target} replace />;
   }
 

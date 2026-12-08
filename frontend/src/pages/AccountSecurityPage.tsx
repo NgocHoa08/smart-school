@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Briefcase, Building2, CheckCircle2, GraduationCap, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Briefcase, Building2, CheckCircle2, GraduationCap, KeyRound, Lock, LogOut, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -13,11 +13,16 @@ export function AccountSecurityPage({
   notify: (msg: string, isError?: boolean) => void;
   sisData?: any;
 }) {
-  const { claims, profile, vneidVerified, signOut, refreshProfile } = useAuth();
+  const { claims, profile, vneidVerified, signOut, signOutAllDevices, updatePassword, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [directRlsSchools, setDirectRlsSchools] = useState<any[]>([]);
+  const [sensitiveTableBlocked, setSensitiveTableBlocked] = useState<boolean | null>(null);
   const [citizenNumber, setCitizenNumber] = useState("001085019923");
   const [verifyingVneid, setVerifyingVneid] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [revokingAll, setRevokingAll] = useState(false);
   const [studentRecords, setStudentRecords] = useState<any[]>(() =>
     Array.isArray(sisData?.students) ? sisData.students : []
   );
@@ -31,12 +36,54 @@ export function AccountSecurityPage({
     navigate("/login", { replace: true });
   };
 
+  const handleSignOutAll = async () => {
+    setRevokingAll(true);
+    try {
+      await signOutAllDevices();
+      navigate("/login", { replace: true });
+    } finally {
+      setRevokingAll(false);
+    }
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      notify("Mật khẩu mới phải có tối thiểu 8 ký tự.", true);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      notify("Mật khẩu xác nhận không khớp.", true);
+      return;
+    }
+    setUpdatingPassword(true);
+    try {
+      await updatePassword(newPassword);
+      setNewPassword("");
+      setConfirmPassword("");
+      notify("Đã cập nhật mật khẩu Supabase Auth thành công.");
+    } catch (err: any) {
+      notify(err?.message || "Không thể đổi mật khẩu.", true);
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
+
   useEffect(() => {
     supabase
       .from("schools")
       .select("school_id, school_name, moet_school_code, school_level")
       .then(({ data }) => {
         if (data) setDirectRlsSchools(data);
+      });
+
+    // Kiểm chứng nguyên tắc quyền tối thiểu trên Data API: truy cập trực tiếp bảng nhạy cảm bị PostgreSQL chặn (42501)
+    supabase
+      .from("gb_score_entries")
+      .select("entry_id")
+      .limit(1)
+      .then(({ error }) => {
+        setSensitiveTableBlocked(Boolean(error));
       });
   }, [profile?.school_id]);
 
@@ -311,7 +358,80 @@ export function AccountSecurityPage({
                   </span>
                 ))}
               </div>
+              {sensitiveTableBlocked !== null && (
+                <div className="mt-3 pt-2.5 border-t border-[#BAE6FD] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600">
+                    Kiểm chứng chặn truy cập trực tiếp Data API vào bảng sổ điểm (<code className="font-mono">gb_score_entries</code>):
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold border shrink-0 ${
+                      sensitiveTableBlocked
+                        ? "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]"
+                        : "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+                    }`}
+                  >
+                    {sensitiveTableBlocked ? "Đã chặn (42501)" : "Cần kiểm tra"}
+                  </span>
+                </div>
+              )}
             </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Đổi mật khẩu & Quản lý phiên đăng nhập"
+            subtitle="Cập nhật mật khẩu trực tiếp qua Supabase Auth hoặc thu hồi toàn bộ phiên trên mọi thiết bị"
+            moduleTag="M2.1 · Auth"
+          >
+            <form onSubmit={handlePasswordChange} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Mật khẩu mới</label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Tối thiểu 8 ký tự"
+                    className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Xác nhận mật khẩu mới</label>
+                <div className="relative">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu"
+                    className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={updatingPassword}
+                  className="px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  {updatingPassword ? "Đang cập nhật..." : "Cập nhật mật khẩu"}
+                </button>
+                <button
+                  type="button"
+                  disabled={revokingAll}
+                  onClick={handleSignOutAll}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  {revokingAll ? "Đang thu hồi..." : "Đăng xuất tất cả thiết bị"}
+                </button>
+              </div>
+            </form>
           </SectionCard>
         </div>
 

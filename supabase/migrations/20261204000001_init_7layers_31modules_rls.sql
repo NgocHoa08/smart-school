@@ -881,6 +881,7 @@ DECLARE
     'fin_invoices',
     'asset_equipments',
     'asset_maintenance_tickets',
+    'sis_class_assets',
     'health_student_records',
     'lcms_materials',
     'lms_course_sections',

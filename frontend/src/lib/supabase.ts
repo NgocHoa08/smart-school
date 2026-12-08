@@ -19,6 +19,7 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
   SUPABASE_PUBLISHABLE_KEY,
   {
     auth: {
+      flowType: "pkce",
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,

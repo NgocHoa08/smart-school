@@ -256,6 +256,7 @@ apiRouter.get(
         "VICE_PRINCIPAL",
       ].includes(role);
       const canAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+      const canWormAudit = role === "SCHOOL_ADMIN";
       const canPeople = ["SCHOOL_ADMIN", "PRINCIPAL"].includes(role);
       const canMail = [
         "PRINCIPAL",
@@ -345,7 +346,7 @@ apiRouter.get(
         return { modules, rlsProof, databaseMode: getDatabaseMode() };
       });
       enqueue("obx", canAdminSec, () => outboxAndExternalConnectorsService.listOutboxAndDlq(tx));
-      enqueue("worm", canAdminSec, () => wormAuditService.listAndVerifyChain(tx, actor.school_id));
+      enqueue("worm", canWormAudit, () => wormAuditService.listAndVerifyChain(tx, actor.school_id));
       enqueue("ops", canAdminSec, () => observabilityAndInfraService.getSecurityAndOpsOverview(tx));
       enqueue("people", canPeople, () => peopleDirectoryAdminService.listAllSchoolPeople(tx, actor));
 
@@ -959,12 +960,30 @@ apiRouter.put(
 
 apiRouter.get(
   "/security/worm-audit",
-  handle(async (req) => runInRequestTenant(req, (tx, actor) => wormAuditService.listAndVerifyChain(tx, actor.school_id)))
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => {
+      if (actor.primary_role !== "SCHOOL_ADMIN") {
+        throw new Error(
+          "RBAC_DENIED (M7.3): Chỉ Quản trị viên hệ thống (SCHOOL_ADMIN) mới có quyền truy cập Nhật ký kiểm toán!"
+        );
+      }
+      return wormAuditService.listAndVerifyChain(tx, actor.school_id);
+    })
+  )
 );
 
 apiRouter.post(
   "/security/worm-audit/simulate-tamper",
-  handle(async (req) => runInRequestTenant(req, (tx) => wormAuditService.simulateTamperAttack(tx)))
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => {
+      if (actor.primary_role !== "SCHOOL_ADMIN") {
+        throw new Error(
+          "RBAC_DENIED (M7.3): Chỉ Quản trị viên hệ thống (SCHOOL_ADMIN) mới có quyền kiểm thử Nhật ký kiểm toán!"
+        );
+      }
+      return wormAuditService.simulateTamperAttack(tx);
+    })
+  )
 );
 
 apiRouter.get(

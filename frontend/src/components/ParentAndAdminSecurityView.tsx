@@ -1019,14 +1019,18 @@ export function AdminArchitectureAndSecurityPanel({
   notify: (msg: string, isErr?: boolean) => void;
 }) {
   const { profile } = useAuth();
-  const canManageAllPeople = profile?.primary_role === "SCHOOL_ADMIN" || profile?.primary_role === "PRINCIPAL";
+  const isSchoolAdmin = profile?.primary_role === "SCHOOL_ADMIN";
+  const canManageAllPeople = isSchoolAdmin || profile?.primary_role === "PRINCIPAL";
   const [subTab, setSubTab] = useState<AdminSubTab>("INFRA_SYNC");
 
   useEffect(() => {
     if (!canManageAllPeople && subTab === "PEOPLE") {
       setSubTab("INFRA_SYNC");
     }
-  }, [canManageAllPeople, subTab]);
+    if (!isSchoolAdmin && subTab === "WORM_AUDIT") {
+      setSubTab("INFRA_SYNC");
+    }
+  }, [canManageAllPeople, isSchoolAdmin, subTab]);
 
   // Bộ lọc cho các tab Quản trị & An toàn thông tin
   const [outboxSearch, setOutboxSearch] = useState("");
@@ -1168,7 +1172,11 @@ export function AdminArchitectureAndSecurityPanel({
     <div>
       <PageHeader
         title="Quản trị hệ thống & An toàn thông tin"
-        description="Giám sát cô lập dữ liệu giữa các trường học, đối soát liên thông Bộ GDĐT, phân vùng mạng VLAN và kiểm tra nhật ký bất biến."
+        description={
+          isSchoolAdmin
+            ? "Giám sát cô lập dữ liệu giữa các trường học, đối soát liên thông Bộ GDĐT, phân vùng mạng VLAN và kiểm tra nhật ký kiểm toán bất biến."
+            : "Giám sát cô lập dữ liệu giữa các trường học, đối soát liên thông Bộ GDĐT và trạng thái phân vùng mạng VLAN."
+        }
         actions={
           <div className="flex flex-wrap gap-2 p-2 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
             <button
@@ -1185,13 +1193,15 @@ export function AdminArchitectureAndSecurityPanel({
             >
               Kiểm thử chặn giả mạo trường
             </button>
-            <button
-              type="button"
-              onClick={simulateDbaTamperWorm}
-              className="px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
-            >
-              Kiểm thử khóa chống xóa nhật ký
-            </button>
+            {isSchoolAdmin && (
+              <button
+                type="button"
+                onClick={simulateDbaTamperWorm}
+                className="px-3 py-1.5 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+              >
+                Kiểm thử khóa chống xóa nhật ký
+              </button>
+            )}
           </div>
         }
       />
@@ -1209,7 +1219,9 @@ export function AdminArchitectureAndSecurityPanel({
               ]
             : []),
           { id: "INFRA_SYNC", label: "Cô lập RLS, Đồng bộ & Mạng VLAN", badge: dlqCount },
-          { id: "WORM_AUDIT", label: `Nhật ký kiểm toán (${wormData?.totalRecords ?? 0})` },
+          ...(isSchoolAdmin
+            ? [{ id: "WORM_AUDIT" as AdminSubTab, label: `Nhật ký kiểm toán (${wormData?.totalRecords ?? 0})` }]
+            : []),
           { id: "ARCHITECTURE", label: "Trạng thái 31 phân hệ" },
         ]}
       />
@@ -1243,13 +1255,23 @@ export function AdminArchitectureAndSecurityPanel({
                 Tổng số trường trên cụm: {archData?.rlsProof?.totalTenantsInCluster ?? 2}
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs text-slate-500">Toàn vẹn chuỗi băm nhật ký WORM</div>
-              <div className="font-bold text-sm text-[#065F46] mt-1.5">
-                {wormData?.chainIntact ? "Nguyên vẹn 100% (SHA-256)" : "Đang kiểm tra"}
+            {isSchoolAdmin ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-xs text-slate-500">Toàn vẹn chuỗi băm nhật ký WORM</div>
+                <div className="font-bold text-sm text-[#065F46] mt-1.5">
+                  {wormData?.chainIntact ? "Nguyên vẹn 100% (SHA-256)" : "Đang kiểm tra"}
+                </div>
+                <div className="text-xs text-slate-500 mt-1">{wormData?.totalRecords ?? 0} bản ghi đã niêm phong</div>
               </div>
-              <div className="text-xs text-slate-500 mt-1">{wormData?.totalRecords ?? 0} bản ghi đã niêm phong</div>
-            </div>
+            ) : (
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="text-xs text-slate-500">Hạ tầng phân vùng mạng VLAN</div>
+                <div className="font-bold text-sm text-[#065F46] mt-1.5">
+                  {(opsInfraData?.vlanSegments || []).length || 5} phân vùng VLAN cô lập
+                </div>
+                <div className="text-xs text-slate-500 mt-1">Tách biệt máy chủ học vụ, phòng thi &amp; IoT</div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1399,7 +1421,7 @@ export function AdminArchitectureAndSecurityPanel({
         </div>
       )}
 
-      {subTab === "WORM_AUDIT" && (
+      {isSchoolAdmin && subTab === "WORM_AUDIT" && (
         <SectionCard
           title="Nhật ký kiểm toán bất biến (WORM SHA-256)"
           subtitle="Mọi thao tác nhạy cảm đều nối chuỗi mã băm mật mã và bị khóa cứng sửa/xóa bởi Trigger PostgreSQL"

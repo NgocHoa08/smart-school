@@ -167,6 +167,9 @@ function getRoleSpecificNavCopy(path: string, role?: string, fallbackTitle = "",
     }
     return { title: "Cài đặt Gmail & Phản ánh", subtitle: "Setup Gmail & gửi phản hồi về Mail" };
   }
+  if (path === "/admin-security" && role !== "SCHOOL_ADMIN") {
+    return { title: "Hạ tầng & An toàn số", subtitle: "Cô lập dữ liệu, đồng bộ & mạng VLAN" };
+  }
   return { title: fallbackTitle, subtitle: fallbackSub };
 }
 
@@ -332,6 +335,7 @@ function AuthenticatedWorkspaceShell() {
       "VICE_PRINCIPAL",
     ].includes(role);
     const canViewAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+    const canViewWormAudit = role === "SCHOOL_ADMIN";
     const canManageAllPeople = ["SCHOOL_ADMIN", "PRINCIPAL"].includes(role);
     const canViewMailFeedback = [
       "PRINCIPAL",
@@ -360,7 +364,9 @@ function AuthenticatedWorkspaceShell() {
     } else if (targetPath.startsWith("/people-directory")) {
       raw = ["people"];
     } else if (targetPath.startsWith("/admin-security")) {
-      raw = canManageAllPeople ? ["arch", "obx", "worm", "ops", "people"] : ["arch", "obx", "worm", "ops"];
+      raw = ["arch", "obx", "ops"];
+      if (canViewWormAudit) raw.push("worm");
+      if (canManageAllPeople) raw.push("people");
     } else if (targetPath.startsWith("/account")) {
       raw = role === "STUDENT" || role === "PARENT" ? ["sis"] : [];
     } else {
@@ -379,7 +385,8 @@ function AuthenticatedWorkspaceShell() {
       if (s === "par") return canViewParent;
       if (s === "res") return canViewResources;
       if (s === "mail") return canViewMailFeedback;
-      if (s === "arch" || s === "obx" || s === "worm" || s === "ops") return canViewAdminSec;
+      if (s === "arch" || s === "obx" || s === "ops") return canViewAdminSec;
+      if (s === "worm") return canViewWormAudit;
       if (s === "people") return canManageAllPeople;
       return false;
     });
@@ -548,6 +555,9 @@ function AuthenticatedWorkspaceShell() {
   }, [refreshBootstrap]);
 
   useEffect(() => {
+    if (profile?.primary_role !== "SCHOOL_ADMIN") {
+      setWormData(null);
+    }
     void refreshRouteData(location.pathname);
   }, [profile?.sub, profile?.primary_role, location.pathname, refreshRouteData]);
 

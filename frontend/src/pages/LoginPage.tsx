@@ -1,11 +1,125 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Building2, KeyRound, Lock, Mail, ShieldCheck, UserPlus, Sparkles } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  BookOpenCheck,
+  GraduationCap,
+  HeartHandshake,
+  KeyRound,
+  Lock,
+  Mail,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { api } from "../api/client";
 import { getHomeRouteForRole, useAuth } from "../auth/AuthContext";
-import { formatRoleName } from "../components/ui/SharedUi";
+import { formatRoleName, matchesVietnameseSearch } from "../components/ui/SharedUi";
 
 type AuthMode = "SIGN_IN" | "SIGN_UP" | "MAGIC_LINK";
+type RoleBoardGroupId = "ALL" | "LEADERSHIP_ADMIN" | "TEACHING" | "OPERATIONS" | "STUDENTS" | "PARENTS";
+
+interface RoleBoardConfig {
+  id: Exclude<RoleBoardGroupId, "ALL">;
+  title: string;
+  subtitle: string;
+  roles: string[];
+  icon: React.ComponentType<{ className?: string }>;
+  headerBg: string;
+  headerBorder: string;
+  titleColor: string;
+  countBadge: string;
+  pillTabActive: string;
+}
+
+const ROLE_BOARD_GROUPS: RoleBoardConfig[] = [
+  {
+    id: "LEADERSHIP_ADMIN",
+    title: "Ban Giám hiệu & Quản trị hệ thống",
+    subtitle: "Hiệu trưởng, Phó Hiệu trưởng & Quản trị viên CNTT",
+    roles: ["PRINCIPAL", "VICE_PRINCIPAL", "SCHOOL_ADMIN"],
+    icon: ShieldCheck,
+    headerBg: "bg-gradient-to-r from-[#EEF2FF] to-[#E0F2FE]",
+    headerBorder: "border-[#C7D2FE]",
+    titleColor: "text-[#3730A3]",
+    countBadge: "bg-[#4F46E5] text-white border-[#4338CA]",
+    pillTabActive: "bg-[#4F46E5] text-white border-[#4338CA]",
+  },
+  {
+    id: "TEACHING",
+    title: "Tổ chuyên môn & Giáo viên giảng dạy",
+    subtitle: "Tổ trưởng chuyên môn, Giáo viên chủ nhiệm & Giáo viên bộ môn",
+    roles: ["HEAD_OF_DEPT", "HOMEROOM_TEACHER", "SUBJECT_TEACHER"],
+    icon: BookOpenCheck,
+    headerBg: "bg-gradient-to-r from-[#E0F2FE] to-[#ECFEFF]",
+    headerBorder: "border-[#BAE6FD]",
+    titleColor: "text-[#0369A1]",
+    countBadge: "bg-[#0284C7] text-white border-[#0369A1]",
+    pillTabActive: "bg-[#0284C7] text-white border-[#0369A1]",
+  },
+  {
+    id: "OPERATIONS",
+    title: "Bộ phận Nghiệp vụ & Vận hành trường",
+    subtitle: "Giáo vụ, Văn thư giữ dấu số, Kế toán, Y tế & Thiết bị",
+    roles: ["REGISTRAR", "CLERK_SEAL", "ACCOUNTANT", "SCHOOL_NURSE", "ASSET_MANAGER"],
+    icon: Briefcase,
+    headerBg: "bg-gradient-to-r from-[#FEF3C7] to-[#FFEDD5]",
+    headerBorder: "border-[#FDE68A]",
+    titleColor: "text-[#92400E]",
+    countBadge: "bg-[#D97706] text-white border-[#B45309]",
+    pillTabActive: "bg-[#D97706] text-white border-[#B45309]",
+  },
+  {
+    id: "STUDENTS",
+    title: "Học sinh",
+    subtitle: "Không gian lịch học, làm bài tập, học liệu, kiểm tra & Gia sư AI",
+    roles: ["STUDENT"],
+    icon: GraduationCap,
+    headerBg: "bg-gradient-to-r from-[#ECFDF5] to-[#D1FAE5]/60",
+    headerBorder: "border-[#A7F3D0]",
+    titleColor: "text-[#065F46]",
+    countBadge: "bg-[#059669] text-white border-[#047857]",
+    pillTabActive: "bg-[#059669] text-white border-[#047857]",
+  },
+  {
+    id: "PARENTS",
+    title: "Phụ huynh học sinh",
+    subtitle: "Theo dõi kết quả học tập, xin phép nghỉ học, học phí VietQR & đồng thuận dữ liệu",
+    roles: ["PARENT"],
+    icon: HeartHandshake,
+    headerBg: "bg-gradient-to-r from-[#FFF1F2] to-[#FCE7F3]/60",
+    headerBorder: "border-[#FECDD3]",
+    titleColor: "text-[#9F1239]",
+    countBadge: "bg-[#E11D48] text-white border-[#BE123C]",
+    pillTabActive: "bg-[#E11D48] text-white border-[#BE123C]",
+  },
+];
+
+function getRoleBadgePalette(role: string): string {
+  switch (role) {
+    case "PRINCIPAL":
+      return "bg-[#EEF2FF] text-[#3730A3] border-[#C7D2FE]";
+    case "VICE_PRINCIPAL":
+      return "bg-[#F5F3FF] text-[#5B21B6] border-[#DDD6FE]";
+    case "SCHOOL_ADMIN":
+      return "bg-[#FDF4FF] text-[#86198F] border-[#F5D0FE]";
+    case "HEAD_OF_DEPT":
+      return "bg-[#ECFEFF] text-[#155E75] border-[#A5F3FC]";
+    case "HOMEROOM_TEACHER":
+      return "bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]";
+    case "SUBJECT_TEACHER":
+      return "bg-[#F0FDFA] text-[#115E59] border-[#99F6E4]";
+    case "STUDENT":
+      return "bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]";
+    case "PARENT":
+      return "bg-[#FFF1F2] text-[#9F1239] border-[#FECDD3]";
+    default:
+      return "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]";
+  }
+}
 
 export function LoginPage() {
   const { signInWithPassword, signUp, signInWithMagicLink } = useAuth();
@@ -23,6 +137,10 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  const [demoSchoolFilter, setDemoSchoolFilter] = useState<string>("ALL");
+  const [demoGroupFilter, setDemoGroupFilter] = useState<RoleBoardGroupId>("ALL");
+  const [demoSearch, setDemoSearch] = useState<string>("");
 
   const fromPathname = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
 
@@ -95,10 +213,40 @@ export function LoginPage() {
     }
   };
 
+  const filteredDemoUsers = useMemo(() => {
+    const all: any[] = bootstrap?.demoUsers || [];
+    return all.filter((u) => {
+      if (demoSchoolFilter !== "ALL" && u.school_id !== demoSchoolFilter) return false;
+      return matchesVietnameseSearch(
+        [u.full_name, u.email, u.username, u.school_name, formatRoleName(u.primary_role)],
+        demoSearch
+      );
+    });
+  }, [bootstrap?.demoUsers, demoSchoolFilter, demoSearch]);
+
+  const roleBoardsWithUsers = useMemo(() => {
+    return ROLE_BOARD_GROUPS.map((group) => {
+      const users = filteredDemoUsers
+        .filter((u) => group.roles.includes(u.primary_role))
+        .sort((a, b) => {
+          const rDiff = group.roles.indexOf(a.primary_role) - group.roles.indexOf(b.primary_role);
+          if (rDiff !== 0) return rDiff;
+          return String(a.full_name || "").localeCompare(String(b.full_name || ""), "vi");
+        });
+      return { ...group, users };
+    });
+  }, [filteredDemoUsers]);
+
+  const visibleBoards = useMemo(() => {
+    return roleBoardsWithUsers.filter(
+      (b) => b.users.length > 0 && (demoGroupFilter === "ALL" || b.id === demoGroupFilter)
+    );
+  }, [roleBoardsWithUsers, demoGroupFilter]);
+
   return (
     <div className="min-h-screen bg-[#F4F9FF] flex flex-col text-slate-900">
       <header className="bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#3898EC] text-white flex items-center justify-center font-bold text-sm">
               THS
@@ -119,8 +267,8 @@ export function LoginPage() {
         </div>
       </header>
 
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-4 lg:sticky lg:top-6 bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-medium">
             {[
               { id: "SIGN_IN", label: "Đăng nhập" },
@@ -141,7 +289,7 @@ export function LoginPage() {
                     setEmail("duc.nm@chuvanan.edu.vn");
                   }
                 }}
-                className={`py-3 px-2 border- cursor-pointer transition-colors ${
+                className={`py-3 px-2 border-b cursor-pointer transition-colors ${
                   mode === tab.id
                     ? "border-[#3898EC] text-[#0284C7] bg-white font-semibold"
                     : "border-transparent text-slate-600 hover:text-slate-900"
@@ -268,38 +416,173 @@ export function LoginPage() {
           </form>
         </section>
 
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <div className="border-b border-slate-100 pb-3">
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#0284C7]" />
-              Trải nghiệm nhanh theo từng vai trò nhà trường
-            </h2>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Chọn một tài khoản mẫu bên dưới để đăng nhập nhanh và mở ngay không gian làm việc theo đúng vai trò.
-            </p>
+        <section className="lg:col-span-8 space-y-4">
+          {/* Thanh tiêu đề & bộ lọc chọn trường / tìm kiếm / lọc nhanh theo nhóm chức vụ */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#0284C7]" />
+                  Trải nghiệm nhanh theo từng nhóm chức vụ nhà trường
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Tài khoản mẫu đã được chia riêng thành từng bảng theo chức vụ để bạn bấm chọn và đăng nhập ngay.
+                </p>
+              </div>
+
+              <div className="relative w-full sm:w-60">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={demoSearch}
+                  onChange={(e) => setDemoSearch(e.target.value)}
+                  placeholder="Tìm họ tên, chức vụ, email..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50/70 focus:bg-white"
+                />
+              </div>
+            </div>
+
+            {/* Lọc theo Trường học */}
+            {(bootstrap?.schools || []).length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                <span className="text-xs font-semibold text-slate-500 mr-1">Trường:</span>
+                <button
+                  type="button"
+                  onClick={() => setDemoSchoolFilter("ALL")}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    demoSchoolFilter === "ALL"
+                      ? "bg-[#0284C7] text-white border-[#0369A1]"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-[#F0F9FF]"
+                  }`}
+                >
+                  Tất cả trường ({(bootstrap?.demoUsers || []).length})
+                </button>
+                {(bootstrap?.schools || []).map((s: any) => {
+                  const countInSchool = (bootstrap?.demoUsers || []).filter(
+                    (u: any) => u.school_id === s.school_id
+                  ).length;
+                  const active = demoSchoolFilter === s.school_id;
+                  return (
+                    <button
+                      key={s.school_id}
+                      type="button"
+                      onClick={() => setDemoSchoolFilter(s.school_id)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[#0284C7] text-white border-[#0369A1]"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-[#F0F9FF]"
+                      }`}
+                    >
+                      {s.school_name} ({countInSchool})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Các phím chọn nhanh từng bảng chức vụ */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDemoGroupFilter("ALL")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                  demoGroupFilter === "ALL"
+                    ? "bg-slate-800 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                Tất cả chức vụ ({filteredDemoUsers.length})
+              </button>
+
+              {roleBoardsWithUsers.map((b) => {
+                const Icon = b.icon;
+                const active = demoGroupFilter === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setDemoGroupFilter(b.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                      active ? b.pillTabActive : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {b.title.split("&")[0].trim()} ({b.users.length})
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
-            {(bootstrap?.demoUsers || []).map((u: any) => (
-              <button
-                key={u.user_id}
-                type="button"
-                data-card-btn="true"
-                disabled={submitting}
-                onClick={() => handleQuickDemoLogin(u.email)}
-                className="text-left p-3 rounded-lg border border-slate-200 hover:border-[#2584DB] hover:bg-[#E0F2FE]/60 transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 rounded">
-                    {formatRoleName(u.primary_role)}
-                  </span>
-                  <span className="text-xs text-slate-500 truncate">{u.school_name}</span>
-                </div>
-                <div className="text-sm font-semibold text-slate-900 mt-1.5 truncate">{u.full_name}</div>
-                <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{u.email}</div>
-              </button>
-            ))}
-          </div>
+          {/* CÁC BẢNG ĐỘC LẬP TÁCH RIÊNG THEO TỪNG NHÓM CHỨC VỤ */}
+          {visibleBoards.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+              Không tìm thấy tài khoản nào khớp với bộ lọc hiện tại.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {visibleBoards.map((board) => {
+                const Icon = board.icon;
+                return (
+                  <div
+                    key={board.id}
+                    className="bg-white border border-slate-200 rounded-xl overflow-hidden ths-page-enter"
+                  >
+                    <div
+                      className={`px-4 py-3 border-b ${board.headerBorder} ${board.headerBg} flex flex-wrap items-center justify-between gap-2`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-8 h-8 rounded-lg bg-white/90 border border-white flex items-center justify-center shadow-2xs">
+                          <Icon className={`w-4 h-4 ${board.titleColor}`} />
+                        </span>
+                        <div>
+                          <h3 className={`text-sm font-bold ${board.titleColor}`}>{board.title}</h3>
+                          <p className="text-[11px] text-slate-600">{board.subtitle}</p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-xs font-bold ${board.countBadge}`}
+                      >
+                        {board.users.length} tài khoản
+                      </span>
+                    </div>
+
+                    <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[290px] overflow-y-auto">
+                      {board.users.map((u: any) => (
+                        <button
+                          key={u.user_id}
+                          type="button"
+                          data-card-btn="true"
+                          disabled={submitting}
+                          onClick={() => handleQuickDemoLogin(u.email)}
+                          className="text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-[#2584DB] hover:bg-[#F0F9FF] transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-md border shrink-0 ${getRoleBadgePalette(
+                                u.primary_role
+                              )}`}
+                            >
+                              {formatRoleName(u.primary_role)}
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-500 truncate" title={u.school_name}>
+                              {u.school_name}
+                            </span>
+                          </div>
+                          <div className="text-sm font-bold text-slate-900 mt-1.5 truncate" title={u.full_name}>
+                            {u.full_name}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{u.email}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
     </div>

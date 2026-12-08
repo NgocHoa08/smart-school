@@ -907,11 +907,42 @@ function AuthenticatedWorkspaceShell() {
                   onChange={(e) => handleQuickSwitchAccount(e.target.value)}
                   className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-slate-900 text-xs font-semibold cursor-pointer max-w-[235px]"
                 >
-                  {(bootstrap?.demoUsers || []).map((u: any) => (
-                    <option key={u.user_id} value={u.email}>
-                      [{u.moet_school_code.split("-").pop()}] {u.full_name} — {formatRoleName(u.primary_role)}
-                    </option>
-                  ))}
+                  {[
+                    {
+                      label: "1. Ban Giám hiệu & Quản trị hệ thống",
+                      roles: ["PRINCIPAL", "VICE_PRINCIPAL", "SCHOOL_ADMIN"],
+                    },
+                    {
+                      label: "2. Tổ chuyên môn & Giáo viên giảng dạy",
+                      roles: ["HEAD_OF_DEPT", "HOMEROOM_TEACHER", "SUBJECT_TEACHER"],
+                    },
+                    {
+                      label: "3. Bộ phận Nghiệp vụ & Vận hành trường",
+                      roles: ["REGISTRAR", "CLERK_SEAL", "ACCOUNTANT", "SCHOOL_NURSE", "ASSET_MANAGER"],
+                    },
+                    {
+                      label: "4. Học sinh",
+                      roles: ["STUDENT"],
+                    },
+                    {
+                      label: "5. Phụ huynh học sinh",
+                      roles: ["PARENT"],
+                    },
+                  ].map((grp) => {
+                    const groupUsers = (bootstrap?.demoUsers || []).filter((u: any) =>
+                      grp.roles.includes(u.primary_role)
+                    );
+                    if (groupUsers.length === 0) return null;
+                    return (
+                      <optgroup key={grp.label} label={grp.label}>
+                        {groupUsers.map((u: any) => (
+                          <option key={u.user_id} value={u.email}>
+                            [{u.moet_school_code.split("-").pop()}] {formatRoleName(u.primary_role)} — {u.full_name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
                   {profile &&
                     bootstrap?.demoUsers &&
                     !bootstrap.demoUsers.some((u: any) => u.email === profile.email) && (

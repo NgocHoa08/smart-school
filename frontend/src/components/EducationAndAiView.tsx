@@ -157,14 +157,71 @@ export function EducationSmartClassroomPanel({
   );
   const [previewMaterialId, setPreviewMaterialId] = useState<string | null>(null);
 
-  // --- State cho Khảo thí trực tuyến (M4.3) ---
+  // --- State cho Khảo thí trực tuyến & Giao bài kiểm tra (M4.3) ---
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [answersByExam, setAnswersByExam] = useState<Record<string, Record<string, number>>>({});
   const [tabBlurCount, setTabBlurCount] = useState(0);
   const [showCreateExamForm, setShowCreateExamForm] = useState(false);
+  const [newExamClassId, setNewExamClassId] = useState("");
+  const [newExamSubject, setNewExamSubject] = useState("TOAN");
   const [newExamTitle, setNewExamTitle] = useState("");
   const [newExamCol, setNewExamCol] = useState<"tx1" | "tx2" | "tx3" | "tx4" | "midterm_score" | "final_score">("tx4");
-  const [newExamDuration, setNewExamDuration] = useState("30");
+  const [newExamDuration, setNewExamDuration] = useState("25");
+  const [newExamDueAt, setNewExamDueAt] = useState(defaultDueLocalString);
+  const [creatingExam, setCreatingExam] = useState(false);
+  const [newExamQuestions, setNewExamQuestions] = useState<
+    Array<{
+      id: string;
+      level: string;
+      question: string;
+      options: string[];
+      correctIndex: number;
+      points: number;
+    }>
+  >([
+    {
+      id: "q1",
+      level: "NHAN_BIET",
+      question: "Câu 1: Chọn phát biểu chính xác nhất theo kiến thức trọng tâm SGK GDPT 2018?",
+      options: [
+        "Phát biểu đầy đủ định nghĩa và thỏa mãn điều kiện xác định",
+        "Phát biểu lược bỏ điều kiện xác định",
+        "Phát biểu đổi ngược dấu hệ số chính",
+        "Phát biểu chỉ đúng với một giá trị riêng lẻ",
+      ],
+      correctIndex: 0,
+      points: 4,
+    },
+    {
+      id: "q2",
+      level: "THONG_HIEU",
+      question: "Câu 2: Bước kiểm tra bắt buộc trước khi kết luận nghiệm hoặc đáp án của bài toán là gì?",
+      options: [
+        "Đối chiếu lại điều kiện xác định / ngữ cảnh của đề bài",
+        "Bỏ qua điều kiện đầu bài",
+        "Làm tròn tùy ý kết quả trung gian",
+        "Không cần đối chiếu đơn vị đo",
+      ],
+      correctIndex: 0,
+      points: 3,
+    },
+    {
+      id: "q3",
+      level: "VAN_DUNG",
+      question: "Câu 3: Trong bài toán vận dụng thực tiễn, phương án tối ưu cần thỏa mãn yêu cầu nào?",
+      options: [
+        "Thỏa mãn đồng thời mô hình toán học và điều kiện thực tế của đại lượng",
+        "Nhận giá trị âm bất kỳ không phụ thuộc thực tế",
+        "Không cần đơn vị đo lường",
+        "Lược bỏ toàn bộ ràng buộc biên",
+      ],
+      correctIndex: 0,
+      points: 3,
+    },
+  ]);
+  const [examTimerByExamId, setExamTimerByExamId] = useState<Record<string, number>>({});
+  const [submittingExamId, setSubmittingExamId] = useState<string | null>(null);
+  const [optimisticStudentAttempts, setOptimisticStudentAttempts] = useState<Record<string, any>>({});
 
   // --- Bộ lọc cho từng tab trong Dạy & Học số ---
   const [hwSearch, setHwSearch] = useState("");
@@ -178,6 +235,8 @@ export function EducationSmartClassroomPanel({
   const [matFilterStatus, setMatFilterStatus] = useState("ALL");
 
   const [examSearch, setExamSearch] = useState("");
+  const [examFilterClassId, setExamFilterClassId] = useState("ALL");
+  const [examFilterStatus, setExamFilterStatus] = useState("ALL");
   const [examFilterSubject, setExamFilterSubject] = useState("ALL");
   const [examFilterCol, setExamFilterCol] = useState("ALL");
   const [attemptSearch, setAttemptSearch] = useState("");
@@ -244,14 +303,37 @@ export function EducationSmartClassroomPanel({
       if (!hwClassId || !classes.some((c: any) => c.class_id === hwClassId)) {
         setHwClassId(ownAssigns[0].class_id);
       }
+      if (!newExamClassId || !classes.some((c: any) => c.class_id === newExamClassId)) {
+        setNewExamClassId(ownAssigns[0].class_id);
+      }
       setHwSubject(ownAssigns[0].subject_code);
+      setNewExamSubject(ownAssigns[0].subject_code);
       if (["TOAN", "NGU_VAN", "TIN_AI"].includes(ownAssigns[0].subject_code)) {
         setMatSubject(ownAssigns[0].subject_code);
       }
-    } else if (classes[0]?.class_id && !hwClassId) {
-      setHwClassId(classes[0].class_id);
+    } else if (classes[0]?.class_id) {
+      if (!hwClassId) setHwClassId(classes[0].class_id);
+      if (!newExamClassId) setNewExamClassId(classes[0].class_id);
     }
-  }, [sisData?.classes, sisData?.teachingAssignments, userId, hwClassId]);
+  }, [sisData?.classes, sisData?.teachingAssignments, userId, hwClassId, newExamClassId]);
+
+  const selectableExamSubjectsForClass = useMemo(() => {
+    const allSubs = ["TOAN", "NGU_VAN", "TIN_AI", "TIENG_ANH", "VAT_LY"];
+    if (isExecutive) return allSubs;
+    const mySubsInClass = (sisData?.teachingAssignments || [])
+      .filter((a: any) => a.teacher_id === userId && (!newExamClassId || a.class_id === newExamClassId))
+      .map((a: any) => a.subject_code);
+    if (mySubsInClass.length > 0) {
+      return Array.from(new Set<string>(mySubsInClass));
+    }
+    return allSubs;
+  }, [isExecutive, sisData?.teachingAssignments, userId, newExamClassId]);
+
+  useEffect(() => {
+    if (selectableExamSubjectsForClass.length > 0 && !selectableExamSubjectsForClass.includes(newExamSubject)) {
+      setNewExamSubject(selectableExamSubjectsForClass[0]);
+    }
+  }, [selectableExamSubjectsForClass, newExamSubject]);
 
   const selectableSubjectsForClass = useMemo(() => {
     const allSubs = ["TOAN", "NGU_VAN", "TIN_AI", "TIENG_ANH", "VAT_LY"];
@@ -331,6 +413,37 @@ export function EducationSmartClassroomPanel({
       (canBghApprove && m.review_status === "BGH_APPROVAL_PENDING")
   ).length;
 
+  const examBadgeCount = useMemo(() => {
+    const exams = (examSmartData?.exams || [])
+      .filter((ex: any) => !optimisticDeletedExamIds[ex.exam_id])
+      .map((ex: any) => (optimisticExamEdits[ex.exam_id] ? { ...ex, ...optimisticExamEdits[ex.exam_id] } : ex));
+
+    if (isStudent) {
+      const submittedExamIds = new Set<string>([
+        ...(examSmartData?.attempts || []).map((a: any) => a.exam_id),
+        ...Object.keys(optimisticStudentAttempts),
+      ]);
+      return exams.filter((ex: any) => ex.status === "OPEN" && !submittedExamIds.has(ex.exam_id)).length;
+    }
+
+    if (canAuthorMaterial) {
+      return exams.filter(
+        (ex: any) => ex.status === "SEALED" && canManageClassSubject(ex.class_id, ex.subject_code)
+      ).length;
+    }
+    return 0;
+  }, [
+    examSmartData?.exams,
+    examSmartData?.attempts,
+    optimisticDeletedExamIds,
+    optimisticExamEdits,
+    optimisticStudentAttempts,
+    isStudent,
+    canAuthorMaterial,
+    myAssignedClassSubjects,
+    isExecutive,
+  ]);
+
   const tabs = useMemo(() => {
     const base: Array<{ id: TeachingSubTab; label: string; badge?: number }> = [
       {
@@ -347,14 +460,18 @@ export function EducationSmartClassroomPanel({
         label: isStudent ? "Bài giảng & Học liệu" : "Kho học liệu số",
         badge: actionableMaterialsCount,
       },
-      { id: "EXAM", label: isStudent ? "Làm bài kiểm tra" : "Đề thi & Kết quả nộp bài" },
+      {
+        id: "EXAM",
+        label: isStudent ? "Làm bài kiểm tra" : "Giao bài kiểm tra & Đề thi",
+        badge: examBadgeCount,
+      },
       { id: "ATTENDANCE", label: isStudent ? "Chuyên cần của em" : "Điểm danh lớp thông minh" },
     ];
     if (isStudent) {
       base.push({ id: "MY_GRADES", label: "Kết quả học tập của em" });
     }
     return base;
-  }, [isStudent, homeworkBadgeCount, actionableMaterialsCount]);
+  }, [isStudent, homeworkBadgeCount, actionableMaterialsCount, examBadgeCount]);
 
   // --- Handlers M4.1 Bài tập ---
   const handleCreateHomework = async (e: React.FormEvent) => {
@@ -586,26 +703,65 @@ export function EducationSmartClassroomPanel({
     }
   };
 
-  // --- Handlers M4.3 Khảo thí ---
-  const filteredExams = useMemo(() => {
-    const exams = (examSmartData?.exams || [])
+  // --- Handlers M4.3 Khảo thí & Giao bài kiểm tra ---
+  const allMergedExams = useMemo(() => {
+    return (examSmartData?.exams || [])
       .filter((ex: any) => !optimisticDeletedExamIds[ex.exam_id])
       .map((ex: any) => (optimisticExamEdits[ex.exam_id] ? { ...ex, ...optimisticExamEdits[ex.exam_id] } : ex));
-    return exams.filter((ex: any) => {
+  }, [examSmartData?.exams, optimisticDeletedExamIds, optimisticExamEdits]);
+
+  const filteredExams = useMemo(() => {
+    return allMergedExams.filter((ex: any) => {
+      if (!isStudent && examFilterClassId !== "ALL" && ex.class_id !== examFilterClassId) return false;
+      if (!isStudent && examFilterStatus !== "ALL" && ex.status !== examFilterStatus) return false;
       if (examFilterSubject !== "ALL" && ex.subject_code !== examFilterSubject) return false;
       if (examFilterCol !== "ALL" && ex.target_gradebook_col !== examFilterCol) return false;
       return matchesVietnameseSearch(
-        [ex.title, ex.matrix_summary, SUBJECT_NAMES[ex.subject_code], ex.subject_code],
+        [
+          ex.title,
+          ex.matrix_summary,
+          ex.class_name,
+          ex.assigned_teacher_name,
+          SUBJECT_NAMES[ex.subject_code],
+          ex.subject_code,
+        ],
         examSearch
       );
     });
-  }, [examSmartData?.exams, optimisticDeletedExamIds, optimisticExamEdits, examFilterSubject, examFilterCol, examSearch]);
+  }, [
+    allMergedExams,
+    isStudent,
+    examFilterClassId,
+    examFilterStatus,
+    examFilterSubject,
+    examFilterCol,
+    examSearch,
+  ]);
 
   const selectedExam = useMemo(() => {
     return filteredExams.find((e: any) => e.exam_id === selectedExamId) || filteredExams[0] || null;
   }, [filteredExams, selectedExamId]);
 
   const currentExamAnswers = selectedExam ? answersByExam[selectedExam.exam_id] || {} : {};
+
+  // Đồng hồ đếm ngược thời gian làm bài cho Học sinh khi đang mở bài kiểm tra
+  useEffect(() => {
+    if (!isStudent || subTab !== "EXAM" || !selectedExam || selectedExam.status !== "OPEN") return;
+    const eid = selectedExam.exam_id;
+    setExamTimerByExamId((prev) => {
+      if (prev[eid] !== undefined) return prev;
+      return { ...prev, [eid]: Math.max(60, Number(selectedExam.duration_minutes || 25) * 60) };
+    });
+
+    const interval = window.setInterval(() => {
+      setExamTimerByExamId((prev) => {
+        const cur = prev[eid];
+        if (cur === undefined || cur <= 0) return prev;
+        return { ...prev, [eid]: cur - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isStudent, subTab, selectedExam]);
 
   const setExamOption = (examId: string, questionId: string, optIdx: number) => {
     setAnswersByExam((prev) => ({
@@ -617,76 +773,99 @@ export function EducationSmartClassroomPanel({
     }));
   };
 
-  const handleCreateExam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const targetClassId = hwClassId || sisData?.classes?.[0]?.class_id;
+  const handleAssignExamStatus = async (
+    examObj: any,
+    nextStatus: "OPEN" | "SEALED" | "CLOSED_PUSHED"
+  ) => {
+    const eid = examObj.exam_id;
+    const optimisticPatch = {
+      status: nextStatus,
+      assigned_teacher_name: profile?.full_name || examObj.assigned_teacher_name,
+      assigned_at: nextStatus === "OPEN" ? new Date().toISOString() : examObj.assigned_at,
+    };
+    setOptimisticExamEdits((prev) => ({
+      ...prev,
+      [eid]: { ...(prev[eid] || {}), ...optimisticPatch },
+    }));
+
+    if (nextStatus === "OPEN") {
+      notify(
+        `Đã GIAO BÀI KIỂM TRA "${examObj.title}" cho Lớp ${examObj.class_name || ""}! Học sinh trong lớp đã nhìn thấy đề do thầy/cô giao để vào làm bài.`
+      );
+    } else if (nextStatus === "SEALED") {
+      notify(
+        `Đã thu hồi đề "${examObj.title}" về trạng thái Chưa giao — Học sinh sẽ không thấy bài kiểm tra này trên màn hình làm bài nữa.`
+      );
+    } else {
+      notify(`Đã khóa nhận bài nộp cho bài kiểm tra "${examObj.title}".`);
+    }
+
+    try {
+      await api.request(`/exams/${eid}/assign`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      void onRefresh().finally(() => {
+        setOptimisticExamEdits((prev) => {
+          const next = { ...prev };
+          delete next[eid];
+          return next;
+        });
+      });
+    } catch (err: any) {
+      setOptimisticExamEdits((prev) => {
+        const next = { ...prev };
+        delete next[eid];
+        return next;
+      });
+      notify(err.message, true);
+    }
+  };
+
+  const submitCreateExam = async (assignImmediately: boolean) => {
+    const targetClassId = newExamClassId || hwClassId || sisData?.classes?.[0]?.class_id;
     if (!targetClassId) {
-      notify("Chưa tìm thấy lớp học để giao đề kiểm tra.", true);
+      notify("Chưa tìm thấy lớp học để tạo đề kiểm tra.", true);
       return;
     }
     if (!newExamTitle.trim()) {
-      notify("Vui lòng nhập tên kỳ kiểm tra trực tuyến.", true);
+      notify("Vui lòng nhập tên bài kiểm tra trực tuyến.", true);
       return;
     }
+    if (newExamQuestions.length === 0) {
+      notify("Đề kiểm tra cần có ít nhất 1 câu hỏi trắc nghiệm.", true);
+      return;
+    }
+
+    setCreatingExam(true);
     try {
       const created = await api.request("/exams", {
         method: "POST",
         body: JSON.stringify({
           classId: targetClassId,
-          subjectCode: hwSubject,
+          subjectCode: newExamSubject,
           title: newExamTitle.trim(),
           targetGradebookCol: newExamCol,
-          durationMinutes: Number(newExamDuration || 30),
-          questions: [
-            {
-              id: "q1",
-              level: "NHAN_BIET",
-              question: `Kiến thức nền tảng môn ${SUBJECT_NAMES[hwSubject] || hwSubject}: Chọn phát biểu chính xác nhất theo SGK GDPT 2018?`,
-              options: [
-                "Phát biểu chuẩn xác theo định nghĩa và điều kiện xác định",
-                "Phát biểu thiếu điều kiện biên",
-                "Phát biểu ngược dấu hệ số",
-                "Phát biểu không áp dụng cho tập số thực",
-              ],
-              correctIndex: 0,
-              points: 4.0,
-            },
-            {
-              id: "q2",
-              level: "THONG_HIEU",
-              question: "Khi biến đổi tương đương biểu thức hoặc phân tích ngữ liệu, bước kiểm tra nào là bắt buộc?",
-              options: [
-                "Đối chiếu lại điều kiện xác định / ngữ cảnh trước khi kết luận",
-                "Bỏ qua điều kiện đầu bài",
-                "Làm tròn tùy ý các hệ số trung gian",
-                "Chỉ ghi đáp số cuối không cần kiểm chứng",
-              ],
-              correctIndex: 0,
-              points: 3.0,
-            },
-            {
-              id: "q3",
-              level: "VAN_DUNG",
-              question: "Trong mô hình hóa bài toán thực tiễn, kết quả tối ưu đạt được khi nào?",
-              options: [
-                "Thỏa mãn đồng thời phương trình mô hình và điều kiện thực tế của đại lượng",
-                "Khi đại lượng nhận giá trị âm bất kỳ",
-                "Không phụ thuộc đơn vị đo",
-                "Khi lược bỏ các ràng buộc biên",
-              ],
-              correctIndex: 0,
-              points: 3.0,
-            },
-          ],
+          durationMinutes: Number(newExamDuration || 25),
+          assignImmediately,
+          dueAt: newExamDueAt ? new Date(newExamDueAt).toISOString() : undefined,
+          questions: newExamQuestions,
         }),
       });
-      notify("Đã khởi tạo đề kiểm tra trực tuyến mới theo ma trận năng lực!");
+      const clsObj = (sisData?.classes || []).find((c: any) => c.class_id === targetClassId);
+      notify(
+        assignImmediately
+          ? `Đã tạo và GIAO NGAY bài kiểm tra "${created.title}" cho Lớp ${clsObj?.class_name || created.class_name || ""}! Học sinh đã thấy bài kiểm tra để vào làm.`
+          : `Đã lưu đề chuẩn bị "${created.title}" (Trạng thái: Chưa giao — Học sinh chưa thấy cho tới khi thầy/cô bấm nút "Giao bài kiểm tra").`
+      );
       setNewExamTitle("");
       setShowCreateExamForm(false);
       setSelectedExamId(created.exam_id);
       await onRefresh();
     } catch (err: any) {
       notify(err.message, true);
+    } finally {
+      setCreatingExam(false);
     }
   };
 
@@ -701,6 +880,7 @@ export function EducationSmartClassroomPanel({
       );
       return;
     }
+    setSubmittingExamId(examObj.exam_id);
     try {
       const res = await api.request(`/exams/${examObj.exam_id}/submit`, {
         method: "POST",
@@ -709,13 +889,19 @@ export function EducationSmartClassroomPanel({
           tabBlurCount,
         }),
       });
+      setOptimisticStudentAttempts((prev) => ({
+        ...prev,
+        [examObj.exam_id]: res.attempt,
+      }));
       notify(
-        `Em đã nộp bài thành công! Điểm trắc nghiệm tạm tính: ${res.attempt?.auto_score} điểm (đã gửi sang hộp thư Điểm đề xuất chờ thầy/cô xác nhận).`
+        `Em đã nộp bài kiểm tra thành công! Điểm đạt được: ${res.attempt?.auto_score} / 10 điểm (đã gửi kết quả về giáo viên giao bài chờ duyệt vào sổ điểm).`
       );
       setTabBlurCount(0);
       void onRefresh();
     } catch (err: any) {
       notify(err.message, true);
+    } finally {
+      setSubmittingExamId(null);
     }
   };
 
@@ -2230,15 +2416,48 @@ export function EducationSmartClassroomPanel({
         </div>
       )}
 
-      {/* ================= TAB 3: KHẢO THÍ TRỰC TUYẾN (M4.3) ================= */}
+      {/* ================= TAB 3: KHẢO THÍ TRỰC TUYẾN & GIAO BÀI KIỂM TRA (M4.3) ================= */}
       {subTab === "EXAM" && (
         <div className="space-y-4">
           <FilterBar
             className=""
             searchValue={examSearch}
             onSearchChange={setExamSearch}
-            searchPlaceholder="Tìm tên kỳ kiểm tra, ma trận đề..."
+            searchPlaceholder={
+              isStudent
+                ? "Tìm tên bài kiểm tra, môn học, tên cô/thầy giao đề..."
+                : "Tìm tên bài kiểm tra, lớp học, ma trận đề..."
+            }
             selects={[
+              ...(!isStudent
+                ? [
+                    {
+                      id: "exam-class",
+                      ariaLabel: "Lọc theo lớp nhận đề",
+                      value: examFilterClassId,
+                      onChange: setExamFilterClassId,
+                      options: [
+                        { value: "ALL", label: "Tất cả các lớp" },
+                        ...(sisData?.classes || []).map((c: any) => ({
+                          value: c.class_id,
+                          label: `Lớp ${c.class_name}`,
+                        })),
+                      ],
+                    },
+                    {
+                      id: "exam-assign-status",
+                      ariaLabel: "Lọc theo trạng thái giao bài",
+                      value: examFilterStatus,
+                      onChange: setExamFilterStatus,
+                      options: [
+                        { value: "ALL", label: "Tất cả trạng thái giao đề" },
+                        { value: "SEALED", label: "Chưa giao (HS chưa thấy)" },
+                        { value: "OPEN", label: "Đã giao cho học sinh làm bài" },
+                        { value: "CLOSED_PUSHED", label: "Đã khóa thu bài" },
+                      ],
+                    },
+                  ]
+                : []),
               {
                 id: "exam-subject",
                 ariaLabel: "Lọc đề theo môn học",
@@ -2270,464 +2489,989 @@ export function EducationSmartClassroomPanel({
               },
             ]}
             resultCount={filteredExams.length}
-            totalCount={(examSmartData?.exams || []).length}
+            totalCount={allMergedExams.length}
             onReset={() => {
               setExamSearch("");
+              setExamFilterClassId("ALL");
+              setExamFilterStatus("ALL");
               setExamFilterSubject("ALL");
               setExamFilterCol("ALL");
             }}
           />
 
-          {(filteredExams.length > 0 || canAuthorMaterial) && (
+          {/* THANH CÔNG CỤ DÀNH CHO GIÁO VIÊN: TẠO & GIAO BÀI KIỂM TRA */}
+          {canAuthorMaterial && (
             <div className="flex flex-wrap items-center justify-between gap-3 bg-[#EEF7FF] p-3.5 rounded-xl border-2 border-[#93C5FD]">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-xs font-bold text-[#0369A1]">Ca kiểm tra trực tuyến:</span>
-                {filteredExams.length > 0 ? (
-                  <select
-                    value={selectedExam?.exam_id || ""}
-                    onChange={(e) => setSelectedExamId(e.target.value)}
-                    className="px-3 py-1.5 text-sm border-2 border-[#93C5FD] rounded-lg bg-white font-bold text-slate-800"
-                  >
-                    {filteredExams.map((ex: any) => (
-                      <option key={ex.exam_id} value={ex.exam_id}>
-                        [{SUBJECT_NAMES[ex.subject_code] || ex.subject_code}] {ex.title} ({ex.duration_minutes} phút)
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span className="text-xs text-slate-500">Không có ca kiểm tra khớp bộ lọc</span>
-                )}
+              <div className="text-xs text-[#0369A1] leading-relaxed">
+                <strong className="text-sm block text-slate-900">
+                  Quản lý Đề thi &amp; Giao bài kiểm tra cho Học sinh
+                </strong>
+                Đề ở trạng thái <strong>Chưa giao (Niêm phong)</strong> sẽ ẩn hoàn toàn với học sinh. Chỉ khi thầy/cô
+                bấm nút <strong>Giao bài kiểm tra</strong> thì học sinh lớp đó mới nhìn thấy đề để làm bài.
               </div>
 
-              {canAuthorMaterial && (
-                <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white border-2 border-[#93C5FD]">
-                  {selectedExam && canManageClassSubject(selectedExam.class_id, selectedExam.subject_code) && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCreateExamForm(false);
-                          setConfirmDeleteExamId(null);
-                          setEditingExamId((cur) => (cur === selectedExam.exam_id ? null : selectedExam.exam_id));
-                          setEditExamDraft({
-                            title: selectedExam.title || "",
-                            targetGradebookCol: selectedExam.target_gradebook_col || "tx4",
-                            durationMinutes: String(selectedExam.duration_minutes || 30),
-                            matrixSummary: selectedExam.matrix_summary || "",
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        Sửa đề
-                      </button>
+              <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border-2 border-[#93C5FD]">
+                <button
+                  type="button"
+                  onClick={() => void onRefresh()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#F0F9FF] hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Đồng bộ bài nộp
+                </button>
 
-                      {confirmDeleteExamId === selectedExam.exam_id ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const eid = selectedExam.exam_id;
-                              setConfirmDeleteExamId(null);
-                              setEditingExamId(null);
-                              setOptimisticDeletedExamIds((prev) => ({ ...prev, [eid]: true }));
-                              notify(`Đã xóa ca kiểm tra "${selectedExam.title}".`);
-                              try {
-                                await api.request(`/exams/${eid}`, { method: "DELETE" });
-                                void onRefresh().finally(() => {
-                                  setOptimisticDeletedExamIds((prev) => {
-                                    const next = { ...prev };
-                                    delete next[eid];
-                                    return next;
-                                  });
-                                });
-                              } catch (err: any) {
-                                setOptimisticDeletedExamIds((prev) => {
-                                  const next = { ...prev };
-                                  delete next[eid];
-                                  return next;
-                                });
-                                notify(err.message, true);
-                              }
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
-                          >
-                            Xác nhận xóa
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteExamId(null)}
-                            className="px-2.5 py-1.5 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
-                          >
-                            Hủy
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteExamId(selectedExam.exam_id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#B91C1C] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Xóa đề
-                        </button>
-                      )}
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingExamId(null);
-                      setShowCreateExamForm((v) => !v);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    {showCreateExamForm ? "Đóng tạo đề" : "Tạo ca kiểm tra mới"}
-                  </button>
-                </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingExamId(null);
+                    setShowCreateExamForm((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  {showCreateExamForm ? "Đóng khung soạn đề" : "Soạn đề & Giao bài kiểm tra mới"}
+                </button>
+              </div>
             </div>
           )}
 
-          {canAuthorMaterial && selectedExam && editingExamId === selectedExam.exam_id && (
-            <SectionCard title="Chỉnh sửa thông tin ca kiểm tra trực tuyến" moduleTag="M4.3">
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const eid = selectedExam.exam_id;
-                  const patch = {
-                    title: editExamDraft.title.trim(),
-                    target_gradebook_col: editExamDraft.targetGradebookCol,
-                    duration_minutes: Math.max(5, Math.min(180, Number(editExamDraft.durationMinutes) || 30)),
-                    matrix_summary: editExamDraft.matrixSummary.trim(),
-                  };
-                  if (!patch.title) {
-                    notify("Tên ca kiểm tra không được để trống.", true);
-                    return;
-                  }
-                  setOptimisticExamEdits((prev) => ({ ...prev, [eid]: patch }));
-                  setEditingExamId(null);
-                  notify("Đã cập nhật ca kiểm tra trực tuyến.");
-                  try {
-                    await api.request(`/exams/${eid}`, {
-                      method: "PUT",
-                      body: JSON.stringify({
-                        title: patch.title,
-                        targetGradebookCol: patch.target_gradebook_col,
-                        durationMinutes: patch.duration_minutes,
-                        matrixSummary: patch.matrix_summary,
-                      }),
-                    });
-                    void onRefresh().finally(() => {
-                      setOptimisticExamEdits((prev) => {
-                        const next = { ...prev };
-                        delete next[eid];
-                        return next;
-                      });
-                    });
-                  } catch (err: any) {
-                    setOptimisticExamEdits((prev) => {
-                      const next = { ...prev };
-                      delete next[eid];
-                      return next;
-                    });
-                    notify(err.message, true);
-                  }
-                }}
-                className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
-              >
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Tên bài kiểm tra *</label>
-                  <input
-                    required
-                    value={editExamDraft.title}
-                    onChange={(e) => setEditExamDraft((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Cột điểm đích (M3.2)</label>
-                  <select
-                    value={editExamDraft.targetGradebookCol}
-                    onChange={(e) => setEditExamDraft((p) => ({ ...p, targetGradebookCol: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="tx1">Thường xuyên 1 (TX1)</option>
-                    <option value="tx2">Thường xuyên 2 (TX2)</option>
-                    <option value="tx3">Thường xuyên 3 (TX3)</option>
-                    <option value="tx4">Thường xuyên 4 (TX4)</option>
-                    <option value="midterm_score">Giữa kỳ</option>
-                    <option value="final_score">Cuối kỳ</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Thời lượng (phút)</label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="180"
-                    value={editExamDraft.durationMinutes}
-                    onChange={(e) => setEditExamDraft((p) => ({ ...p, durationMinutes: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-lg bg-white"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Ma trận đặc tả đề</label>
-                  <input
-                    value={editExamDraft.matrixSummary}
-                    onChange={(e) => setEditExamDraft((p) => ({ ...p, matrixSummary: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="submit"
-                    className="flex-1 py-2 px-3 rounded-lg bg-[#3898EC] hover:bg-[#2584DB] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Lưu cập nhật
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingExamId(null)}
-                    className="py-2 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs cursor-pointer"
-                  >
-                    Hủy
-                  </button>
-                </div>
-              </form>
-            </SectionCard>
-          )}
-
+          {/* BIỂU MẪU SOẠN ĐỀ & GIAO BÀI KIỂM TRA MỚI (CÓ SOẠN CÂU HỎI + CHỌN LỚP + 2 CHẾ ĐỘ LƯU NHÁP / GIAO NGAY) */}
           {canAuthorMaterial && showCreateExamForm && (
             <SectionCard
-              title="Khởi tạo ca kiểm tra trực tuyến theo ma trận năng lực"
-              subtitle="Hệ thống tự chấm trắc nghiệm và đẩy Điểm đề xuất sang Sổ điểm điện tử chờ giáo viên bộ môn xác nhận"
+              title="Soạn Đề kiểm tra mới & Giao bài cho Lớp"
+              subtitle="Thầy/Cô có thể lưu đề chuẩn bị (học sinh chưa thấy) hoặc bấm Giao bài kiểm tra ngay cho lớp làm bài"
               moduleTag="M4.3"
             >
-              <form onSubmit={handleCreateExam} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Tên bài kiểm tra</label>
-                  <input
-                    required
-                    value={newExamTitle}
-                    onChange={(e) => setNewExamTitle(e.target.value)}
-                    placeholder="VD: Kiểm tra 15 phút — Chủ đề Hàm số..."
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Cột điểm đích (M3.2)</label>
-                  <select
-                    value={newExamCol}
-                    onChange={(e) => setNewExamCol(e.target.value as any)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="tx1">Thường xuyên 1 (TX1)</option>
-                    <option value="tx2">Thường xuyên 2 (TX2)</option>
-                    <option value="tx3">Thường xuyên 3 (TX3)</option>
-                    <option value="tx4">Thường xuyên 4 (TX4)</option>
-                    <option value="midterm_score">Giữa kỳ</option>
-                    <option value="final_score">Cuối kỳ</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min="5"
-                    max="180"
-                    value={newExamDuration}
-                    onChange={(e) => setNewExamDuration(e.target.value)}
-                    className="w-20 px-2.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
-                    title="Thời lượng (phút)"
-                  />
-                  <button
-                    type="submit"
-                    className="flex-1 py-2 px-3 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Mở ca thi
-                  </button>
-                </div>
-              </form>
-            </SectionCard>
-          )}
-
-          {!selectedExam ? (
-            <SectionCard title="Phòng khảo thí trực tuyến" moduleTag="M4.3">
-              <div className="py-8 text-center text-sm text-slate-500">
-                Hiện chưa có ca kiểm tra trực tuyến nào đang mở cho lớp học.
-              </div>
-            </SectionCard>
-          ) : isStudent ? (
-            <SectionCard
-              title={selectedExam.title}
-              subtitle={`Thời lượng ${selectedExam.duration_minutes} phút · Sau khi nộp bài, kết quả sẽ được gửi tới giáo viên bộ môn để xác nhận vào sổ điểm`}
-              moduleTag="M4.3"
-              headerRight={
-                tabBlurCount > 0 ? (
-                  <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-xs font-medium">
-                    Cảnh báo rời màn hình: {tabBlurCount} lần
-                  </span>
-                ) : undefined
-              }
-            >
-              {(examSmartData?.attempts || []).some((at: any) => at.exam_id === selectedExam.exam_id) && (
-                <div className="mb-4 p-3.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-sm text-[#065F46]">
-                  Lần nộp bài gần nhất của em đạt{" "}
-                  <strong className="font-mono">
-                    {(examSmartData?.attempts || []).find((at: any) => at.exam_id === selectedExam.exam_id)?.auto_score}{" "}
-                    điểm
-                  </strong>{" "}
-                  (đã gửi giáo viên bộ môn chờ xác nhận).
-                </div>
-              )}
-
-              <div className="space-y-4 max-w-3xl">
-                {(selectedExam.questions_json || []).map((q: any, idx: number) => (
-                  <div key={q.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200/90">
-                    <div className="text-sm font-semibold text-slate-900">
-                      Câu {idx + 1} <span className="text-xs font-normal text-slate-500">({q.points} điểm)</span>:{" "}
-                      {q.question}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
-                      {q.options.map((opt: string, optIdx: number) => (
-                        <label
-                          key={optIdx}
-                          className={`px-3.5 py-2.5 rounded-lg border text-sm cursor-pointer flex items-center gap-2.5 transition-colors ${
-                            currentExamAnswers[q.id] === optIdx
-                              ? "border-[#3898EC] bg-[#E0F2FE] font-medium text-[#0284C7]"
-                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name={`${selectedExam.exam_id}-${q.id}`}
-                            checked={currentExamAnswers[q.id] === optIdx}
-                            onChange={() => setExamOption(selectedExam.exam_id, q.id, optIdx)}
-                          />
-                          <span>{opt}</span>
-                        </label>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1">Lớp nhận bài kiểm tra *</label>
+                    <select
+                      value={newExamClassId}
+                      onChange={(e) => setNewExamClassId(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border-2 border-[#3898EC] rounded-lg bg-white font-bold text-slate-800"
+                    >
+                      {(sisData?.classes || []).map((c: any) => (
+                        <option key={c.class_id} value={c.class_id}>
+                          Lớp {c.class_name}
+                        </option>
                       ))}
-                    </div>
+                    </select>
                   </div>
-                ))}
 
-                <div className="pt-2">
-                  <div className="inline-flex items-center p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD]">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1">Môn kiểm tra *</label>
+                    <select
+                      value={newExamSubject}
+                      onChange={(e) => setNewExamSubject(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white font-semibold"
+                    >
+                      {selectableExamSubjectsForClass.map((subCode) => (
+                        <option key={subCode} value={subCode}>
+                          {SUBJECT_NAMES[subCode] || subCode}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-800 mb-1">Tên bài kiểm tra *</label>
+                    <input
+                      required
+                      value={newExamTitle}
+                      onChange={(e) => setNewExamTitle(e.target.value)}
+                      placeholder="VD: Kiểm tra 15 phút — Chuyên đề Hàm số..."
+                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1">Cột điểm đích (M3.2)</label>
+                    <select
+                      value={newExamCol}
+                      onChange={(e) => setNewExamCol(e.target.value as any)}
+                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="tx1">Thường xuyên 1 (TX1)</option>
+                      <option value="tx2">Thường xuyên 2 (TX2)</option>
+                      <option value="tx3">Thường xuyên 3 (TX3)</option>
+                      <option value="tx4">Thường xuyên 4 (TX4)</option>
+                      <option value="midterm_score">Giữa kỳ</option>
+                      <option value="final_score">Cuối kỳ</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1">Thời lượng (phút)</label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="180"
+                      value={newExamDuration}
+                      onChange={(e) => setNewExamDuration(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg font-mono bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Khung soạn câu hỏi trắc nghiệm */}
+                <div className="space-y-3 pt-2 border-t border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0369A1]">
+                      Danh sách câu hỏi trắc nghiệm ({newExamQuestions.length} câu · Bấm chọn đáp án đúng cho từng câu)
+                    </span>
                     <button
                       type="button"
-                      onClick={() => submitStudentExam(selectedExam)}
-                      className="px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-sm font-bold cursor-pointer"
+                      onClick={() =>
+                        setNewExamQuestions((prev) => [
+                          ...prev,
+                          {
+                            id: `q${Date.now()}`,
+                            level: "VAN_DUNG",
+                            question: `Câu ${prev.length + 1}: Nhập nội dung câu hỏi kiểm tra...`,
+                            options: ["Đáp án A (Đúng)", "Đáp án B", "Đáp án C", "Đáp án D"],
+                            correctIndex: 0,
+                            points: 2,
+                          },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                     >
-                      Hoàn thành &amp; nộp bài kiểm tra
+                      <Plus className="w-3.5 h-3.5" />
+                      Thêm câu hỏi
                     </button>
                   </div>
-                </div>
-              </div>
-            </SectionCard>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7">
-                <SectionCard title={selectedExam.title} subtitle={selectedExam.matrix_summary} moduleTag="M4.3">
-                  <div className="space-y-3">
-                    {(selectedExam.questions_json || []).map((q: any, idx: number) => (
-                      <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
-                        <div className="font-semibold text-slate-900">
-                          Câu {idx + 1} ({q.level} · {q.points}đ): {q.question}
+
+                  <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                    {newExamQuestions.map((q, qIdx) => (
+                      <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded bg-[#E0F2FE] border border-[#93C5FD] text-xs font-bold text-[#0369A1]">
+                              Câu {qIdx + 1}
+                            </span>
+                            <select
+                              value={q.level}
+                              onChange={(e) =>
+                                setNewExamQuestions((prev) =>
+                                  prev.map((item, idx) => (idx === qIdx ? { ...item, level: e.target.value } : item))
+                                )
+                              }
+                              className="px-2 py-1 text-xs border border-slate-300 rounded bg-white font-semibold"
+                            >
+                              <option value="NHAN_BIET">Nhận biết</option>
+                              <option value="THONG_HIEU">Thông hiểu</option>
+                              <option value="VAN_DUNG">Vận dụng</option>
+                            </select>
+                            <div className="flex items-center gap-1 text-xs">
+                              <span>Điểm:</span>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0.5"
+                                max="10"
+                                value={q.points}
+                                onChange={(e) =>
+                                  setNewExamQuestions((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === qIdx ? { ...item, points: Number(e.target.value) || 1 } : item
+                                    )
+                                  )
+                                }
+                                className="w-14 px-2 py-1 text-xs font-mono border border-slate-300 rounded bg-white"
+                              />
+                            </div>
+                          </div>
+
+                          {newExamQuestions.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewExamQuestions((prev) => prev.filter((_, idx) => idx !== qIdx))
+                              }
+                              className="px-2.5 py-1 rounded border border-[#F87171] bg-[#FEF2F2] text-[#B91C1C] text-xs font-bold cursor-pointer"
+                            >
+                              Xóa câu
+                            </button>
+                          )}
                         </div>
-                        <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600">
-                          {q.options.map((opt: string, optIdx: number) => (
+
+                        <input
+                          value={q.question}
+                          onChange={(e) =>
+                            setNewExamQuestions((prev) =>
+                              prev.map((item, idx) => (idx === qIdx ? { ...item, question: e.target.value } : item))
+                            )
+                          }
+                          placeholder="Nhập câu hỏi..."
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-medium"
+                        />
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {q.options.map((optVal, optIdx) => (
                             <div
                               key={optIdx}
-                              className={`px-2.5 py-1.5 rounded border ${
-                                optIdx === q.correctIndex
-                                  ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46] font-medium"
-                                  : "bg-white border-slate-200"
+                              className={`flex items-center gap-2 p-2 rounded-lg border ${
+                                q.correctIndex === optIdx
+                                  ? "border-[#059669] bg-[#ECFDF5]"
+                                  : "border-slate-200 bg-white"
                               }`}
                             >
-                              {opt}
+                              <input
+                                type="radio"
+                                name={`correct-${q.id}`}
+                                checked={q.correctIndex === optIdx}
+                                onChange={() =>
+                                  setNewExamQuestions((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === qIdx ? { ...item, correctIndex: optIdx } : item
+                                    )
+                                  )
+                                }
+                                title="Đánh dấu là đáp án đúng"
+                              />
+                              <input
+                                value={optVal}
+                                onChange={(e) =>
+                                  setNewExamQuestions((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === qIdx
+                                        ? {
+                                            ...item,
+                                            options: item.options.map((o, oi) =>
+                                              oi === optIdx ? e.target.value : o
+                                            ),
+                                          }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="flex-1 text-xs px-2 py-1 border border-slate-200 rounded bg-white"
+                              />
                             </div>
                           ))}
                         </div>
                       </div>
                     ))}
                   </div>
-                </SectionCard>
+                </div>
+
+                {/* VÙNG NÚT LƯU ĐỀ CHƯA GIAO HOẶC GIAO NGAY CHO LỚP */}
+                <div className="p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs text-slate-700">
+                    <span className="font-semibold">Hạn nộp bài:</span>
+                    <input
+                      type="datetime-local"
+                      value={newExamDueAt}
+                      onChange={(e) => setNewExamDueAt(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={creatingExam}
+                      onClick={() => void submitCreateExam(false)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Lưu đề chuẩn bị (Chưa giao — HS chưa thấy)
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={creatingExam}
+                      onClick={() => void submitCreateExam(true)}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Lưu &amp; Giao bài kiểm tra ngay cho Lớp
+                    </button>
+                  </div>
+                </div>
               </div>
+            </SectionCard>
+          )}
 
-              <div className="lg:col-span-5">
+          {/* ================= GIAO DIỆN HỌC SINH: DANH SÁCH ĐỀ CÔ GIÁO ĐÃ GIAO & PHÒNG LÀM BÀI ================= */}
+          {isStudent ? (
+            filteredExams.length === 0 ? (
+              <SectionCard
+                title="Bài kiểm tra do Giáo viên giao"
+                subtitle="Chỉ hiển thị các bài kiểm tra khi cô/thầy bộ môn đã bấm Giao bài kiểm tra cho lớp của em"
+                moduleTag="M4.3"
+                headerRight={
+                  <button
+                    type="button"
+                    onClick={() => void onRefresh()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#EEF7FF] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Kiểm tra bài mới cô giao
+                  </button>
+                }
+              >
+                <div className="py-10 text-center space-y-2">
+                  <div className="text-sm font-bold text-slate-800">
+                    Hiện tại thầy/cô chưa giao bài kiểm tra mới cho lớp của em.
+                  </div>
+                  <div className="text-xs text-slate-500 max-w-md mx-auto">
+                    Ngay khi cô/thầy bộ môn bấm nút <strong>Giao bài kiểm tra</strong>, đề bài sẽ xuất hiện tại đây để
+                    em bắt đầu làm bài và nộp bài trực tuyến.
+                  </div>
+                </div>
+              </SectionCard>
+            ) : (
+              <div className="space-y-4">
+                {/* DANH SÁCH THẺ CÁC BÀI KIỂM TRA CÔ/THẦY ĐÃ GIAO CHO LỚP */}
                 <SectionCard
-                  title="Bài nộp của học sinh"
-                  subtitle="Điểm tự động được đẩy sang Sổ điểm chờ GV bộ môn xác nhận"
+                  title={`Bài kiểm tra Thầy/Cô đã giao cho Lớp (${filteredExams.length})`}
+                  subtitle="Chọn bài kiểm tra bên dưới để bắt đầu làm bài và nộp kết quả trực tiếp cho giáo viên"
+                  moduleTag="M4.3"
+                  headerRight={
+                    <button
+                      type="button"
+                      onClick={() => void onRefresh()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Làm mới đề cô giao
+                    </button>
+                  }
                 >
-                  {(() => {
-                    const examAttempts = (examSmartData?.attempts || []).filter(
-                      (at: any) => at.exam_id === selectedExam.exam_id
-                    );
-                    const filteredAttempts = examAttempts.filter((at: any) => {
-                      if (attemptFilterBlur === "CLEAN" && Number(at.tab_blur_count || 0) > 0) return false;
-                      if (attemptFilterBlur === "WARN" && Number(at.tab_blur_count || 0) === 0) return false;
-                      return matchesVietnameseSearch([at.student_name, at.auto_score], attemptSearch);
-                    });
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {filteredExams.map((ex: any) => {
+                      const isSelected = selectedExam?.exam_id === ex.exam_id;
+                      const myAttempt =
+                        optimisticStudentAttempts[ex.exam_id] ||
+                        (examSmartData?.attempts || []).find((at: any) => at.exam_id === ex.exam_id);
+                      const qCount = (ex.questions_json || []).length;
 
-                    return (
-                      <>
-                        {examAttempts.length > 0 && (
-                          <FilterBar
-                            searchValue={attemptSearch}
-                            onSearchChange={setAttemptSearch}
-                            searchPlaceholder="Tìm học sinh nộp bài..."
-                            selects={[
-                              {
-                                id: "attempt-blur",
-                                ariaLabel: "Lọc cảnh báo chuyển tab",
-                                value: attemptFilterBlur,
-                                onChange: setAttemptFilterBlur,
-                                options: [
-                                  { value: "ALL", label: "Tất cả bài nộp" },
-                                  { value: "CLEAN", label: "Không rời màn hình (0 lần)" },
-                                  { value: "WARN", label: "Có cảnh báo chuyển tab" },
-                                ],
-                              },
-                            ]}
-                            resultCount={filteredAttempts.length}
-                            totalCount={examAttempts.length}
-                            onReset={() => {
-                              setAttemptSearch("");
-                              setAttemptFilterBlur("ALL");
-                            }}
-                          />
-                        )}
-                        {filteredAttempts.length === 0 ? (
-                          <div className="py-4 text-sm text-slate-500">
-                            {examAttempts.length === 0
-                              ? "Chưa có học sinh nào nộp bài ở ca thi này."
-                              : "Không có bài nộp nào khớp điều kiện lọc."}
+                      return (
+                        <button
+                          key={ex.exam_id}
+                          type="button"
+                          data-card-btn="true"
+                          onClick={() => setSelectedExamId(ex.exam_id)}
+                          className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                            isSelected
+                              ? "border-[#2584DB] bg-[#E6F3FE] shadow-xs"
+                              : "border-slate-200 bg-white hover:border-[#3898EC] hover:bg-[#F8FBFF]"
+                          }`}
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] border border-[#3898EC] text-xs font-bold text-[#0369A1]">
+                                  {SUBJECT_NAMES[ex.subject_code] || ex.subject_code}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-md bg-white border border-slate-300 text-xs font-semibold text-slate-700">
+                                  Lớp {ex.class_name}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-xs text-slate-600">
+                                  {ex.duration_minutes} phút · {qCount} câu
+                                </span>
+                              </div>
+
+                              {myAttempt ? (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#34D399] text-[#065F46] text-xs font-bold">
+                                  Đã nộp: {myAttempt.auto_score} điểm
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] text-xs font-bold">
+                                  Chưa làm bài
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="text-sm font-bold text-slate-900 pt-1">{ex.title}</div>
+                            <div className="text-xs text-slate-600">
+                              Giáo viên giao đề:{" "}
+                              <strong className="text-[#0369A1]">
+                                {ex.assigned_teacher_name || "Giáo viên bộ môn"}
+                              </strong>
+                              {ex.assigned_at && (
+                                <span> · Giao lúc {new Date(ex.assigned_at).toLocaleString("vi-VN")}</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="pt-1 flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-slate-500">
+                              Cột điểm: <strong>{String(ex.target_gradebook_col || "").toUpperCase()}</strong>
+                              {ex.due_at ? ` · Hạn: ${new Date(ex.due_at).toLocaleDateString("vi-VN")}` : ""}
+                            </span>
+                            <span
+                              className={`px-3 py-1 rounded-lg text-xs font-bold border-2 ${
+                                isSelected
+                                  ? "bg-[#2584DB] border-[#1B70C0] text-white"
+                                  : "bg-[#EEF7FF] border-[#93C5FD] text-[#0369A1]"
+                              }`}
+                            >
+                              {myAttempt ? "Xem lại / Làm lại" : isSelected ? "Đang mở đề bên dưới" : "Vào làm bài →"}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </SectionCard>
+
+                {/* PHÒNG LÀM BÀI KIỂM TRA TRỰC TUYẾN CỦA HỌC SINH */}
+                {selectedExam && (() => {
+                  const qList: any[] = selectedExam.questions_json || [];
+                  const answeredCount = qList.filter((q) => currentExamAnswers[q.id] !== undefined).length;
+                  const myAttempt =
+                    optimisticStudentAttempts[selectedExam.exam_id] ||
+                    (examSmartData?.attempts || []).find((at: any) => at.exam_id === selectedExam.exam_id);
+                  const remainSec =
+                    examTimerByExamId[selectedExam.exam_id] ?? Number(selectedExam.duration_minutes || 25) * 60;
+                  const mm = String(Math.floor(remainSec / 60)).padStart(2, "0");
+                  const ss = String(remainSec % 60).padStart(2, "0");
+
+                  return (
+                    <SectionCard
+                      title={`Phòng làm bài: ${selectedExam.title}`}
+                      subtitle={`Giáo viên giao bài: ${selectedExam.assigned_teacher_name || "Giáo viên bộ môn"} · Môn ${SUBJECT_NAMES[selectedExam.subject_code] || selectedExam.subject_code} · Thời lượng ${selectedExam.duration_minutes} phút`}
+                      moduleTag="M4.3"
+                      headerRight={
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#EEF7FF] border-2 border-[#3898EC] text-[#0369A1] font-mono text-xs font-bold">
+                            <Clock className="w-3.5 h-3.5 text-[#2584DB]" />
+                            Thời gian còn lại: {mm}:{ss}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700">
+                            Đã chọn {answeredCount}/{qList.length} câu
+                          </span>
+                          {tabBlurCount > 0 && (
+                            <span className="px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#F59E0B] text-[#92400E] text-xs font-bold">
+                              Rời màn hình: {tabBlurCount} lần
+                            </span>
+                          )}
+                        </div>
+                      }
+                    >
+                      {myAttempt && (
+                        <div className="mb-4 p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#34D399] text-sm text-[#065F46] flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <strong className="font-bold">Em đã nộp bài kiểm tra này thành công!</strong> Điểm trắc
+                            nghiệm đạt <strong className="font-mono text-base">{myAttempt.auto_score} / 10 điểm</strong>{" "}
+                            (đã chuyển về giáo viên giao đề để duyệt vào Sổ điểm).
+                          </div>
+                          {selectedExam.status === "OPEN" && (
+                            <span className="text-xs font-semibold text-[#047857]">
+                              Ca thi vẫn đang mở — em có thể chọn lại đáp án và nộp cập nhật nếu cần
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="space-y-4 max-w-4xl">
+                        {qList.map((q: any, idx: number) => (
+                          <div
+                            key={q.id}
+                            className={`p-4 rounded-xl border-2 transition-colors ${
+                              currentExamAnswers[q.id] !== undefined
+                                ? "bg-[#F8FBFF] border-[#93C5FD]"
+                                : "bg-slate-50 border-slate-200"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                              <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] border border-[#3898EC] text-xs font-bold text-[#0369A1]">
+                                Câu {idx + 1} · {q.points} điểm
+                              </span>
+                              {currentExamAnswers[q.id] !== undefined ? (
+                                <span className="text-xs font-bold text-[#059669]">
+                                  ✓ Đã chọn phương án {String.fromCharCode(65 + Number(currentExamAnswers[q.id]))}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-slate-500">Chưa chọn đáp án</span>
+                              )}
+                            </div>
+
+                            <div className="text-sm font-bold text-slate-900 leading-relaxed">{q.question}</div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+                              {q.options.map((opt: string, optIdx: number) => {
+                                const isPicked = currentExamAnswers[q.id] === optIdx;
+                                const letter = String.fromCharCode(65 + optIdx);
+                                return (
+                                  <label
+                                    key={optIdx}
+                                    className={`px-3.5 py-3 rounded-xl border-2 text-sm cursor-pointer flex items-center gap-2.5 transition-all ${
+                                      isPicked
+                                        ? "border-[#2584DB] bg-[#E0F2FE] font-bold text-[#0369A1] shadow-2xs"
+                                        : "border-slate-200 bg-white text-slate-700 hover:border-[#93C5FD] hover:bg-[#F8FBFF]"
+                                    }`}
+                                  >
+                                    <input
+                                      type="radio"
+                                      name={`${selectedExam.exam_id}-${q.id}`}
+                                      checked={isPicked}
+                                      onChange={() => setExamOption(selectedExam.exam_id, q.id, optIdx)}
+                                    />
+                                    <span className="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-700">
+                                      {letter}
+                                    </span>
+                                    <span className="flex-1">{opt}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+
+                        {selectedExam.status === "OPEN" ? (
+                          <div className="p-3 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-3">
+                            <span className="text-xs text-slate-700 font-medium">
+                              Tiến độ bài làm: <strong>{answeredCount}/{qList.length} câu đã trả lời</strong>. Hãy kiểm
+                              tra kỹ các câu trước khi nộp bài cho giáo viên.
+                            </span>
+
+                            <button
+                              type="button"
+                              disabled={submittingExamId === selectedExam.exam_id}
+                              onClick={() => void submitStudentExam(selectedExam)}
+                              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-sm font-bold cursor-pointer disabled:opacity-60"
+                            >
+                              <Send className="w-4 h-4" />
+                              {submittingExamId === selectedExam.exam_id
+                                ? "Đang chấm & nộp bài..."
+                                : "Hoàn thành & Nộp bài kiểm tra"}
+                            </button>
                           </div>
                         ) : (
-                          <div className="space-y-2.5">
-                            {filteredAttempts.map((at: any) => (
-                              <div
-                                key={at.attempt_id}
-                                className="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-sm"
-                              >
-                                <div>
-                                  <div className="font-semibold text-slate-900">{at.student_name}</div>
-                                  <div className="text-xs text-slate-500 mt-0.5">
-                                    Chuyển tab: {at.tab_blur_count} lần
-                                  </div>
-                                </div>
-                                <span className="font-mono font-bold text-[#0284C7]">{at.auto_score} điểm</span>
-                              </div>
-                            ))}
+                          <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-700 font-semibold">
+                            Bài kiểm tra này đã được giáo viên khóa thu bài.
                           </div>
                         )}
-                      </>
-                    );
-                  })()}
-                </SectionCard>
+                      </div>
+                    </SectionCard>
+                  );
+                })()}
               </div>
+            )
+          ) : (
+            /* ================= GIAO DIỆN GIÁO VIÊN & BGH: DANH SÁCH ĐỀ + NÚT BẤM GIAO BÀI KIỂM TRA ================= */
+            <div className="space-y-4">
+              <SectionCard
+                title={`Danh sách Đề kiểm tra (${filteredExams.length})`}
+                subtitle="Bấm nút 'Giao bài kiểm tra' trên đề đang chuẩn bị để phát đề cho học sinh lớp đó bắt đầu làm bài"
+                moduleTag="M4.3"
+              >
+                {filteredExams.length === 0 ? (
+                  <div className="py-8 text-center text-sm text-slate-500">
+                    Không có bài kiểm tra nào khớp bộ lọc. Hãy bấm <strong>Soạn đề &amp; Giao bài kiểm tra mới</strong>{" "}
+                    ở phía trên để tạo đề mới.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredExams.map((ex: any) => {
+                      const isSelected = selectedExam?.exam_id === ex.exam_id;
+                      const canManageThisExam = canManageClassSubject(ex.class_id, ex.subject_code);
+                      const attemptCount = (examSmartData?.attempts || []).filter(
+                        (a: any) => a.exam_id === ex.exam_id
+                      ).length;
+
+                      return (
+                        <div
+                          key={ex.exam_id}
+                          onClick={() => setSelectedExamId(ex.exam_id)}
+                          className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-wrap items-center justify-between gap-3 ${
+                            isSelected
+                              ? "border-[#2584DB] bg-[#E6F3FE]/80 shadow-2xs"
+                              : "border-slate-200 bg-white hover:border-[#93C5FD]"
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-[260px] flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-0.5 rounded-md bg-[#E0F2FE] border border-[#3898EC] text-xs font-bold text-[#0369A1]">
+                                Lớp {ex.class_name}
+                              </span>
+                              <span className="px-2.5 py-0.5 rounded-md bg-white border border-slate-300 text-xs font-bold text-slate-800">
+                                {SUBJECT_NAMES[ex.subject_code] || ex.subject_code}
+                              </span>
+                              <span className="text-xs text-slate-600 font-medium">
+                                {ex.duration_minutes} phút · {(ex.questions_json || []).length} câu · Cột{" "}
+                                <strong>{String(ex.target_gradebook_col || "").toUpperCase()}</strong>
+                              </span>
+
+                              {ex.status === "OPEN" ? (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#34D399] text-[#065F46] text-xs font-bold">
+                                  ✓ Đã giao cho Lớp {ex.class_name} (Học sinh đang thấy &amp; làm bài)
+                                </span>
+                              ) : ex.status === "SEALED" ? (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] text-xs font-bold">
+                                  Chưa giao (Học sinh chưa thấy đề này)
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold">
+                                  Đã khóa thu bài
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="text-sm font-bold text-slate-900 pt-0.5">{ex.title}</div>
+                            <div className="text-xs text-slate-600">
+                              Phụ trách: <strong>{ex.assigned_teacher_name || "Giáo viên bộ môn"}</strong> · Đã nộp:{" "}
+                              <strong className="text-[#0369A1]">{attemptCount} học sinh</strong>
+                              {ex.status === "OPEN" && ex.assigned_at
+                                ? ` · Giao lúc ${new Date(ex.assigned_at).toLocaleString("vi-VN")}`
+                                : ""}
+                            </div>
+                          </div>
+
+                          {/* VÙNG NÚT GIAO BÀI KIỂM TRA / THU HỒI / SỬA / XOÁ */}
+                          {canManageThisExam && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1.5 rounded-xl bg-white border-2 border-[#93C5FD] flex flex-wrap items-center gap-1.5"
+                            >
+                              {ex.status === "SEALED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleAssignExamStatus(ex, "OPEN")}
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  Giao bài kiểm tra cho Lớp {ex.class_name}
+                                </button>
+                              )}
+
+                              {ex.status === "OPEN" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleAssignExamStatus(ex, "CLOSED_PUSHED")}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#2584DB] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                                  >
+                                    <Lock className="w-3.5 h-3.5" />
+                                    Khóa thu bài
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleAssignExamStatus(ex, "SEALED")}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-2 border-[#F59E0B] bg-[#FFFBEB] hover:bg-[#D97706] hover:text-white text-[#92400E] text-xs font-bold cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    Thu hồi (Ẩn khỏi HS)
+                                  </button>
+                                </>
+                              )}
+
+                              {ex.status === "CLOSED_PUSHED" && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleAssignExamStatus(ex, "OPEN")}
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] border-2 border-[#065F46] text-white text-xs font-bold cursor-pointer"
+                                >
+                                  <Unlock className="w-3.5 h-3.5" />
+                                  Mở giao lại cho Lớp {ex.class_name}
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedExamId(ex.exam_id);
+                                  setShowCreateExamForm(false);
+                                  setConfirmDeleteExamId(null);
+                                  setEditingExamId((cur) => (cur === ex.exam_id ? null : ex.exam_id));
+                                  setEditExamDraft({
+                                    title: ex.title || "",
+                                    targetGradebookCol: ex.target_gradebook_col || "tx4",
+                                    durationMinutes: String(ex.duration_minutes || 30),
+                                    matrixSummary: ex.matrix_summary || "",
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#3898EC] bg-[#F0F9FF] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                Sửa
+                              </button>
+
+                              {confirmDeleteExamId === ex.exam_id ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const eid = ex.exam_id;
+                                      setConfirmDeleteExamId(null);
+                                      setEditingExamId(null);
+                                      setOptimisticDeletedExamIds((prev) => ({ ...prev, [eid]: true }));
+                                      notify(`Đã xóa bài kiểm tra "${ex.title}".`);
+                                      try {
+                                        await api.request(`/exams/${eid}`, { method: "DELETE" });
+                                        void onRefresh().finally(() => {
+                                          setOptimisticDeletedExamIds((prev) => {
+                                            const next = { ...prev };
+                                            delete next[eid];
+                                            return next;
+                                          });
+                                        });
+                                      } catch (err: any) {
+                                        setOptimisticDeletedExamIds((prev) => {
+                                          const next = { ...prev };
+                                          delete next[eid];
+                                          return next;
+                                        });
+                                        notify(err.message, true);
+                                      }
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#991B1B] border-2 border-[#991B1B] text-white text-xs font-bold cursor-pointer"
+                                  >
+                                    Xác nhận xóa
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteExamId(null)}
+                                    className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                                  >
+                                    Hủy
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteExamId(ex.exam_id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-bold cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Xóa
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </SectionCard>
+
+              {/* KHUNG CHỈNH SỬA NHANH THÔNG TIN ĐỀ */}
+              {canAuthorMaterial && selectedExam && editingExamId === selectedExam.exam_id && (
+                <SectionCard title="Chỉnh sửa thông tin bài kiểm tra trực tuyến" moduleTag="M4.3">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const eid = selectedExam.exam_id;
+                      const patch = {
+                        title: editExamDraft.title.trim(),
+                        target_gradebook_col: editExamDraft.targetGradebookCol,
+                        duration_minutes: Math.max(5, Math.min(180, Number(editExamDraft.durationMinutes) || 30)),
+                        matrix_summary: editExamDraft.matrixSummary.trim(),
+                      };
+                      if (!patch.title) {
+                        notify("Tên bài kiểm tra không được để trống.", true);
+                        return;
+                      }
+                      setOptimisticExamEdits((prev) => ({ ...prev, [eid]: { ...(prev[eid] || {}), ...patch } }));
+                      setEditingExamId(null);
+                      notify("Đã cập nhật thông tin bài kiểm tra.");
+                      try {
+                        await api.request(`/exams/${eid}`, {
+                          method: "PUT",
+                          body: JSON.stringify({
+                            title: patch.title,
+                            targetGradebookCol: patch.target_gradebook_col,
+                            durationMinutes: patch.duration_minutes,
+                            matrixSummary: patch.matrix_summary,
+                          }),
+                        });
+                        void onRefresh().finally(() => {
+                          setOptimisticExamEdits((prev) => {
+                            const next = { ...prev };
+                            delete next[eid];
+                            return next;
+                          });
+                        });
+                      } catch (err: any) {
+                        setOptimisticExamEdits((prev) => {
+                          const next = { ...prev };
+                          delete next[eid];
+                          return next;
+                        });
+                        notify(err.message, true);
+                      }
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                  >
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Tên bài kiểm tra *</label>
+                      <input
+                        required
+                        value={editExamDraft.title}
+                        onChange={(e) => setEditExamDraft((p) => ({ ...p, title: e.target.value }))}
+                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Cột điểm đích (M3.2)</label>
+                      <select
+                        value={editExamDraft.targetGradebookCol}
+                        onChange={(e) => setEditExamDraft((p) => ({ ...p, targetGradebookCol: e.target.value }))}
+                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                      >
+                        <option value="tx1">Thường xuyên 1 (TX1)</option>
+                        <option value="tx2">Thường xuyên 2 (TX2)</option>
+                        <option value="tx3">Thường xuyên 3 (TX3)</option>
+                        <option value="tx4">Thường xuyên 4 (TX4)</option>
+                        <option value="midterm_score">Giữa kỳ</option>
+                        <option value="final_score">Cuối kỳ</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Thời lượng (phút)</label>
+                      <input
+                        type="number"
+                        min="5"
+                        max="180"
+                        value={editExamDraft.durationMinutes}
+                        onChange={(e) => setEditExamDraft((p) => ({ ...p, durationMinutes: e.target.value }))}
+                        className="w-full px-3 py-2 text-sm font-mono border-2 border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Ma trận đặc tả đề</label>
+                      <input
+                        value={editExamDraft.matrixSummary}
+                        onChange={(e) => setEditExamDraft((p) => ({ ...p, matrixSummary: e.target.value }))}
+                        className="w-full px-3 py-2 text-sm border-2 border-slate-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="submit"
+                        className="flex-1 py-2 px-3 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Lưu cập nhật
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingExamId(null)}
+                        className="py-2 px-3 rounded-lg border-2 border-slate-300 bg-white text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </form>
+                </SectionCard>
+              )}
+
+              {/* XEM CHI TIẾT CÂU HỎI & BÀI NỘP CỦA HỌC SINH CHO ĐỀ ĐANG CHỌN */}
+              {selectedExam && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7">
+                    <SectionCard
+                      title={`Chi tiết đề: ${selectedExam.title}`}
+                      subtitle={`Lớp ${selectedExam.class_name} · ${selectedExam.matrix_summary}`}
+                      moduleTag="M4.3"
+                    >
+                      <div className="space-y-3">
+                        {(selectedExam.questions_json || []).map((q: any, idx: number) => (
+                          <div key={q.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm">
+                            <div className="font-semibold text-slate-900">
+                              Câu {idx + 1} ({q.level} · {q.points}đ): {q.question}
+                            </div>
+                            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                              {q.options.map((opt: string, optIdx: number) => (
+                                <div
+                                  key={optIdx}
+                                  className={`px-2.5 py-1.5 rounded border ${
+                                    optIdx === q.correctIndex
+                                      ? "bg-[#ECFDF5] border-[#34D399] text-[#065F46] font-bold"
+                                      : "bg-white border-slate-200"
+                                  }`}
+                                >
+                                  {String.fromCharCode(65 + optIdx)}. {opt}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </SectionCard>
+                  </div>
+
+                  <div className="lg:col-span-5">
+                    <SectionCard
+                      title="Bài nộp của học sinh"
+                      subtitle="Điểm tự động đẩy sang Sổ điểm chờ GV bộ môn xác nhận"
+                    >
+                      {(() => {
+                        const examAttempts = (examSmartData?.attempts || []).filter(
+                          (at: any) => at.exam_id === selectedExam.exam_id
+                        );
+                        const filteredAttempts = examAttempts.filter((at: any) => {
+                          if (attemptFilterBlur === "CLEAN" && Number(at.tab_blur_count || 0) > 0) return false;
+                          if (attemptFilterBlur === "WARN" && Number(at.tab_blur_count || 0) === 0) return false;
+                          return matchesVietnameseSearch([at.student_name, at.auto_score], attemptSearch);
+                        });
+
+                        return (
+                          <>
+                            {examAttempts.length > 0 && (
+                              <FilterBar
+                                searchValue={attemptSearch}
+                                onSearchChange={setAttemptSearch}
+                                searchPlaceholder="Tìm học sinh nộp bài..."
+                                selects={[
+                                  {
+                                    id: "attempt-blur",
+                                    ariaLabel: "Lọc cảnh báo chuyển tab",
+                                    value: attemptFilterBlur,
+                                    onChange: setAttemptFilterBlur,
+                                    options: [
+                                      { value: "ALL", label: "Tất cả bài nộp" },
+                                      { value: "CLEAN", label: "Không rời màn hình (0 lần)" },
+                                      { value: "WARN", label: "Có cảnh báo chuyển tab" },
+                                    ],
+                                  },
+                                ]}
+                                resultCount={filteredAttempts.length}
+                                totalCount={examAttempts.length}
+                                onReset={() => {
+                                  setAttemptSearch("");
+                                  setAttemptFilterBlur("ALL");
+                                }}
+                              />
+                            )}
+                            {filteredAttempts.length === 0 ? (
+                              <div className="py-4 text-sm text-slate-500">
+                                {selectedExam.status === "SEALED"
+                                  ? "Đề này chưa được giao cho học sinh. Hãy bấm nút 'Giao bài kiểm tra' để học sinh bắt đầu làm bài."
+                                  : examAttempts.length === 0
+                                    ? "Đề đã giao cho lớp — đang chờ học sinh hoàn thành và nộp bài."
+                                    : "Không có bài nộp nào khớp điều kiện lọc."}
+                              </div>
+                            ) : (
+                              <div className="space-y-2.5">
+                                {filteredAttempts.map((at: any) => (
+                                  <div
+                                    key={at.attempt_id}
+                                    className="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-sm"
+                                  >
+                                    <div>
+                                      <div className="font-semibold text-slate-900">{at.student_name}</div>
+                                      <div className="text-xs text-slate-500 mt-0.5">
+                                        Chuyển tab: {at.tab_blur_count} lần
+                                      </div>
+                                    </div>
+                                    <span className="font-mono font-bold text-[#0284C7]">{at.auto_score} điểm</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </SectionCard>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

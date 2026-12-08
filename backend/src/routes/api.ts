@@ -496,6 +496,15 @@ apiRouter.put(
   )
 );
 
+apiRouter.patch(
+  "/exams/:examId/assign",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      examAndSmartClassroomService.setExamAssignmentStatus(tx, actor, String(req.params.examId), req.body || {})
+    )
+  )
+);
+
 apiRouter.delete(
   "/exams/:examId",
   handle(async (req) =>

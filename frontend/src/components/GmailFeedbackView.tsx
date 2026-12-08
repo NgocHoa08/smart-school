@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -119,13 +119,24 @@ export function GmailFeedbackPortalPanel({
   const [optimisticReplies, setOptimisticReplies] = useState<Record<string, any[]>>({});
   const [optimisticThreadStatuses, setOptimisticThreadStatuses] = useState<Record<string, string>>({});
 
-  // Tự động đồng bộ hộp thư mỗi 12 giây để nhận phản ánh / phản hồi mới theo thời gian thực
+  // Chốt chặn chống nhảy chữ (cursor/input jump) khi người dùng đang xoá hoặc gõ email mới
+  const hydratedSetupUserRef = useRef<string>("");
+  const hydratedSetupHasServerCfgRef = useRef<boolean>(false);
+  const isSetupDirtyRef = useRef<boolean>(false);
+  const hydratedSenderUserRef = useRef<string>("");
+
+  // Chỉ tự động đồng bộ hộp thư nền khi đang ở tab xem danh sách (KHÔNG chạy nền khi đang gõ Cài đặt Gmail / Soạn thư)
+  const isActivelyEditingForm =
+    (isStaffOrLeader && (staffTab === "GMAIL_SETUP" || activeReplyThreadId !== null)) ||
+    (!isStaffOrLeader && senderTab === "COMPOSE");
+
   useEffect(() => {
+    if (isActivelyEditingForm) return;
     const timer = window.setInterval(() => {
       void onRefresh();
-    }, 12000);
+    }, 15000);
     return () => window.clearInterval(timer);
-  }, [onRefresh]);
+  }, [onRefresh, isActivelyEditingForm]);
 
   const handleManualRefresh = async () => {
     setRefreshingInbox(true);
@@ -137,32 +148,47 @@ export function GmailFeedbackPortalPanel({
     }
   };
 
-  // Đồng bộ dữ liệu cấu hình Gmail hiện tại của Giáo viên / Hiệu trưởng vào form
+  // Chỉ nạp dữ liệu cấu hình Gmail lúc mới đăng nhập / đổi tài khoản (KHÔNG ghi đè khi người dùng đang xoá hay gõ mail khác!)
   useEffect(() => {
+    if (!currentUserId) return;
+    const userChanged = hydratedSetupUserRef.current !== currentUserId;
+    if (userChanged) {
+      hydratedSetupUserRef.current = currentUserId;
+      hydratedSetupHasServerCfgRef.current = false;
+      isSetupDirtyRef.current = false;
+      setAppPassword("");
+    }
+
+    if (isSetupDirtyRef.current) return;
+
     const cfg = mailFeedbackData?.myMailConfig;
-    if (cfg) {
-      setGmailAddress(cfg.gmail_address || "");
-      setDisplayTitle(cfg.display_title || "");
-      setIsActive(Boolean(cfg.is_active));
-      setAutoSendAck(Boolean(cfg.auto_send_ack));
-    } else if (isStaffOrLeader && profile) {
+    if (cfg && cfg.user_id === currentUserId) {
+      if (userChanged || !hydratedSetupHasServerCfgRef.current) {
+        hydratedSetupHasServerCfgRef.current = true;
+        setGmailAddress(cfg.gmail_address || "");
+        setDisplayTitle(cfg.display_title || "");
+        setIsActive(Boolean(cfg.is_active));
+        setAutoSendAck(Boolean(cfg.auto_send_ack));
+      }
+    } else if (userChanged && isStaffOrLeader && profile) {
       const suggestedUser = (profile.email || "giaovien").split("@")[0].replace(/[^a-z0-9._-]/gi, "");
-      setGmailAddress((prev) => prev || `${suggestedUser}.cva@gmail.com`);
+      setGmailAddress(`${suggestedUser}.cva@gmail.com`);
       setDisplayTitle(
-        (prev) =>
-          prev ||
-          `${formatRoleName(profile.primary_role)} — Tiếp nhận phản ánh & trao đổi trực tiếp với Phụ huynh, Học sinh`
+        `${formatRoleName(profile.primary_role)} — Tiếp nhận phản ánh & trao đổi trực tiếp với Phụ huynh, Học sinh`
       );
       setIsActive(true);
       setAutoSendAck(true);
     }
-  }, [mailFeedbackData?.myMailConfig, isStaffOrLeader, profile]);
+  }, [currentUserId, mailFeedbackData?.myMailConfig, isStaffOrLeader, profile]);
 
+  // Chỉ khởi tạo Email nhận phản hồi mặc định 1 lần khi đổi tài khoản (xoá trắng ô để gõ mail mới KHÔNG bị nhảy lại mail cũ)
   useEffect(() => {
-    if (profile?.email && !senderReplyEmail) {
-      setSenderReplyEmail(profile.email);
+    if (!currentUserId) return;
+    if (hydratedSenderUserRef.current !== currentUserId) {
+      hydratedSenderUserRef.current = currentUserId;
+      setSenderReplyEmail(profile?.email || "");
     }
-  }, [profile?.email, senderReplyEmail]);
+  }, [currentUserId, profile?.email]);
 
   const availableRecipients: any[] = mailFeedbackData?.availableRecipients || [];
   const linkedStudents: any[] = mailFeedbackData?.linkedStudents || [];
@@ -273,6 +299,8 @@ export function GmailFeedbackPortalPanel({
         }),
       });
       setAppPassword("");
+      isSetupDirtyRef.current = false;
+      hydratedSetupHasServerCfgRef.current = true;
       await onRefresh();
 
       if (!isActive) {
@@ -629,7 +657,10 @@ export function GmailFeedbackPortalPanel({
                       </div>
                       <button
                         type="button"
-                        onClick={() => setIsActive((v) => !v)}
+                        onClick={() => {
+                          isSetupDirtyRef.current = true;
+                          setIsActive((v) => !v);
+                        }}
                         className={`px-4 py-2 rounded-lg text-xs font-bold border-2 cursor-pointer ${
                           isActive
                             ? "bg-[#059669] border-[#065F46] text-white"
@@ -649,7 +680,10 @@ export function GmailFeedbackPortalPanel({
                           type="email"
                           required
                           value={gmailAddress}
-                          onChange={(e) => setGmailAddress(e.target.value)}
+                          onChange={(e) => {
+                            isSetupDirtyRef.current = true;
+                            setGmailAddress(e.target.value);
+                          }}
                           placeholder="VD: hoa2282005hhh@gmail.com"
                           className="w-full px-3.5 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
@@ -663,7 +697,10 @@ export function GmailFeedbackPortalPanel({
                           type="text"
                           required
                           value={displayTitle}
-                          onChange={(e) => setDisplayTitle(e.target.value)}
+                          onChange={(e) => {
+                            isSetupDirtyRef.current = true;
+                            setDisplayTitle(e.target.value);
+                          }}
                           placeholder="VD: Hiệu trưởng — Tiếp nhận góp ý chất lượng giảng dạy & cơ sở vật chất"
                           className="w-full px-3.5 py-2 text-sm border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
@@ -730,7 +767,10 @@ export function GmailFeedbackPortalPanel({
                       <input
                         type="password"
                         value={appPassword}
-                        onChange={(e) => setAppPassword(e.target.value)}
+                        onChange={(e) => {
+                          isSetupDirtyRef.current = true;
+                          setAppPassword(e.target.value);
+                        }}
                         placeholder={
                           myCfg?.has_app_password
                             ? "•••••••••••••••• (Đã lưu — Để trống nếu giữ nguyên hoặc nhập mã 16 ký tự mới để thay)"
@@ -743,7 +783,10 @@ export function GmailFeedbackPortalPanel({
                         <input
                           type="checkbox"
                           checked={autoSendAck}
-                          onChange={(e) => setAutoSendAck(e.target.checked)}
+                          onChange={(e) => {
+                            isSetupDirtyRef.current = true;
+                            setAutoSendAck(e.target.checked);
+                          }}
                           className="rounded border-slate-300"
                         />
                         <span>

@@ -1,0 +1,21 @@
+{
+  "name": "truong-hoc-so-lop-hoc-thong-minh",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Hệ thống Trường học số & Lớp học thông minh — Kiến trúc 7 Lớp, 31 Modules (Supabase PostgreSQL RLS + Node/TS + React/Vite)",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c blue,green \"npm --workspace backend run dev\" \"npm --workspace frontend run dev\"",
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build": "npm --workspace backend run build && npm --workspace frontend run build",
+    "test:e2e": "npm --workspace backend run test:e2e",
+    "db:push:supabase": "npx supabase db push"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

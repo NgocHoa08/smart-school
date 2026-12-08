@@ -1,0 +1,252 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { api } from "../api/client";
+
+export interface AuthenticatedSchoolProfile {
+  sub: string;
+  school_id: string;
+  school_name?: string;
+  moet_school_code?: string;
+  username: string;
+  email?: string;
+  full_name: string;
+  primary_role: string;
+  mfa_verified: boolean;
+  aal?: string;
+  jti: string;
+  auth_provider?: string;
+}
+
+export interface VerifiedJwtClaims {
+  sub: string;
+  email?: string;
+  aal?: string;
+  session_id?: string;
+  exp?: number;
+  iss?: string;
+  app_metadata?: {
+    school_id?: string;
+    primary_role?: string;
+    username?: string;
+    provider?: string;
+  };
+}
+
+export interface SignUpInput {
+  email: string;
+  password: string;
+  fullName: string;
+  schoolId: string;
+  role: "STUDENT" | "PARENT";
+}
+
+interface AuthContextValue {
+  claims: VerifiedJwtClaims | null;
+  profile: AuthenticatedSchoolProfile | null;
+  vneidVerified: boolean;
+  databaseMode: string;
+  loading: boolean;
+  signInWithPassword: (email: string, password: string) => Promise<AuthenticatedSchoolProfile>;
+  signUp: (input: SignUpInput) => Promise<{ needsEmailConfirmation: boolean; profile: AuthenticatedSchoolProfile | null }>;
+  signInWithMagicLink: (email: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<AuthenticatedSchoolProfile | null>;
+}
+
+export const ROLE_DEFAULT_ROUTE: Record<string, string> = {
+  PRINCIPAL: "/executive",
+  VICE_PRINCIPAL: "/executive",
+  CLERK_SEAL: "/sis-transcript",
+  REGISTRAR: "/sis-transcript",
+  HOMEROOM_TEACHER: "/sis-transcript",
+  HEAD_OF_DEPT: "/lms-smartclass",
+  SUBJECT_TEACHER: "/ai-ews",
+  STUDENT: "/lms-smartclass",
+  PARENT: "/parent-finance",
+  SCHOOL_NURSE: "/parent-finance",
+  ACCOUNTANT: "/parent-finance",
+  ASSET_MANAGER: "/parent-finance",
+  SCHOOL_ADMIN: "/admin-security",
+};
+
+export function getHomeRouteForRole(role?: string | null): string {
+  if (!role) return "/account";
+  return ROLE_DEFAULT_ROUTE[role] || "/account";
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [claims, setClaims] = useState<VerifiedJwtClaims | null>(null);
+  const [profile, setProfile] = useState<AuthenticatedSchoolProfile | null>(null);
+  const [vneidVerified, setVneidVerified] = useState(false);
+  const [databaseMode, setDatabaseMode] = useState("CLOUD_SUPABASE_EDGE_RLS");
+  const [loading, setLoading] = useState(true);
+
+  /**
+   * Chuẩn bảo mật Supabase 2026:
+   * 1. Xác thực chữ ký JWT bất đối xứng ES256 cục bộ bằng WebCrypto + JWKS qua supabase.auth.getClaims()
+   * 2. Đồng bộ hồ sơ RBAC/ABAC chuẩn từ máy chủ (/auth/me) — tuyệt đối KHÔNG tin user_metadata!
+   */
+  const syncVerifiedIdentity = useCallback(async (): Promise<AuthenticatedSchoolProfile | null> => {
+    try {
+      const { data, error } = await supabase.auth.getClaims();
+      if (error || !data?.claims?.sub) {
+        api.setSession(null, null);
+        setClaims(null);
+        setProfile(null);
+        setVneidVerified(false);
+        return null;
+      }
+
+      const verifiedClaims = data.claims as unknown as VerifiedJwtClaims;
+      setClaims(verifiedClaims);
+
+      const me = await api.request<{
+        user: AuthenticatedSchoolProfile;
+        vneidVerified: boolean;
+        databaseMode: string;
+      }>("/auth/me");
+
+      api.setSession(null, me.user.school_id);
+      setProfile(me.user);
+      setVneidVerified(Boolean(me.vneidVerified));
+      if (me.databaseMode) setDatabaseMode(me.databaseMode);
+      return me.user;
+    } catch {
+      api.setSession(null, null);
+      setClaims(null);
+      setProfile(null);
+      setVneidVerified(false);
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    (async () => {
+      await syncVerifiedIdentity();
+      if (mounted) setLoading(false);
+    })();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        api.setSession(null, null);
+        setClaims(null);
+        setProfile(null);
+        setVneidVerified(false);
+        setLoading(false);
+        return;
+      }
+      // Tránh gọi bất đồng bộ khóa luồng callback nội bộ của GoTrue; chạy tách vi tác vụ an toàn
+      queueMicrotask(() => {
+        syncVerifiedIdentity().finally(() => {
+          if (mounted) setLoading(false);
+        });
+      });
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [syncVerifiedIdentity]);
+
+  const signInWithPassword = useCallback(
+    async (email: string, password: string): Promise<AuthenticatedSchoolProfile> => {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+      const userProfile = await syncVerifiedIdentity();
+      if (!userProfile) {
+        throw new Error("Không thể đồng bộ hồ sơ phân quyền trường học sau khi đăng nhập.");
+      }
+      return userProfile;
+    },
+    [syncVerifiedIdentity]
+  );
+
+  const signUp = useCallback(
+    async (input: SignUpInput) => {
+      const { data, error } = await supabase.auth.signUp({
+        email: input.email.trim().toLowerCase(),
+        password: input.password,
+        options: {
+          // Trigger private.handle_new_auth_user() trên Postgres sẽ kiểm duyệt cứng chỉ cho phép STUDENT/PARENT
+          // và ghi school_id, primary_role chính thức vào raw_app_meta_data!
+          data: {
+            full_name: input.fullName.trim(),
+            requested_school_id: input.schoolId,
+            requested_role: input.role,
+          },
+        },
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (!data.session) {
+        return { needsEmailConfirmation: true, profile: null };
+      }
+      // Làm mới phiên một lần để JWT mới nhận ngay app_metadata được gắn bởi trigger DB
+      await supabase.auth.refreshSession().catch(() => null);
+      const userProfile = await syncVerifiedIdentity();
+      return { needsEmailConfirmation: false, profile: userProfile };
+    },
+    [syncVerifiedIdentity]
+  );
+
+  const signInWithMagicLink = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo: window.location.origin,
+      },
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await api.request("/auth/logout", { method: "POST" }).catch(() => null);
+    await supabase.auth.signOut();
+    api.setSession(null, null);
+    setClaims(null);
+    setProfile(null);
+    setVneidVerified(false);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        claims,
+        profile,
+        vneidVerified,
+        databaseMode,
+        loading,
+        signInWithPassword,
+        signUp,
+        signInWithMagicLink,
+        signOut,
+        refreshProfile: syncVerifiedIdentity,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth phải được sử dụng bên trong <AuthProvider>");
+  }
+  return ctx;
+}

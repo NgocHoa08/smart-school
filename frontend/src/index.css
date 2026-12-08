@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-paper: #f4f9ff;
+    --bg-surface: #ffffff;
+    --ink-strong: #111827;
+    --ink-body: #374151;
+    --ink-muted: #6b7280;
+    --border-subtle: #e5e7eb;
+    --border-strong: #d1d5db;
+    --brand-primary: #3898ec;
+    --brand-primary-hover: #2584db;
+    --brand-primary-text: #0284c7;
+    --brand-primary-soft: #e0f2fe;
+    --seal-emerald: #065f46;
+    --seal-emerald-soft: #ecfdf5;
+    --warn-amber: #92400e;
+    --warn-amber-soft: #fffbeb;
+    --alert-crimson: #991b1b;
+    --alert-crimson-soft: #fef2f2;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: "Be Vietnam Pro", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-paper);
+    color: var(--ink-strong);
+    line-height: 1.55;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Làm nổi bật toàn bộ nút bấm chức năng: chữ in đậm 700, viền sắc nét & hiệu ứng phím nổi */
+  button:not([data-card-btn="true"]) {
+    font-weight: 700;
+    letter-spacing: 0.005em;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), inset 0 -1.5px 0 rgba(15, 23, 42, 0.16);
+  }
+
+  button:not([data-card-btn="true"]) svg {
+    stroke-width: 2.35;
+  }
+
+  button:not(:disabled) {
+    transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease, color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  button:not(:disabled):hover:not([data-card-btn="true"]) {
+    box-shadow: 0 3px 6px rgba(2, 132, 199, 0.16), inset 0 -1.5px 0 rgba(15, 23, 42, 0.18);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.975);
+  }
+
+  /* Focus ring rõ ràng hỗ trợ tiếp cận bàn phím */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}

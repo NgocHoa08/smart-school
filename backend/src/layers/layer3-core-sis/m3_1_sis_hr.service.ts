@@ -1,0 +1,1015 @@
+import type { SqlClient } from "../../config/supabase.js";
+import type { AuthTokenPayload } from "../layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
+import { outboxAndExternalConnectorsService } from "../layer6-data-integration/m6_3_4_outbox_dlq_connectors.service.js";
+import { kmsCryptoService } from "../layer7-security-compliance/m7_1_kms_crypto.service.js";
+import { wormAuditService } from "../layer7-security-compliance/m7_3_worm_audit.service.js";
+
+/**
+ * Module M3.1 — Quản trị Hồ sơ Gốc & Học vụ (Core SIS & HR — SSoT)
+ */
+export class CoreSisService {
+  async getSchoolAcademicStructure(tx: SqlClient, actor?: AuthTokenPayload) {
+    const role = actor?.primary_role;
+
+    const studentsPromise =
+      role === "STUDENT" && actor
+        ? tx.query(
+            `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender, s.current_class_id, s.policy_exemption_pct, c.class_name, c.grade_level
+             FROM public.sis_students s
+             LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+             WHERE s.user_id = $1`,
+            [actor.sub]
+          )
+        : role === "PARENT" && actor
+          ? tx.query(
+              `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender, s.current_class_id, s.policy_exemption_pct, c.class_name, c.grade_level
+               FROM public.sis_guardian_links gl
+               JOIN public.sis_students s ON s.student_id = gl.student_id
+               LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+               WHERE gl.guardian_user_id = $1 AND gl.active = true`,
+              [actor.sub]
+            )
+          : tx.query(
+              `SELECT s.*, c.class_name, c.grade_level,
+                      gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
+                      gl_info.guardian_phone, gl_info.guardian_email,
+                      cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
+               FROM public.sis_students s
+               LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+               LEFT JOIN LATERAL (
+                 SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
+                        u.phone_masked AS guardian_phone, u.email AS guardian_email
+                 FROM public.sis_guardian_links gl
+                 JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+                 WHERE gl.student_id = s.student_id AND gl.active = true
+                 LIMIT 1
+               ) gl_info ON true
+               LEFT JOIN LATERAL (
+                 SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
+                 FROM public.gb_conduct_summaries gcs
+                 WHERE gcs.student_id = s.student_id
+                 ORDER BY gcs.semester DESC LIMIT 1
+               ) cs ON true
+               WHERE s.lifecycle_status = 'ACTIVE'
+               ORDER BY s.moet_student_code ASC`
+            );
+
+    const isLearnerOrParent = role === "STUDENT" || role === "PARENT";
+
+    const timetablePromise =
+      role === "STUDENT" && actor
+        ? tx.query(
+            `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
+                    hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
+             FROM public.sis_timetable_slots ts
+             JOIN public.sis_classes c ON c.class_id = ts.class_id
+             LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+             JOIN public.iam_users u ON u.user_id = ts.teacher_id
+             WHERE ts.class_id IN (
+               SELECT s.current_class_id FROM public.sis_students s
+               WHERE s.user_id = $1 AND s.current_class_id IS NOT NULL
+             )
+             ORDER BY ts.day_of_week, ts.period_no`,
+            [actor.sub]
+          )
+        : role === "PARENT" && actor
+          ? tx.query(
+              `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
+                      hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
+               FROM public.sis_timetable_slots ts
+               JOIN public.sis_classes c ON c.class_id = ts.class_id
+               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+               JOIN public.iam_users u ON u.user_id = ts.teacher_id
+               WHERE ts.class_id IN (
+                 SELECT s.current_class_id
+                 FROM public.sis_guardian_links gl
+                 JOIN public.sis_students s ON s.student_id = gl.student_id
+                 WHERE gl.guardian_user_id = $1 AND gl.active = true AND s.current_class_id IS NOT NULL
+               )
+               ORDER BY ts.day_of_week, ts.period_no`,
+              [actor.sub]
+            )
+          : tx.query(
+              `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
+                      hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
+               FROM public.sis_timetable_slots ts
+               JOIN public.sis_classes c ON c.class_id = ts.class_id
+               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+               JOIN public.iam_users u ON u.user_id = ts.teacher_id
+               ORDER BY c.class_name, ts.day_of_week, ts.period_no`
+            );
+
+    const [school, years, classes, students, staff, assignments, timetable] = await Promise.all([
+      tx.query(`SELECT * FROM public.schools WHERE school_id = public.current_tenant_school_id()`),
+      tx.query(`SELECT * FROM public.sis_academic_years ORDER BY year_name DESC`),
+      tx.query(
+        `SELECT c.*, u.full_name AS homeroom_teacher_name,
+                (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
+         FROM public.sis_classes c
+         LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
+         ORDER BY c.grade_level, c.class_name`
+      ),
+      studentsPromise,
+      isLearnerOrParent
+        ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
+        : tx.query(
+            `SELECT u.user_id,
+                    u.school_id,
+                    u.full_name,
+                    u.primary_role,
+                    u.email,
+                    u.phone_masked,
+                    u.status AS account_status,
+                    COALESCE(sp.moet_staff_code, 'CB-' || upper(right(replace(u.user_id::text, '-', ''), 6))) AS moet_staff_code,
+                    COALESCE(
+                      sp.department_name,
+                      CASE
+                        WHEN u.primary_role IN ('PRINCIPAL', 'VICE_PRINCIPAL') THEN 'Ban Giám hiệu'
+                        WHEN u.primary_role IN ('HEAD_OF_DEPT', 'HOMEROOM_TEACHER', 'SUBJECT_TEACHER') THEN 'Khối Chuyên môn Giảng dạy'
+                        ELSE 'Khối Hành chính & Hỗ trợ học đường'
+                      END
+                    ) AS department_name,
+                    COALESCE(sp.qualification, 'Cử nhân / Chuyên viên chuẩn ngành') AS qualification,
+                    COALESCE(sp.digital_ai_cert_status, 'COMPLETED_QD3439') AS digital_ai_cert_status,
+                    COALESCE(sp.professional_standard_level, 'GOOD') AS professional_standard_level,
+                    sp.ca_cert_serial,
+                    sp.ca_cert_valid_until
+             FROM public.iam_users u
+             LEFT JOIN public.sis_staff_profiles sp ON sp.user_id = u.user_id
+             WHERE u.primary_role NOT IN ('STUDENT', 'PARENT')
+               AND u.status = 'ACTIVE'
+             ORDER BY
+               CASE u.primary_role
+                 WHEN 'PRINCIPAL' THEN 1
+                 WHEN 'VICE_PRINCIPAL' THEN 2
+                 WHEN 'HEAD_OF_DEPT' THEN 3
+                 WHEN 'HOMEROOM_TEACHER' THEN 4
+                 WHEN 'SUBJECT_TEACHER' THEN 5
+                 ELSE 6
+               END,
+               u.full_name ASC`
+          ),
+      tx.query(
+        `SELECT ta.*, c.class_name, u.full_name AS teacher_name
+         FROM public.sis_teaching_assignments ta
+         JOIN public.sis_classes c ON c.class_id = ta.class_id
+         JOIN public.iam_users u ON u.user_id = ta.teacher_id
+         WHERE ta.active = true
+         ORDER BY c.class_name, ta.subject_code`
+      ),
+      timetablePromise,
+    ]);
+
+    return {
+      school: school.rows[0],
+      academicYears: years.rows,
+      classes: classes.rows,
+      students: students.rows,
+      staff: staff.rows,
+      teachingAssignments: assignments.rows,
+      timetable: timetable.rows,
+    };
+  }
+
+  private async upsertStudentGuardianLink(
+    tx: SqlClient,
+    schoolId: string,
+    studentId: string,
+    params: {
+      guardianName?: string;
+      guardianRelationship?: string;
+      guardianPhone?: string;
+      guardianEmail?: string;
+    }
+  ) {
+    const gName = (params.guardianName || "").trim();
+    if (!gName) return null;
+
+    const gRel = (params.guardianRelationship || "").trim() || "Phụ huynh";
+    const gPhone = (params.guardianPhone || "").trim() || "090***889";
+    const gEmail = (params.guardianEmail || "").trim().toLowerCase();
+
+    const curLink = await tx.query<{
+      link_id: string;
+      guardian_user_id: string;
+      full_name: string;
+      email: string | null;
+      phone_masked: string | null;
+      linked_count: number;
+    }>(
+      `SELECT gl.link_id, gl.guardian_user_id, u.full_name, u.email, u.phone_masked,
+              (SELECT count(*)::int FROM public.sis_guardian_links gl2
+               WHERE gl2.guardian_user_id = gl.guardian_user_id AND gl2.active = true) AS linked_count
+       FROM public.sis_guardian_links gl
+       JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+       WHERE gl.student_id = $1 AND gl.active = true
+       LIMIT 1`,
+      [studentId]
+    );
+
+    let guardianUserId = curLink.rows[0]?.guardian_user_id || "";
+    let finalEmail = gEmail || curLink.rows[0]?.email || "";
+
+    if (curLink.rows[0] && Number(curLink.rows[0].linked_count) <= 1) {
+      finalEmail = gEmail || curLink.rows[0].email || `ph.${Date.now().toString().slice(-6)}@ph.edu.vn`;
+      await tx.query(
+        `UPDATE public.iam_users
+         SET full_name = $2,
+             phone_masked = $3,
+             email = $4
+         WHERE user_id = $1`,
+        [guardianUserId, gName, gPhone, finalEmail]
+      );
+      await tx.query(
+        `UPDATE public.sis_guardian_links
+         SET relationship = $2, active = true
+         WHERE link_id = $1`,
+        [curLink.rows[0].link_id, gRel]
+      );
+    } else {
+      let existingParentId = "";
+      if (gEmail) {
+        const foundByEmail = await tx.query<{ user_id: string }>(
+          `SELECT user_id FROM public.iam_users
+           WHERE school_id = $1 AND lower(email) = $2 AND primary_role = 'PARENT'
+           LIMIT 1`,
+          [schoolId, gEmail]
+        );
+        existingParentId = foundByEmail.rows[0]?.user_id || "";
+      }
+
+      if (existingParentId) {
+        guardianUserId = existingParentId;
+        await tx.query(
+          `UPDATE public.iam_users
+           SET full_name = $2, phone_masked = COALESCE(NULLIF($3, ''), phone_masked)
+           WHERE user_id = $1`,
+          [guardianUserId, gName, gPhone]
+        );
+      } else {
+        const randSuffix = `${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 89)}`;
+        const username = `ph.${randSuffix}`;
+        finalEmail = gEmail || `${username}@ph.edu.vn`;
+        const createdParent = await tx.query<{ user_id: string }>(
+          `INSERT INTO public.iam_users
+            (school_id, username, password_hash, full_name, email, phone_masked, primary_role, mfa_enabled, status)
+           VALUES ($1, $2, 'Demo@2026', $3, $4, $5, 'PARENT', false, 'ACTIVE')
+           RETURNING user_id`,
+          [schoolId, username, gName, finalEmail, gPhone]
+        );
+        guardianUserId = createdParent.rows[0].user_id;
+      }
+
+      await tx.query(
+        `UPDATE public.sis_guardian_links
+         SET active = false
+         WHERE student_id = $1 AND guardian_user_id <> $2`,
+        [studentId, guardianUserId]
+      );
+
+      await tx.query(
+        `INSERT INTO public.sis_guardian_links (school_id, guardian_user_id, student_id, relationship, active)
+         VALUES ($1, $2, $3, $4, true)
+         ON CONFLICT (guardian_user_id, student_id)
+         DO UPDATE SET relationship = EXCLUDED.relationship, active = true`,
+        [schoolId, guardianUserId, studentId, gRel]
+      );
+    }
+
+    await tx.query(
+      `INSERT INTO public.privacy_consent_records
+        (school_id, student_id, guardian_user_id, purpose_code, purpose_description, retention_months, granted)
+       VALUES ($1, $2, $3, 'AI_LEARNING_ANALYTICS', 'Đồng thuận phân tích học tập đã ẩn danh PII theo Luật 91/2025', 12, true)
+       ON CONFLICT (student_id, purpose_code) DO NOTHING`,
+      [schoolId, studentId, guardianUserId]
+    );
+
+    return {
+      guardian_user_id: guardianUserId,
+      guardian_name: gName,
+      guardian_relationship: gRel,
+      guardian_phone: gPhone,
+      guardian_email: finalEmail,
+    };
+  }
+
+  /**
+   * Tiếp nhận Học sinh mới vào SIS (SSoT) -> Tự động khởi tạo dòng Sổ điểm M3.2, liên kết Phụ huynh & phát sự kiện Outbox M6.3!
+   */
+  async enrollStudent(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      moetStudentCode: string;
+      fullName: string;
+      dateOfBirth: string;
+      gender: string;
+      classId: string;
+      citizenId?: string;
+      policyExemptionPct?: number;
+      guardianName?: string;
+      guardianRelationship?: string;
+      guardianPhone?: string;
+      guardianEmail?: string;
+    }
+  ) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Học vụ hoặc Ban Giám hiệu mới có quyền ghi SSoT tuyển sinh/nhập học.");
+    }
+
+    const encryptedCitizen = params.citizenId
+      ? kmsCryptoService.encryptField(actor.school_id, params.citizenId)
+      : null;
+
+    const inserted = await tx.query(
+      `INSERT INTO public.sis_students
+        (school_id, moet_student_code, full_name, date_of_birth, gender, current_class_id, policy_exemption_pct, encrypted_citizen_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        actor.school_id,
+        params.moetStudentCode,
+        params.fullName,
+        params.dateOfBirth,
+        params.gender,
+        params.classId,
+        params.policyExemptionPct ?? 0,
+        encryptedCitizen,
+      ]
+    );
+    const student = inserted.rows[0];
+
+    // Tự động đồng bộ tạo khung điểm trống tại Sổ điểm M3.2 (Zero Re-entry)
+    const yearRes = await tx.query(`SELECT academic_year_id FROM public.sis_academic_years WHERE is_current = true LIMIT 1`);
+    const yearId = yearRes.rows[0]?.academic_year_id;
+    if (yearId) {
+      const subjects = await tx.query(
+        `SELECT subject_code FROM public.sis_teaching_assignments WHERE class_id = $1 AND active = true`,
+        [params.classId]
+      );
+      for (const sub of subjects.rows) {
+        await tx.query(
+          `INSERT INTO public.gb_score_entries (school_id, academic_year_id, semester, class_id, student_id, subject_code)
+           VALUES ($1, $2, 1, $3, $4, $5)
+           ON CONFLICT DO NOTHING`,
+          [actor.school_id, yearId, params.classId, student.student_id, sub.subject_code]
+        );
+      }
+    }
+
+    const guardianInfo = await this.upsertStudentGuardianLink(tx, actor.school_id, student.student_id, {
+      guardianName: params.guardianName,
+      guardianRelationship: params.guardianRelationship,
+      guardianPhone: params.guardianPhone,
+      guardianEmail: params.guardianEmail,
+    });
+
+    // Ghi Transactional Outbox trong cùng giao dịch ACID (M6.3)
+    await outboxAndExternalConnectorsService.publishOutboxEvent(tx, {
+      schoolId: actor.school_id,
+      eventType: "StudentEnrolledEvent",
+      idempotencyKey: `IDEMP-ENROLL-${student.moet_student_code}`,
+      partitionKey: student.student_id,
+      targetConnector: "MOET_CSDL",
+      payload: {
+        studentId: student.student_id,
+        moetCode: student.moet_student_code,
+        classId: params.classId,
+        guardianName: guardianInfo?.guardian_name || null,
+      },
+    });
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENT_ENROLLED",
+      targetEntity: "sis_students",
+      targetId: student.student_id,
+      afterState: {
+        moetStudentCode: student.moet_student_code,
+        fullName: student.full_name,
+        guardianName: guardianInfo?.guardian_name || null,
+      },
+      reason: "Khởi tạo hồ sơ gốc SSoT học sinh kèm thông tin phụ huynh & đồng bộ Sổ điểm / LMS / Outbox",
+    });
+
+    return { ...student, ...(guardianInfo || {}) };
+  }
+
+  /**
+   * Bổ sung Giáo viên / Cán bộ mới vào danh sách nhân sự trường học (Dành cho Hiệu trưởng / BGH / Giáo vụ)
+   */
+  async createStaffTeacher(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      fullName: string;
+      email: string;
+      moetStaffCode: string;
+      primaryRole?: "SUBJECT_TEACHER" | "HOMEROOM_TEACHER" | "HEAD_OF_DEPT";
+      departmentName?: string;
+      qualification?: string;
+      assignClassId?: string;
+      assignSubjectCode?: string;
+    }
+  ) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền tiếp nhận hồ sơ Giáo viên.");
+    }
+    const fullName = (params.fullName || "").trim();
+    const email = (params.email || "").trim().toLowerCase();
+    if (!fullName || !email) {
+      throw new Error("Vui lòng nhập đầy đủ Họ tên và Email công vụ của giáo viên.");
+    }
+    const roleCode = params.primaryRole || "SUBJECT_TEACHER";
+    const staffCode = (params.moetStaffCode || "").trim() || `GV-${Math.floor(100 + Math.random() * 899)}`;
+    const username = email.split("@")[0] + "." + Math.floor(10 + Math.random() * 89);
+
+    const userRes = await tx.query(
+      `INSERT INTO public.iam_users
+        (school_id, username, password_hash, full_name, email, phone_masked, primary_role, mfa_enabled, status)
+       VALUES ($1, $2, 'Demo@2026', $3, $4, '090***888', $5, true, 'ACTIVE')
+       RETURNING *`,
+      [actor.school_id, username, fullName, email, roleCode]
+    );
+    const createdUser = userRes.rows[0];
+
+    await tx.query(
+      `INSERT INTO public.sis_staff_profiles
+        (school_id, user_id, moet_staff_code, department_name, qualification, digital_ai_cert_status, professional_standard_level)
+       VALUES ($1, $2, $3, $4, $5, 'COMPLETED_QD3439', 'GOOD')
+       ON CONFLICT (user_id) DO UPDATE SET
+         moet_staff_code = EXCLUDED.moet_staff_code,
+         department_name = EXCLUDED.department_name,
+         qualification = EXCLUDED.qualification`,
+      [
+        actor.school_id,
+        createdUser.user_id,
+        staffCode,
+        params.departmentName?.trim() || "Tổ Chuyên môn",
+        params.qualification?.trim() || "Cử nhân Sư phạm",
+      ]
+    );
+
+    if (params.assignClassId && params.assignSubjectCode) {
+      const yr = await tx.query<{ academic_year_id: string }>(
+        `SELECT academic_year_id FROM public.sis_academic_years WHERE is_current = true LIMIT 1`
+      );
+      if (yr.rows[0]?.academic_year_id) {
+        await tx.query(
+          `INSERT INTO public.sis_teaching_assignments (school_id, academic_year_id, class_id, subject_code, teacher_id, semester)
+           VALUES ($1, $2, $3, $4, $5, 1)
+           ON CONFLICT DO NOTHING`,
+          [actor.school_id, yr.rows[0].academic_year_id, params.assignClassId, params.assignSubjectCode, createdUser.user_id]
+        );
+      }
+    }
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STAFF_TEACHER_ADDED",
+      targetEntity: "iam_users",
+      targetId: createdUser.user_id,
+      afterState: { fullName, email, staffCode, roleCode },
+      reason: "Hiệu trưởng / BGH tiếp nhận hồ sơ giáo viên mới vào danh bạ nhân sự SIS",
+    });
+
+    return createdUser;
+  }
+
+  async updateStaffTeacher(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    userId: string,
+    params: {
+      fullName?: string;
+      email?: string;
+      moetStaffCode?: string;
+      primaryRole?: string;
+      departmentName?: string;
+      qualification?: string;
+      digitalAiCertStatus?: string;
+    }
+  ) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền cập nhật hồ sơ Giáo viên.");
+    }
+    const existing = await tx.query(`SELECT * FROM public.iam_users WHERE user_id = $1 LIMIT 1`, [userId]);
+    if (!existing.rows[0]) {
+      throw new Error("Không tìm thấy hồ sơ giáo viên / cán bộ cần cập nhật.");
+    }
+    const cur = existing.rows[0];
+    const allowedRoles = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "HEAD_OF_DEPT",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+      "REGISTRAR",
+      "ACCOUNTANT",
+      "SCHOOL_NURSE",
+      "ASSET_MANAGER",
+      "CLERK_SEAL",
+      "SCHOOL_ADMIN",
+    ];
+    const nextRole =
+      params.primaryRole && allowedRoles.includes(params.primaryRole) ? params.primaryRole : cur.primary_role;
+    const nextName = params.fullName?.trim() || cur.full_name;
+    const nextEmail = params.email?.trim().toLowerCase() || cur.email;
+
+    const updatedUser = await tx.query(
+      `UPDATE public.iam_users
+       SET full_name = $2,
+           email = $3,
+           primary_role = $4
+       WHERE user_id = $1
+       RETURNING *`,
+      [userId, nextName, nextEmail, nextRole]
+    );
+
+    await tx.query(
+      `INSERT INTO public.sis_staff_profiles
+        (school_id, user_id, moet_staff_code, department_name, qualification, digital_ai_cert_status, professional_standard_level)
+       VALUES ($1, $2, $3, $4, $5, $6, 'GOOD')
+       ON CONFLICT (user_id) DO UPDATE SET
+         moet_staff_code = COALESCE(NULLIF($3, ''), public.sis_staff_profiles.moet_staff_code),
+         department_name = COALESCE(NULLIF($4, ''), public.sis_staff_profiles.department_name),
+         qualification = COALESCE(NULLIF($5, ''), public.sis_staff_profiles.qualification),
+         digital_ai_cert_status = COALESCE(NULLIF($6, ''), public.sis_staff_profiles.digital_ai_cert_status)`,
+      [
+        actor.school_id,
+        userId,
+        params.moetStaffCode?.trim() || `GV-${userId.slice(-4).toUpperCase()}`,
+        params.departmentName?.trim() || "Tổ Chuyên môn",
+        params.qualification?.trim() || "Cử nhân Sư phạm",
+        params.digitalAiCertStatus?.trim() || "COMPLETED_QD3439",
+      ]
+    );
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STAFF_TEACHER_UPDATED",
+      targetEntity: "iam_users",
+      targetId: userId,
+      beforeState: { fullName: cur.full_name, role: cur.primary_role },
+      afterState: { fullName: nextName, email: nextEmail, role: nextRole },
+      reason: "Cập nhật thông tin hồ sơ giáo viên / cán bộ trên danh bạ nhân sự SIS",
+    });
+
+    return updatedUser.rows[0];
+  }
+
+  async deleteStaffTeacher(tx: SqlClient, actor: AuthTokenPayload, userId: string) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền xóa / thôi công tác nhân sự.");
+    }
+    if (userId === actor.sub) {
+      throw new Error("Không thể tự xóa tài khoản đang đăng nhập của chính bạn.");
+    }
+    const existing = await tx.query(`SELECT * FROM public.iam_users WHERE user_id = $1 LIMIT 1`, [userId]);
+    if (!existing.rows[0]) {
+      throw new Error("Không tìm thấy hồ sơ nhân sự cần xóa.");
+    }
+
+    await tx.query(`UPDATE public.sis_teaching_assignments SET active = false WHERE teacher_id = $1`, [userId]);
+    await tx.query(`UPDATE public.sis_classes SET homeroom_teacher_id = NULL WHERE homeroom_teacher_id = $1`, [userId]);
+    await tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [userId]);
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STAFF_TEACHER_REMOVED",
+      targetEntity: "iam_users",
+      targetId: userId,
+      beforeState: { fullName: existing.rows[0].full_name, status: existing.rows[0].status },
+      afterState: { status: "INACTIVE" },
+      reason: "Thu hồi trạng thái công tác và đưa nhân sự khỏi danh sách hoạt động hiện hành",
+    });
+
+    return { removedUserId: userId };
+  }
+
+  async updateStudent(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    studentId: string,
+    params: {
+      moetStudentCode?: string;
+      fullName?: string;
+      dateOfBirth?: string;
+      gender?: string;
+      classId?: string;
+      policyExemptionPct?: number;
+      guardianName?: string;
+      guardianRelationship?: string;
+      guardianPhone?: string;
+      guardianEmail?: string;
+    }
+  ) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Ban Giám hiệu, Giáo vụ hoặc GVCN mới có quyền chỉnh sửa hồ sơ gốc học sinh.");
+    }
+    const existing = await tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]);
+    if (!existing.rows[0]) {
+      throw new Error("Không tìm thấy hồ sơ học sinh cần chỉnh sửa.");
+    }
+    const cur = existing.rows[0];
+    const nextCode = params.moetStudentCode?.trim() || cur.moet_student_code;
+    const nextName = params.fullName?.trim() || cur.full_name;
+    const nextDob = params.dateOfBirth || cur.date_of_birth;
+    const nextGender = params.gender || cur.gender;
+    const nextClassId = params.classId || cur.current_class_id;
+    const nextExemption =
+      params.policyExemptionPct !== undefined
+        ? Math.max(0, Math.min(100, Number(params.policyExemptionPct) || 0))
+        : Number(cur.policy_exemption_pct || 0);
+
+    const updated = await tx.query(
+      `UPDATE public.sis_students
+       SET moet_student_code = $2,
+           full_name = $3,
+           date_of_birth = $4,
+           gender = $5,
+           current_class_id = $6,
+           policy_exemption_pct = $7
+       WHERE student_id = $1
+       RETURNING *`,
+      [studentId, nextCode, nextName, nextDob, nextGender, nextClassId, nextExemption]
+    );
+
+    if (nextClassId && nextClassId !== cur.current_class_id) {
+      await tx.query(
+        `UPDATE public.gb_score_entries SET class_id = $2 WHERE student_id = $1 AND lock_status = 'OPEN'`,
+        [studentId, nextClassId]
+      );
+    }
+
+    const guardianInfo = await this.upsertStudentGuardianLink(tx, actor.school_id, studentId, {
+      guardianName: params.guardianName,
+      guardianRelationship: params.guardianRelationship,
+      guardianPhone: params.guardianPhone,
+      guardianEmail: params.guardianEmail,
+    });
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENT_UPDATED",
+      targetEntity: "sis_students",
+      targetId: studentId,
+      beforeState: { fullName: cur.full_name, classId: cur.current_class_id, exemption: cur.policy_exemption_pct },
+      afterState: {
+        fullName: nextName,
+        classId: nextClassId,
+        exemption: nextExemption,
+        guardianName: guardianInfo?.guardian_name || undefined,
+      },
+      reason: "Cập nhật thông tin hồ sơ học sinh và phụ huynh trên nguồn dữ liệu gốc SIS",
+    });
+
+    return { ...updated.rows[0], ...(guardianInfo || {}) };
+  }
+
+  async deleteStudent(tx: SqlClient, actor: AuthTokenPayload, studentId: string) {
+    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Ban Giám hiệu, Giáo vụ hoặc GVCN mới có quyền xóa / chuyển trường hồ sơ học sinh.");
+    }
+    const existing = await tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]);
+    if (!existing.rows[0]) {
+      throw new Error("Không tìm thấy hồ sơ học sinh cần xóa.");
+    }
+
+    await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [studentId]);
+    await tx.query(`UPDATE public.sis_students SET lifecycle_status = 'TRANSFERRED_OUT' WHERE student_id = $1`, [
+      studentId,
+    ]);
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENT_ARCHIVED",
+      targetEntity: "sis_students",
+      targetId: studentId,
+      beforeState: { fullName: existing.rows[0].full_name, lifecycleStatus: existing.rows[0].lifecycle_status },
+      afterState: { lifecycleStatus: "TRANSFERRED_OUT" },
+      reason: "Đưa hồ sơ học sinh khỏi danh sách đang theo học (bảo toàn lịch sử Học bạ & WORM)",
+    });
+
+    return { removedStudentId: studentId };
+  }
+
+  /**
+   * M3.1 — Quản lý Lịch học & Thời khóa biểu tuần (Dành cho Giáo viên, Giáo vụ & Ban Giám hiệu)
+   */
+  private assertCanEditTimetable(actor: AuthTokenPayload) {
+    const ALLOWED_TIMETABLE_ROLES = [
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "REGISTRAR",
+      "HEAD_OF_DEPT",
+      "HOMEROOM_TEACHER",
+      "SUBJECT_TEACHER",
+    ];
+    if (!ALLOWED_TIMETABLE_ROLES.includes(actor.primary_role)) {
+      throw new Error(
+        "RBAC_DENIED (M3.1): Chỉ Giáo viên, Tổ trưởng chuyên môn, Giáo vụ hoặc Ban Giám hiệu mới có quyền chỉnh sửa lịch học."
+      );
+    }
+  }
+
+  async createTimetableSlot(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      classId: string;
+      dayOfWeek: number;
+      periodNo: number;
+      subjectCode: string;
+      teacherId?: string;
+      roomCode?: string;
+      lessonNote?: string;
+    }
+  ) {
+    this.assertCanEditTimetable(actor);
+
+    const classId = (params.classId || "").trim();
+    const dayOfWeek = Number(params.dayOfWeek);
+    const periodNo = Number(params.periodNo);
+    const subjectCode = (params.subjectCode || "").trim().toUpperCase();
+    const teacherId = (params.teacherId || actor.sub).trim();
+    const lessonNote = params.lessonNote !== undefined ? params.lessonNote.trim() || null : null;
+
+    if (!classId || !subjectCode) {
+      throw new Error("Vui lòng chọn đầy đủ Lớp học và Môn học cho tiết học.");
+    }
+    if (!Number.isInteger(dayOfWeek) || dayOfWeek < 2 || dayOfWeek > 7) {
+      throw new Error("Thứ trong tuần phải từ Thứ Hai (2) đến Thứ Bảy (7).");
+    }
+    if (!Number.isInteger(periodNo) || periodNo < 1 || periodNo > 10) {
+      throw new Error("Tiết học phải nằm trong khoảng từ Tiết 1 đến Tiết 10.");
+    }
+
+    const clsCheck = await tx.query<{ class_id: string; class_name: string; room_code: string | null }>(
+      `SELECT class_id, class_name, room_code FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+      [classId]
+    );
+    if (!clsCheck.rows[0]) {
+      throw new Error("Không tìm thấy lớp học cần xếp lịch.");
+    }
+    const targetClass = clsCheck.rows[0];
+    const roomCode = (params.roomCode || "").trim() || targetClass.room_code || "P.201-SMART";
+
+    const teacherCheck = await tx.query<{ user_id: string; full_name: string }>(
+      `SELECT user_id, full_name FROM public.iam_users WHERE user_id = $1 LIMIT 1`,
+      [teacherId]
+    );
+    if (!teacherCheck.rows[0]) {
+      throw new Error("Không tìm thấy giáo viên phụ trách tiết học.");
+    }
+
+    const classConflict = await tx.query<{ slot_id: string; subject_code: string }>(
+      `SELECT slot_id, subject_code
+       FROM public.sis_timetable_slots
+       WHERE class_id = $1 AND day_of_week = $2 AND period_no = $3
+       LIMIT 1`,
+      [classId, dayOfWeek, periodNo]
+    );
+    if (classConflict.rows[0]) {
+      throw new Error(
+        `Lớp ${targetClass.class_name} đã có tiết học ở Thứ ${dayOfWeek} - Tiết ${periodNo}. Hãy bấm "Sửa" trên tiết học đó hoặc chọn tiết khác.`
+      );
+    }
+
+    const teacherConflict = await tx.query<{ class_name: string }>(
+      `SELECT c.class_name
+       FROM public.sis_timetable_slots ts
+       JOIN public.sis_classes c ON c.class_id = ts.class_id
+       WHERE ts.teacher_id = $1 AND ts.day_of_week = $2 AND ts.period_no = $3 AND ts.class_id <> $4
+       LIMIT 1`,
+      [teacherId, dayOfWeek, periodNo, classId]
+    );
+    if (teacherConflict.rows[0]) {
+      throw new Error(
+        `Trùng lịch giảng dạy: Giáo viên ${teacherCheck.rows[0].full_name} đã có lịch dạy Lớp ${teacherConflict.rows[0].class_name} vào Thứ ${dayOfWeek} - Tiết ${periodNo}.`
+      );
+    }
+
+    const inserted = await tx.query(
+      `INSERT INTO public.sis_timetable_slots
+        (school_id, class_id, day_of_week, period_no, subject_code, teacher_id, room_code, lesson_note)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [actor.school_id, classId, dayOfWeek, periodNo, subjectCode, teacherId, roomCode, lessonNote]
+    );
+    const slot = inserted.rows[0];
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_TIMETABLE_SLOT_CREATED",
+      targetEntity: "sis_timetable_slots",
+      targetId: slot.slot_id,
+      afterState: {
+        className: targetClass.class_name,
+        dayOfWeek,
+        periodNo,
+        subjectCode,
+        teacherName: teacherCheck.rows[0].full_name,
+        roomCode,
+        lessonNote,
+      },
+      reason: `Thêm tiết học mới trên Thời khóa biểu Lớp ${targetClass.class_name} (Thứ ${dayOfWeek} - Tiết ${periodNo})`,
+    });
+
+    return {
+      ...slot,
+      class_name: targetClass.class_name,
+      teacher_name: teacherCheck.rows[0].full_name,
+    };
+  }
+
+  async updateTimetableSlot(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    slotId: string,
+    params: {
+      classId?: string;
+      dayOfWeek?: number;
+      periodNo?: number;
+      subjectCode?: string;
+      teacherId?: string;
+      roomCode?: string;
+      lessonNote?: string | null;
+    }
+  ) {
+    this.assertCanEditTimetable(actor);
+
+    const existingRes = await tx.query(
+      `SELECT ts.*, c.class_name, u.full_name AS teacher_name
+       FROM public.sis_timetable_slots ts
+       JOIN public.sis_classes c ON c.class_id = ts.class_id
+       JOIN public.iam_users u ON u.user_id = ts.teacher_id
+       WHERE ts.slot_id = $1
+       LIMIT 1`,
+      [slotId]
+    );
+    const cur = existingRes.rows[0];
+    if (!cur) {
+      throw new Error("Không tìm thấy tiết học trong thời khóa biểu để cập nhật.");
+    }
+
+    const nextClassId = params.classId?.trim() || cur.class_id;
+    const nextDay = params.dayOfWeek !== undefined ? Number(params.dayOfWeek) : Number(cur.day_of_week);
+    const nextPeriod = params.periodNo !== undefined ? Number(params.periodNo) : Number(cur.period_no);
+    const nextSubject = params.subjectCode?.trim().toUpperCase() || cur.subject_code;
+    const nextTeacherId = params.teacherId?.trim() || cur.teacher_id;
+    const nextRoom = params.roomCode?.trim() || cur.room_code;
+    const nextNote =
+      params.lessonNote !== undefined ? (params.lessonNote ? params.lessonNote.trim() : null) : cur.lesson_note;
+
+    if (!Number.isInteger(nextDay) || nextDay < 2 || nextDay > 7) {
+      throw new Error("Thứ trong tuần phải từ Thứ Hai (2) đến Thứ Bảy (7).");
+    }
+    if (!Number.isInteger(nextPeriod) || nextPeriod < 1 || nextPeriod > 10) {
+      throw new Error("Tiết học phải nằm trong khoảng từ Tiết 1 đến Tiết 10.");
+    }
+
+    const clsCheck = await tx.query<{ class_id: string; class_name: string }>(
+      `SELECT class_id, class_name FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+      [nextClassId]
+    );
+    if (!clsCheck.rows[0]) {
+      throw new Error("Không tìm thấy lớp học được chọn.");
+    }
+
+    const teacherCheck = await tx.query<{ user_id: string; full_name: string }>(
+      `SELECT user_id, full_name FROM public.iam_users WHERE user_id = $1 LIMIT 1`,
+      [nextTeacherId]
+    );
+    if (!teacherCheck.rows[0]) {
+      throw new Error("Không tìm thấy giáo viên phụ trách được chọn.");
+    }
+
+    const classConflict = await tx.query<{ slot_id: string }>(
+      `SELECT slot_id
+       FROM public.sis_timetable_slots
+       WHERE class_id = $1 AND day_of_week = $2 AND period_no = $3 AND slot_id <> $4
+       LIMIT 1`,
+      [nextClassId, nextDay, nextPeriod, slotId]
+    );
+    if (classConflict.rows[0]) {
+      throw new Error(
+        `Lớp ${clsCheck.rows[0].class_name} đã có tiết học khác tại Thứ ${nextDay} - Tiết ${nextPeriod}.`
+      );
+    }
+
+    const teacherConflict = await tx.query<{ class_name: string }>(
+      `SELECT c.class_name
+       FROM public.sis_timetable_slots ts
+       JOIN public.sis_classes c ON c.class_id = ts.class_id
+       WHERE ts.teacher_id = $1 AND ts.day_of_week = $2 AND ts.period_no = $3 AND ts.slot_id <> $4
+       LIMIT 1`,
+      [nextTeacherId, nextDay, nextPeriod, slotId]
+    );
+    if (teacherConflict.rows[0]) {
+      throw new Error(
+        `Trùng lịch giảng dạy: Giáo viên ${teacherCheck.rows[0].full_name} đã dạy Lớp ${teacherConflict.rows[0].class_name} vào Thứ ${nextDay} - Tiết ${nextPeriod}.`
+      );
+    }
+
+    const updated = await tx.query(
+      `UPDATE public.sis_timetable_slots
+       SET class_id = $2,
+           day_of_week = $3,
+           period_no = $4,
+           subject_code = $5,
+           teacher_id = $6,
+           room_code = $7,
+           lesson_note = $8
+       WHERE slot_id = $1
+       RETURNING *`,
+      [slotId, nextClassId, nextDay, nextPeriod, nextSubject, nextTeacherId, nextRoom, nextNote]
+    );
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_TIMETABLE_SLOT_UPDATED",
+      targetEntity: "sis_timetable_slots",
+      targetId: slotId,
+      beforeState: {
+        className: cur.class_name,
+        dayOfWeek: cur.day_of_week,
+        periodNo: cur.period_no,
+        subjectCode: cur.subject_code,
+        roomCode: cur.room_code,
+        lessonNote: cur.lesson_note,
+      },
+      afterState: {
+        className: clsCheck.rows[0].class_name,
+        dayOfWeek: nextDay,
+        periodNo: nextPeriod,
+        subjectCode: nextSubject,
+        teacherName: teacherCheck.rows[0].full_name,
+        roomCode: nextRoom,
+        lessonNote: nextNote,
+      },
+      reason: `Chỉnh sửa lịch học Lớp ${clsCheck.rows[0].class_name} (Thứ ${nextDay} - Tiết ${nextPeriod})`,
+    });
+
+    return {
+      ...updated.rows[0],
+      class_name: clsCheck.rows[0].class_name,
+      teacher_name: teacherCheck.rows[0].full_name,
+    };
+  }
+
+  async deleteTimetableSlot(tx: SqlClient, actor: AuthTokenPayload, slotId: string) {
+    this.assertCanEditTimetable(actor);
+
+    const existing = await tx.query(
+      `SELECT ts.*, c.class_name
+       FROM public.sis_timetable_slots ts
+       JOIN public.sis_classes c ON c.class_id = ts.class_id
+       WHERE ts.slot_id = $1
+       LIMIT 1`,
+      [slotId]
+    );
+    if (!existing.rows[0]) {
+      throw new Error("Không tìm thấy tiết học cần xóa trong thời khóa biểu.");
+    }
+    const cur = existing.rows[0];
+
+    await tx.query(`DELETE FROM public.sis_timetable_slots WHERE slot_id = $1`, [slotId]);
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_TIMETABLE_SLOT_DELETED",
+      targetEntity: "sis_timetable_slots",
+      targetId: slotId,
+      beforeState: {
+        className: cur.class_name,
+        dayOfWeek: cur.day_of_week,
+        periodNo: cur.period_no,
+        subjectCode: cur.subject_code,
+      },
+      reason: `Xóa tiết học khỏi Thời khóa biểu Lớp ${cur.class_name} (Thứ ${cur.day_of_week} - Tiết ${cur.period_no})`,
+    });
+
+    return { removedSlotId: slotId };
+  }
+}
+
+export const coreSisService = new CoreSisService();

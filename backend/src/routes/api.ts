@@ -165,6 +165,15 @@ apiRouter.post(
 );
 
 apiRouter.post(
+  "/portals/mail-feedback/threads/:threadId/resend-smtp",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      gmailFeedbackPortalService.resendFeedbackThreadSmtp(tx, actor, String(req.params.threadId), req.body || {})
+    )
+  )
+);
+
+apiRouter.post(
   "/portals/mail-feedback/threads/:threadId/reply",
   handle(async (req) =>
     runInRequestTenant(req, (tx, actor) =>

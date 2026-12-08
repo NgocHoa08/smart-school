@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -8,6 +9,8 @@ import {
   Mail,
   MailCheck,
   MessageSquareReply,
+  RefreshCw,
+  RotateCw,
   Send,
   Settings,
   ShieldCheck,
@@ -34,6 +37,17 @@ const FEEDBACK_CATEGORIES: Record<string, string> = {
 
 type StaffMailTab = "INBOX" | "GMAIL_SETUP";
 type SenderMailTab = "COMPOSE" | "MY_SENT";
+
+function buildGmailWebComposeUrl(params: { to: string; subject: string; body: string }): string {
+  const q = new URLSearchParams({
+    view: "cm",
+    fs: "1",
+    to: params.to,
+    su: params.subject,
+    body: params.body,
+  });
+  return `https://mail.google.com/mail/?${q.toString()}`;
+}
 
 export interface GmailFeedbackViewProps {
   mailFeedbackData: any;
@@ -66,6 +80,7 @@ export function GmailFeedbackPortalPanel({
 
   const [staffTab, setStaffTab] = useState<StaffMailTab>("INBOX");
   const [senderTab, setSenderTab] = useState<SenderMailTab>("COMPOSE");
+  const [refreshingInbox, setRefreshingInbox] = useState(false);
 
   // --- State Cài đặt Gmail cho Giáo viên & Hiệu trưởng ---
   const [gmailAddress, setGmailAddress] = useState("");
@@ -87,6 +102,10 @@ export function GmailFeedbackPortalPanel({
   const [content, setContent] = useState("");
   const [submittingThread, setSubmittingThread] = useState(false);
 
+  // --- State Gửi lại SMTP & Sửa Email nhận phản hồi ---
+  const [resendingThreadId, setResendingThreadId] = useState<string | null>(null);
+  const [editedSenderEmails, setEditedSenderEmails] = useState<Record<string, string>>({});
+
   // --- State Hộp thư & Trả lời trực tiếp về Mail ---
   const [threadSearch, setThreadSearch] = useState("");
   const [threadStatusFilter, setThreadStatusFilter] = useState("ALL");
@@ -99,6 +118,24 @@ export function GmailFeedbackPortalPanel({
   const [optimisticThreads, setOptimisticThreads] = useState<any[]>([]);
   const [optimisticReplies, setOptimisticReplies] = useState<Record<string, any[]>>({});
   const [optimisticThreadStatuses, setOptimisticThreadStatuses] = useState<Record<string, string>>({});
+
+  // Tự động đồng bộ hộp thư mỗi 12 giây để nhận phản ánh / phản hồi mới theo thời gian thực
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void onRefresh();
+    }, 12000);
+    return () => window.clearInterval(timer);
+  }, [onRefresh]);
+
+  const handleManualRefresh = async () => {
+    setRefreshingInbox(true);
+    try {
+      await onRefresh();
+      notify("Đã đồng bộ dữ liệu hộp thư phản ánh & phản hồi mới nhất.");
+    } finally {
+      setRefreshingInbox(false);
+    }
+  };
 
   // Đồng bộ dữ liệu cấu hình Gmail hiện tại của Giáo viên / Hiệu trưởng vào form
   useEffect(() => {
@@ -224,7 +261,7 @@ export function GmailFeedbackPortalPanel({
     }
     setSavingConfig(true);
     try {
-      await api.request("/portals/mail-feedback/config", {
+      const saved = await api.request("/portals/mail-feedback/config", {
         method: "PUT",
         body: JSON.stringify({
           gmailAddress: gmailAddress.trim().toLowerCase(),
@@ -237,11 +274,23 @@ export function GmailFeedbackPortalPanel({
       });
       setAppPassword("");
       await onRefresh();
-      notify(
-        isActive
-          ? `Đã lưu cài đặt Gmail (${gmailAddress.trim().toLowerCase()}). Tên & địa chỉ Gmail của bạn đã hiển thị để Học sinh và Phụ huynh lựa chọn!`
-          : "Đã tạm tắt hiển thị hộp thư Gmail trên danh sách nhận phản ánh."
-      );
+
+      if (!isActive) {
+        notify("Đã tạm tắt hiển thị hộp thư Gmail trên danh sách nhận phản ánh.");
+      } else if (saved?.smtp_verified_now) {
+        notify(
+          `ĐÃ KẾT NỐI GMAIL THẬT THÀNH CÔNG (${gmailAddress.trim().toLowerCase()})! Mọi phản ánh và thư trả lời từ bây giờ sẽ tự động gửi thẳng về hộp thư Gmail.`
+        );
+      } else if (saved?.smtp_live_ready) {
+        notify(
+          `Đã lưu cài đặt Gmail (${gmailAddress.trim().toLowerCase()}) — Đã sẵn sàng gửi & nhận thư trực tiếp qua SMTP Gmail!`
+        );
+      } else {
+        notify(
+          `Đã lưu địa chỉ ${gmailAddress.trim().toLowerCase()}, NHƯNG CHƯA BẬT GỬI MAIL THẬT vì ô "Mật khẩu ứng dụng Gmail 16 ký tự" đang để trống! Hãy tạo mã 16 chữ cái tại myaccount.google.com/apppasswords rồi dán vào để gửi/nhận trên Gmail thật.`,
+          true
+        );
+      }
     } catch (err: any) {
       notify(err.message, true);
     } finally {
@@ -296,7 +345,7 @@ export function GmailFeedbackPortalPanel({
       content: content.trim(),
       status: "OPEN",
       outbound_mail_status: "PENDING",
-      outbound_mail_note: `Đang chuyển tới hộp thư ${selectedRecipient.gmail_address}...`,
+      outbound_mail_note: `Đang kết nối gửi tới hộp thư ${selectedRecipient.gmail_address}...`,
       created_at: new Date().toISOString(),
       replies: [],
     };
@@ -321,11 +370,17 @@ export function GmailFeedbackPortalPanel({
           content: savedContent,
         }),
       });
-      notify(
-        created.outbound_mail_status === "SENT_GMAIL_SMTP"
-          ? `Đã gửi phản ánh trực tiếp qua SMTP Gmail tới ${selectedRecipient.full_name} (${selectedRecipient.gmail_address})! Phản hồi sẽ gửi thẳng về ${senderReplyEmail.trim().toLowerCase()}.`
-          : `Đã gửi phản ánh tới ${selectedRecipient.full_name} (${selectedRecipient.gmail_address})! Khi thầy/cô trả lời, thư phản hồi sẽ gửi về ${senderReplyEmail.trim().toLowerCase()}.`
-      );
+      if (created.outbound_mail_status === "SENT_GMAIL_SMTP") {
+        notify(
+          `ĐÃ GỬI EMAIL THẬT THÀNH CÔNG tới Gmail ${selectedRecipient.gmail_address} của ${selectedRecipient.full_name}! Thư xác nhận và phản hồi sẽ gửi thẳng về ${senderReplyEmail.trim().toLowerCase()}.`
+        );
+      } else {
+        notify(
+          created.outbound_mail_note ||
+            `Đã lưu phản ánh trên Web, NHƯNG CHƯA gửi được ra Gmail thật (${selectedRecipient.gmail_address}) vì Thầy/Cô chưa gắn Mật khẩu ứng dụng Google 16 ký tự trong Cài đặt Gmail.`,
+          true
+        );
+      }
       void onRefresh().finally(() => {
         setOptimisticThreads((prev) => prev.filter((x) => x.thread_id !== tempId));
       });
@@ -337,6 +392,28 @@ export function GmailFeedbackPortalPanel({
       notify(err.message, true);
     } finally {
       setSubmittingThread(false);
+    }
+  };
+
+  const handleResendThreadSmtp = async (thread: any) => {
+    setResendingThreadId(thread.thread_id);
+    try {
+      const customEmail = (editedSenderEmails[thread.thread_id] ?? thread.sender_email ?? "").trim().toLowerCase();
+      const updated = await api.request(`/portals/mail-feedback/threads/${thread.thread_id}/resend-smtp`, {
+        method: "POST",
+        body: JSON.stringify({
+          senderEmail: customEmail || thread.sender_email,
+        }),
+      });
+      await onRefresh();
+      notify(
+        updated.outbound_mail_note ||
+          `Đã gửi lại phản ánh thành công ra hộp thư Gmail thật (${updated.recipient_gmail})!`
+      );
+    } catch (err: any) {
+      notify(err.message, true);
+    } finally {
+      setResendingThreadId(null);
     }
   };
 
@@ -383,14 +460,15 @@ export function GmailFeedbackPortalPanel({
         }),
       });
       const deliveryStatus = res.reply?.mail_delivery_status;
-      notify(
-        deliveryStatus === "SENT_GMAIL_SMTP"
-          ? `Đã gửi email phản hồi thật từ Gmail tới hộp thư ${thread.sender_email} của ${thread.sender_name}!`
-          : deliveryStatus === "SMTP_ERROR"
-            ? res.reply?.delivery_detail
-            : `Đã gửi phản hồi từ ${res.reply?.from_gmail} về hộp thư ${thread.sender_email} của ${thread.sender_name}!`,
-        deliveryStatus === "SMTP_ERROR"
-      );
+      if (deliveryStatus === "SENT_GMAIL_SMTP") {
+        notify(`ĐÃ GỬI EMAIL PHẢN HỒI THẬT từ Gmail tới hộp thư ${thread.sender_email} của ${thread.sender_name}!`);
+      } else {
+        notify(
+          res.reply?.delivery_detail ||
+            `Đã lưu phản hồi trên Web, nhưng chưa gửi ra hộp thư Gmail thật (${thread.sender_email}) do chưa nhập Mật khẩu ứng dụng Google 16 ký tự.`,
+          true
+        );
+      }
       void onRefresh().finally(() => {
         setOptimisticReplies((prev) => {
           const next = { ...prev };
@@ -422,6 +500,8 @@ export function GmailFeedbackPortalPanel({
   };
 
   const myCfg = mailFeedbackData?.myMailConfig;
+  const anySchoolSmtpReady = Boolean(mailFeedbackData?.anySchoolSmtpReady);
+  const schoolRelayAddress = mailFeedbackData?.schoolRelayAddress;
 
   return (
     <div className="space-y-5">
@@ -434,23 +514,43 @@ export function GmailFeedbackPortalPanel({
           }
           description={
             isStaffOrLeader
-              ? "Thiết lập địa chỉ Gmail cá nhân/công vụ để Học sinh và Phụ huynh chọn gửi ý kiến, đồng thời gửi thư trả lời trực tiếp về Mail của người gửi."
+              ? "Thiết lập địa chỉ Gmail kèm Mật khẩu ứng dụng 16 ký tự để tự động nhận phản ánh và trả lời thẳng về hộp thư Gmail thật của Phụ huynh & Học sinh."
               : "Chọn trực tiếp tên Hiệu trưởng hoặc Giáo viên đã cài đặt Gmail (hiển thị địa chỉ mail bên dưới) và nhận thư trả lời thẳng về Email của bạn."
           }
           actions={
-            isStaffOrLeader ? (
-              <StatusBadge
-                code={myCfg?.is_active ? "APPROVED" : "PENDING"}
-                customLabel={
-                  myCfg?.is_active ? `Đang bật Gmail: ${myCfg.gmail_address}` : "Chưa bật Gmail tiếp nhận"
-                }
-              />
-            ) : (
-              <StatusBadge
-                code="APPROVED"
-                customLabel={`${availableRecipients.length} Thầy Cô & BGH đã mở hộp thư Gmail`}
-              />
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={refreshingInbox}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingInbox ? "animate-spin" : ""}`} />
+                {refreshingInbox ? "Đang đồng bộ..." : "Làm mới hộp thư"}
+              </button>
+
+              {isStaffOrLeader ? (
+                <StatusBadge
+                  code={myCfg?.is_active && myCfg?.smtp_live_ready ? "APPROVED" : "PENDING"}
+                  customLabel={
+                    !myCfg?.is_active
+                      ? "Chưa bật Gmail tiếp nhận"
+                      : myCfg?.smtp_live_ready
+                        ? `SMTP Gmail thật đã bật: ${myCfg.gmail_address}`
+                        : `Chờ nhập App Password 16 ký tự (${myCfg.gmail_address})`
+                  }
+                />
+              ) : (
+                <StatusBadge
+                  code={anySchoolSmtpReady ? "APPROVED" : "PENDING"}
+                  customLabel={
+                    anySchoolSmtpReady
+                      ? `${availableRecipients.length} Thầy Cô & BGH · Đã kết nối SMTP Gmail thật`
+                      : `${availableRecipients.length} Thầy Cô & BGH (Chờ gắn App Password Gmail)`
+                  }
+                />
+              )}
+            </div>
           }
         />
       )}
@@ -472,29 +572,38 @@ export function GmailFeedbackPortalPanel({
               {
                 id: "GMAIL_SETUP",
                 label: myCfg?.is_active
-                  ? `Cài đặt Gmail (${myCfg.gmail_address})`
+                  ? myCfg?.smtp_live_ready
+                    ? `Cài đặt Gmail (${myCfg.gmail_address} · Đã bật SMTP thật)`
+                    : `Cài đặt Gmail (${myCfg.gmail_address} · Cần nhập App Password)`
                   : "Cài đặt Gmail tiếp nhận (Chưa bật)",
               },
             ]}
           />
 
-          {/* Banner nhắc Giáo viên chưa setup Gmail */}
-          {!myCfg?.is_active && staffTab === "INBOX" && (
+          {/* CẢNH BÁO RÕ RÀNG NẾU CHƯA GẮN MẬT KHẨU ỨNG DỤNG GOOGLE 16 KÝ TỰ */}
+          {(!myCfg?.is_active || !myCfg?.smtp_live_ready) && staffTab === "INBOX" && (
             <div className="p-4 rounded-xl bg-[#FEF3C7] border-2 border-[#F59E0B] flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-[#92400E]">
-                <strong className="text-sm block mb-0.5">
-                  Tài khoản của bạn chưa bật hộp thư Gmail trên danh sách chọn của Học sinh &amp; Phụ huynh
+              <div className="text-xs text-[#92400E] space-y-1 max-w-3xl">
+                <strong className="text-sm flex items-center gap-1.5 text-[#78350F]">
+                  <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+                  {!myCfg?.is_active
+                    ? "Tài khoản của bạn chưa bật hộp thư Gmail tiếp nhận phản ánh"
+                    : `Hộp thư ${myCfg.gmail_address} CHƯA nhập "Mật khẩu ứng dụng Google 16 ký tự" nên thư chưa bắn ra Gmail thật!`}
                 </strong>
-                Hãy cài đặt địa chỉ Gmail để tên và email của bạn xuất hiện trong mục Gửi phản ánh của Học sinh &amp;
-                Phụ huynh.
+                <div>
+                  Google yêu cầu <strong>Mật khẩu ứng dụng 16 chữ cái</strong> (tạo tại{" "}
+                  <code>myaccount.google.com/apppasswords</code>) để website gửi/nhận thư thật qua{" "}
+                  <code>smtp.gmail.com</code>. Chỉ cần Hiệu trưởng hoặc 1 Giáo viên nhập 1 lần là toàn bộ trường gửi và
+                  nhận Gmail thật tự động!
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setStaffTab("GMAIL_SETUP")}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer shrink-0"
               >
-                <Settings className="w-3.5 h-3.5" />
-                Thiết lập Gmail ngay
+                <KeyRound className="w-3.5 h-3.5" />
+                Nhập Mật khẩu ứng dụng 16 ký tự ngay
               </button>
             </div>
           )}
@@ -504,8 +613,8 @@ export function GmailFeedbackPortalPanel({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7">
                 <SectionCard
-                  title="Thiết lập Hộp thư Gmail của Giáo viên / Hiệu trưởng"
-                  subtitle="Khi bật kích hoạt, Học sinh & Phụ huynh sẽ nhìn thấy tên của bạn kèm địa chỉ Gmail bên dưới để gửi phản ánh và nhận thư trả lời"
+                  title="Thiết lập Hộp thư Gmail & Kích hoạt Gửi/Nhận Mail Thật"
+                  subtitle="Nhập địa chỉ Gmail và Mật khẩu ứng dụng Google 16 ký tự để nhận phản ánh & trả lời thẳng vào hộp thư Gmail thật"
                   moduleTag="M1.1 · M1.2 · SMTP"
                 >
                   <form onSubmit={(e) => handleSaveGmailConfig(e, false)} className="space-y-4">
@@ -541,7 +650,7 @@ export function GmailFeedbackPortalPanel({
                           required
                           value={gmailAddress}
                           onChange={(e) => setGmailAddress(e.target.value)}
-                          placeholder="VD: thayco.chuvanan@gmail.com"
+                          placeholder="VD: hoa2282005hhh@gmail.com"
                           className="w-full px-3.5 py-2 text-sm font-mono border-2 border-slate-300 focus:border-[#2584DB] rounded-lg bg-white"
                         />
                       </div>
@@ -561,39 +670,62 @@ export function GmailFeedbackPortalPanel({
                       </div>
                     </div>
 
-                    {/* Khung cấu hình Google App Password để bắn SMTP thật */}
-                    <div className="p-4 rounded-xl bg-[#F8FBFF] border-2 border-[#BAE6FD] space-y-2.5">
+                    {/* KHUNG BẮT BUỘC CHÚ Ý: GOOGLE APP PASSWORD 16 KÝ TỰ ĐỂ BẮN SMTP THẬT */}
+                    <div
+                      className={`p-4 rounded-xl border-2 space-y-3 ${
+                        myCfg?.smtp_live_ready
+                          ? "bg-[#ECFDF5]/60 border-[#34D399]"
+                          : "bg-[#FFFBEB] border-[#F59E0B]"
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-xs font-bold text-[#0369A1] flex items-center gap-1.5">
-                          <KeyRound className="w-3.5 h-3.5 text-[#2584DB]" />
-                          Mật khẩu ứng dụng Gmail 16 ký tự (Google App Password — Gửi Mail SMTP thật)
+                        <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                          <KeyRound className="w-4 h-4 text-[#2584DB]" />
+                          Mật khẩu ứng dụng Gmail 16 ký tự (Bắt buộc để gửi &amp; nhận trên Gmail thật)
                         </label>
                         {myCfg?.has_app_password ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#34D399] text-[#065F46] text-xs font-bold">
                             <ShieldCheck className="w-3.5 h-3.5" />
-                            Đã mã hóa AES-256 &amp; sẵn sàng gửi SMTP thật
+                            Đã xác thực &amp; mã hóa AES-256
+                          </span>
+                        ) : myCfg?.smtp_live_ready ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold">
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            Đang dùng tiếp vận SMTP của trường ({schoolRelayAddress})
                           </span>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-600 text-[11px] font-semibold">
-                            Tuỳ chọn khi cần gửi ra hộp thư Gmail thật
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] text-[11px] font-bold">
+                            Chưa nhập — Thư chưa gửi ra Gmail thật
                           </span>
                         )}
                       </div>
 
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Để hệ thống gửi email thật từ chính Gmail của bạn thẳng về hộp thư Gmail của Phụ huynh / Học
-                        sinh qua <code>smtp.gmail.com</code>, hãy tạo{" "}
-                        <a
-                          href="https://myaccount.google.com/apppasswords"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-bold text-[#0284C7] underline"
-                        >
-                          Mật khẩu ứng dụng Google (16 ký tự) tại đây
-                          <ExternalLink className="w-3 h-3" />
-                        </a>{" "}
-                        rồi dán vào ô dưới (mật khẩu được mã hóa khóa riêng KMS AES-256-GCM trước khi lưu):
-                      </p>
+                      <div className="p-3 rounded-lg bg-white border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                        <div className="font-bold text-[#0369A1]">
+                          3 bước lấy mã 16 chữ cái của Google (chỉ làm 1 lần trong 30 giây):
+                        </div>
+                        <div>
+                          <strong>Bước 1:</strong> Đăng nhập đúng Gmail <code>{gmailAddress || "của bạn"}</code> và mở{" "}
+                          <a
+                            href="https://myaccount.google.com/apppasswords"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#0284C7] underline"
+                          >
+                            Trang Mật khẩu ứng dụng Google (App Passwords)
+                            <ExternalLink className="w-3 h-3" />
+                          </a>{" "}
+                          <em>(nếu Google báo chưa bật Xác minh 2 bước, hãy bật Xác minh 2 bước trước)</em>.
+                        </div>
+                        <div>
+                          <strong>Bước 2:</strong> Đặt tên ứng dụng là <code>TruongHocSo</code> → bấm{" "}
+                          <strong>Tạo (Create)</strong> → copy dãy <strong>16 chữ cái</strong> hiện trên khung vàng.
+                        </div>
+                        <div>
+                          <strong>Bước 3:</strong> Dán 16 chữ cái đó vào ô dưới đây (không dùng mật khẩu đăng nhập Gmail
+                          thông thường) rồi bấm <strong>Lưu &amp; Kích hoạt Gmail</strong>.
+                        </div>
+                      </div>
 
                       <input
                         type="password"
@@ -601,13 +733,13 @@ export function GmailFeedbackPortalPanel({
                         onChange={(e) => setAppPassword(e.target.value)}
                         placeholder={
                           myCfg?.has_app_password
-                            ? "•••••••••••••••• (Để trống nếu giữ nguyên mật khẩu ứng dụng đã lưu)"
-                            : "VD: abcd efgh ijkl mnop (16 ký tự từ Google App Passwords)"
+                            ? "•••••••••••••••• (Đã lưu — Để trống nếu giữ nguyên hoặc nhập mã 16 ký tự mới để thay)"
+                            : "Dán mã 16 chữ cái từ Google App Passwords vào đây (VD: abcd efgh ijkl mnop)"
                         }
-                        className="w-full px-3.5 py-2 text-xs font-mono border-2 border-slate-300 rounded-lg bg-white"
+                        className="w-full px-3.5 py-2.5 text-xs font-mono border-2 border-[#3898EC] rounded-lg bg-white"
                       />
 
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 pt-1 cursor-pointer">
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 pt-0.5 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={autoSendAck}
@@ -615,30 +747,30 @@ export function GmailFeedbackPortalPanel({
                           className="rounded border-slate-300"
                         />
                         <span>
-                          Tự động gửi email xác nhận ngay cho Phụ huynh / Học sinh khi hệ thống nhận được phản ánh
+                          Tự động gửi email xác nhận ngay về Gmail của Phụ huynh / Học sinh khi hệ thống nhận phản ánh
                         </span>
                       </label>
                     </div>
 
-                    <div className="p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="submit"
                           disabled={savingConfig}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                         >
                           <MailCheck className="w-4 h-4" />
-                          {savingConfig ? "Đang lưu cài đặt..." : "Lưu cài đặt Gmail"}
+                          {savingConfig ? "Đang xác thực & lưu..." : "Lưu & Kích hoạt Gmail"}
                         </button>
 
                         <button
                           type="button"
                           disabled={testingSmtp || !myCfg?.gmail_address}
                           onClick={handleTestSmtp}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border-2 border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer disabled:opacity-50"
                         >
                           <Send className="w-3.5 h-3.5" />
-                          {testingSmtp ? "Đang gửi thử..." : "Gửi Email kiểm thử"}
+                          {testingSmtp ? "Đang gửi thử..." : "Gửi Email kiểm thử về Gmail của tôi"}
                         </button>
                       </div>
 
@@ -661,7 +793,7 @@ export function GmailFeedbackPortalPanel({
               <div className="lg:col-span-5 space-y-5">
                 <SectionCard
                   title="Xem trước thẻ hiển thị với Học sinh & Phụ huynh"
-                  subtitle="Đây là giao diện thẻ lựa chọn người nhận mà Học sinh và Phụ huynh nhìn thấy"
+                  subtitle="Giao diện thẻ lựa chọn người nhận mà Học sinh và Phụ huynh nhìn thấy"
                 >
                   <div
                     className={`p-4 rounded-xl border-2 space-y-2 ${
@@ -680,18 +812,27 @@ export function GmailFeedbackPortalPanel({
                       </span>
                     </div>
                     <div className="text-xs text-slate-700">{displayTitle || "Tiếp nhận phản ánh"}</div>
-                    <div className="pt-1">
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white border-2 border-[#3898EC] font-mono text-xs font-bold text-[#0369A1]">
                         <Mail className="w-3.5 h-3.5 text-[#2584DB]" />
                         {gmailAddress || "chua-nhap-gmail@gmail.com"}
                       </span>
+                      {myCfg?.smtp_live_ready ? (
+                        <span className="text-[11px] font-bold text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded border border-[#6EE7B7]">
+                          Gmail thật đã bật
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold text-[#92400E] bg-[#FEF3C7] px-2 py-0.5 rounded border border-[#F59E0B]">
+                          Chờ nhập App Password
+                        </span>
+                      )}
                     </div>
                   </div>
                 </SectionCard>
 
                 <SectionCard
                   title={`Giáo viên & Lãnh đạo đã mở Gmail (${availableRecipients.length})`}
-                  subtitle="Danh sách đang hiển thị công khai trên Cổng Học sinh & Phụ huynh"
+                  subtitle="Chỉ cần 1 tài khoản nhập App Password là cả danh sách dưới đây gửi/nhận Gmail thật tự động"
                 >
                   <div className="space-y-2.5 max-h-[320px] overflow-y-auto">
                     {availableRecipients.map((r: any) => (
@@ -705,8 +846,14 @@ export function GmailFeedbackPortalPanel({
                             {r.gmail_address}
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-[#E0F2FE] border border-[#BAE6FD] text-[#0369A1] font-bold shrink-0">
-                          {formatRoleName(r.primary_role)}
+                        <span
+                          className={`px-2 py-0.5 rounded border font-bold shrink-0 ${
+                            r.smtp_live_ready
+                              ? "bg-[#ECFDF5] border-[#6EE7B7] text-[#065F46]"
+                              : "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
+                          }`}
+                        >
+                          {r.smtp_live_ready ? "SMTP Thật" : "Chỉ lưu Web"}
                         </span>
                       </div>
                     ))}
@@ -723,32 +870,34 @@ export function GmailFeedbackPortalPanel({
               subtitle="Bấm Phản hồi để gửi câu trả lời trực tiếp về địa chỉ Email / Gmail của Phụ huynh và Học sinh"
               moduleTag="M1.1 · M1.4"
               headerRight={
-                isLeadership ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setThreadScopeFilter("FOR_ME")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
-                        threadScopeFilter === "FOR_ME"
-                          ? "bg-[#2584DB] border-[#1B70C0] text-white"
-                          : "bg-white border-slate-300 text-slate-700"
-                      }`}
-                    >
-                      Gửi tới tôi
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setThreadScopeFilter("ALL_SCHOOL")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
-                        threadScopeFilter === "ALL_SCHOOL"
-                          ? "bg-[#2584DB] border-[#1B70C0] text-white"
-                          : "bg-white border-slate-300 text-slate-700"
-                      }`}
-                    >
-                      Giám sát toàn trường ({allThreads.length})
-                    </button>
-                  </div>
-                ) : undefined
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isLeadership && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setThreadScopeFilter("FOR_ME")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                          threadScopeFilter === "FOR_ME"
+                            ? "bg-[#2584DB] border-[#1B70C0] text-white"
+                            : "bg-white border-slate-300 text-slate-700"
+                        }`}
+                      >
+                        Gửi tới tôi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setThreadScopeFilter("ALL_SCHOOL")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border-2 cursor-pointer ${
+                          threadScopeFilter === "ALL_SCHOOL"
+                            ? "bg-[#2584DB] border-[#1B70C0] text-white"
+                            : "bg-white border-slate-300 text-slate-700"
+                        }`}
+                      >
+                        Giám sát toàn trường ({allThreads.length})
+                      </button>
+                    </>
+                  )}
+                </div>
               }
             >
               <FilterBar
@@ -785,6 +934,10 @@ export function GmailFeedbackPortalPanel({
                 <div className="space-y-4">
                   {filteredThreads.map((t: any) => {
                     const isReplying = activeReplyThreadId === t.thread_id;
+                    const draftForGmailWeb =
+                      replyDrafts[t.thread_id] ||
+                      `Kính gửi ${t.sender_name},\n\nCảm ơn gia đình/em đã gửi ý kiến "${t.subject}". Nhà trường và giáo viên xin phản hồi như sau:\n\n`;
+
                     return (
                       <div
                         key={t.thread_id}
@@ -805,10 +958,21 @@ export function GmailFeedbackPortalPanel({
                                   t.status === "OPEN"
                                     ? "Chờ phản hồi Mail"
                                     : t.status === "RESOLVED"
-                                      ? "Đã hoàn tất & gửi Mail"
-                                      : "Đã phản hồi về Mail"
+                                      ? "Đã hoàn tất"
+                                      : "Đã phản hồi"
                                 }
                               />
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  t.outbound_mail_status === "SENT_GMAIL_SMTP"
+                                    ? "bg-[#ECFDF5] border-[#6EE7B7] text-[#065F46]"
+                                    : "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
+                                }`}
+                              >
+                                {t.outbound_mail_status === "SENT_GMAIL_SMTP"
+                                  ? "Đã chuyển tới Gmail thật"
+                                  : "Mới lưu hộp thư Web"}
+                              </span>
                             </div>
                             <h3 className="text-base font-bold text-slate-900 pt-1">{t.subject}</h3>
                             <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -827,7 +991,7 @@ export function GmailFeedbackPortalPanel({
                             </div>
                           </div>
 
-                          <div className="p-2 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] text-xs space-y-1">
+                          <div className="p-2.5 rounded-xl bg-[#EEF7FF] border-2 border-[#93C5FD] text-xs space-y-1">
                             <div className="font-bold text-[#0369A1] flex items-center gap-1.5">
                               <Mail className="w-3.5 h-3.5 text-[#2584DB]" />
                               <span>Mail nhận phản hồi:</span>
@@ -843,7 +1007,7 @@ export function GmailFeedbackPortalPanel({
                           {t.content}
                         </div>
 
-                        {/* Danh sách các thư phản hồi đã gửi về Mail */}
+                        {/* Danh sách các thư phản hồi đã gửi */}
                         {(t.replies || []).length > 0 && (
                           <div className="space-y-2.5 pl-3 border-l-4 border-[#3898EC]">
                             {(t.replies || []).map((rp: any) => (
@@ -854,7 +1018,7 @@ export function GmailFeedbackPortalPanel({
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-bold text-[#0369A1] flex items-center gap-1.5">
                                     <MailCheck className="w-3.5 h-3.5 text-[#059669]" />
-                                    {rp.replier_name} ({rp.from_gmail}) → đã gửi phản hồi tới{" "}
+                                    {rp.replier_name} ({rp.from_gmail}) → phản hồi tới{" "}
                                     <span className="font-mono underline">{rp.to_email}</span>
                                   </span>
                                   <span className="text-slate-500">
@@ -866,12 +1030,10 @@ export function GmailFeedbackPortalPanel({
                                 </div>
                                 {rp.delivery_detail && (
                                   <div
-                                    className={`text-[11px] font-medium pt-0.5 ${
+                                    className={`text-[11px] font-bold pt-0.5 ${
                                       rp.mail_delivery_status === "SENT_GMAIL_SMTP"
                                         ? "text-[#065F46]"
-                                        : rp.mail_delivery_status === "SMTP_ERROR"
-                                          ? "text-[#B91C1C]"
-                                          : "text-[#0369A1]"
+                                        : "text-[#B45309]"
                                     }`}
                                   >
                                     • {rp.delivery_detail}
@@ -903,6 +1065,34 @@ export function GmailFeedbackPortalPanel({
                                 ? `Gửi thêm phản hồi về Mail (${t.sender_email})`
                                 : `Soạn phản hồi gửi về Mail (${t.sender_email})`}
                             </button>
+
+                            {t.outbound_mail_status !== "SENT_GMAIL_SMTP" && anySchoolSmtpReady && (
+                              <button
+                                type="button"
+                                disabled={resendingThreadId === t.thread_id}
+                                onClick={() => handleResendThreadSmtp(t)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#059669] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-xs font-bold cursor-pointer"
+                              >
+                                <RotateCw
+                                  className={`w-3.5 h-3.5 ${resendingThreadId === t.thread_id ? "animate-spin" : ""}`}
+                                />
+                                Đẩy bản sao về Gmail của tôi
+                              </button>
+                            )}
+
+                            <a
+                              href={buildGmailWebComposeUrl({
+                                to: t.sender_email,
+                                subject: `[Phản hồi Trường học số] Re: ${t.subject}`,
+                                body: draftForGmailWeb,
+                              })}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              Mở Gmail Web trả lời trực tiếp
+                            </a>
                           </div>
                         ) : (
                           <div className="p-4 rounded-xl bg-[#EEF7FF] border-2 border-[#3898EC] space-y-3">
@@ -917,6 +1107,15 @@ export function GmailFeedbackPortalPanel({
                                   {t.sender_email}
                                 </code>
                               </span>
+                              {!anySchoolSmtpReady && (
+                                <button
+                                  type="button"
+                                  onClick={() => setStaffTab("GMAIL_SETUP")}
+                                  className="px-2.5 py-1 rounded bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] font-bold cursor-pointer"
+                                >
+                                  Chưa nhập App Password 16 ký tự → Bấm để cài
+                                </button>
+                              )}
                             </div>
 
                             <textarea
@@ -944,7 +1143,7 @@ export function GmailFeedbackPortalPanel({
                                 <span>Đánh dấu đã giải quyết hoàn tất phản ánh này</span>
                               </label>
 
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setActiveReplyThreadId(null)}
@@ -952,6 +1151,21 @@ export function GmailFeedbackPortalPanel({
                                 >
                                   Hủy
                                 </button>
+
+                                <a
+                                  href={buildGmailWebComposeUrl({
+                                    to: t.sender_email,
+                                    subject: `[Phản hồi Trường học số] Re: ${t.subject}`,
+                                    body: replyDrafts[t.thread_id] || draftForGmailWeb,
+                                  })}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  Gửi qua cửa sổ Gmail Web
+                                </a>
+
                                 <button
                                   type="button"
                                   disabled={sendingReplyThreadId === t.thread_id}
@@ -997,6 +1211,19 @@ export function GmailFeedbackPortalPanel({
               },
             ]}
           />
+
+          {!anySchoolSmtpReady && (
+            <div className="p-3.5 rounded-xl bg-[#FEF3C7] border-2 border-[#F59E0B] text-xs text-[#92400E] flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <strong>Lưu ý kết nối Gmail thật:</strong> Hiệu trưởng / Giáo viên hiện đã điền địa chỉ Gmail nhưng{" "}
+                <strong>chưa nhập Mật khẩu ứng dụng Google 16 ký tự (App Password)</strong> trong mục{" "}
+                <em>Cài đặt Gmail</em>. Khi gửi lúc này, phản ánh sẽ lưu trên hộp thư Web của Thầy/Cô (hoặc bạn có thể
+                bấm nút <strong>Gửi trực tiếp qua cửa sổ Gmail Web</strong> bên dưới). Ngay khi Hiệu trưởng / Giáo viên
+                nhập mã 16 ký tự, hệ thống sẽ tự động bắn email thật 2 chiều!
+              </div>
+            </div>
+          )}
 
           {senderTab === "COMPOSE" && (
             <SectionCard
@@ -1111,9 +1338,13 @@ export function GmailFeedbackPortalPanel({
                               {rec.gmail_address}
                             </span>
 
-                            {rec.smtp_live_ready && (
-                              <span className="text-[11px] font-bold text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded border border-[#A7F3D0]">
-                                SMTP Trực tiếp
+                            {rec.smtp_live_ready ? (
+                              <span className="text-[11px] font-bold text-[#065F46] bg-[#ECFDF5] px-2 py-0.5 rounded border border-[#6EE7B7]">
+                                Gmail thật trực tuyến
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold text-[#92400E] bg-[#FEF3C7] px-2 py-0.5 rounded border border-[#F59E0B]">
+                                Chỉ hộp thư Web
                               </span>
                             )}
                           </div>
@@ -1148,7 +1379,7 @@ export function GmailFeedbackPortalPanel({
                         required
                         value={senderReplyEmail}
                         onChange={(e) => setSenderReplyEmail(e.target.value)}
-                        placeholder="Nhập Gmail thật của bạn để nhận phản hồi..."
+                        placeholder="Nhập chính xác Gmail của bạn..."
                         className="w-full px-3 py-2 text-sm font-mono border-2 border-[#3898EC] rounded-lg bg-white"
                       />
                     </div>
@@ -1216,18 +1447,36 @@ export function GmailFeedbackPortalPanel({
                       <strong className="font-mono text-[#0369A1]">{senderReplyEmail || "..."}</strong>
                     </span>
 
-                    <button
-                      type="submit"
-                      disabled={submittingThread || !selectedRecipient}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                    >
-                      <Send className="w-4 h-4" />
-                      {submittingThread
-                        ? "Đang gửi phản ánh..."
-                        : selectedRecipient
-                          ? `Gửi tới ${selectedRecipient.full_name} (${selectedRecipient.gmail_address})`
-                          : "Gửi phản ánh"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedRecipient && (
+                        <a
+                          href={buildGmailWebComposeUrl({
+                            to: selectedRecipient.gmail_address,
+                            subject: subject.trim() || `[Phản ánh từ ${profile?.full_name || "Học sinh/Phụ huynh"}]`,
+                            body: `${content.trim()}\n\n---\nNgười gửi: ${profile?.full_name || ""}\nEmail nhận phản hồi: ${senderReplyEmail}`,
+                          })}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Soạn thẳng bằng Gmail Web
+                        </a>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={submittingThread || !selectedRecipient}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        <Send className="w-4 h-4" />
+                        {submittingThread
+                          ? "Đang gửi phản ánh..."
+                          : selectedRecipient
+                            ? `Gửi tới ${selectedRecipient.full_name} (${selectedRecipient.gmail_address})`
+                            : "Gửi phản ánh"}
+                      </button>
+                    </div>
                   </div>
                 </form>
               </div>
@@ -1237,17 +1486,29 @@ export function GmailFeedbackPortalPanel({
           {senderTab === "MY_SENT" && (
             <SectionCard
               title="Lịch sử Phản ánh đã gửi & Thư phản hồi nhận được"
-              subtitle="Theo dõi trạng thái chuyển thư tới Gmail của Giáo viên / Hiệu trưởng và nội dung phản hồi gửi về Email của bạn"
+              subtitle="Theo dõi trạng thái chuyển thư tới Gmail thật của Giáo viên / Hiệu trưởng và nội dung phản hồi gửi về Email của bạn"
               moduleTag="M1.3 · M1.4"
               headerRight={
-                <button
-                  type="button"
-                  onClick={() => setSenderTab("COMPOSE")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Inbox className="w-3.5 h-3.5" />
-                  Soạn phản ánh mới
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleManualRefresh}
+                    disabled={refreshingInbox}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#EEF7FF] text-[#0369A1] text-xs font-bold cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${refreshingInbox ? "animate-spin" : ""}`} />
+                    Kiểm tra phản hồi mới
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSenderTab("COMPOSE")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Inbox className="w-3.5 h-3.5" />
+                    Soạn phản ánh mới
+                  </button>
+                </div>
               }
             >
               {allThreads.length === 0 ? (
@@ -1257,65 +1518,153 @@ export function GmailFeedbackPortalPanel({
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {allThreads.map((t: any) => (
-                    <div
-                      key={t.thread_id}
-                      className="p-5 rounded-xl border-2 border-[#DBEAFE] bg-white space-y-3 shadow-2xs"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-md bg-[#EEF7FF] border border-[#93C5FD] text-xs font-bold text-[#0369A1]">
-                              Gửi tới: {t.recipient_name} ({t.recipient_gmail})
-                            </span>
-                            <StatusBadge
-                              code={(t.replies || []).length > 0 ? "APPROVED" : "PENDING"}
-                              customLabel={
-                                (t.replies || []).length > 0
-                                  ? `Đã nhận ${(t.replies || []).length} phản hồi về Mail`
-                                  : "Đang chờ Thầy/Cô phản hồi"
-                              }
-                            />
-                          </div>
-                          <h3 className="text-base font-bold text-slate-900 mt-2">{t.subject}</h3>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            Email nhận phản hồi của bạn:{" "}
-                            <strong className="font-mono text-[#0369A1]">{t.sender_email}</strong> · Gửi lúc{" "}
-                            {new Date(t.created_at).toLocaleString("vi-VN")}
-                          </div>
-                        </div>
-                      </div>
+                  {allThreads.map((t: any) => {
+                    const isRealSmtpSent = t.outbound_mail_status === "SENT_GMAIL_SMTP";
+                    const editableEmail = editedSenderEmails[t.thread_id] ?? t.sender_email ?? "";
 
-                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 whitespace-pre-line">
-                        {t.content}
-                      </div>
-
-                      {(t.replies || []).length > 0 && (
-                        <div className="space-y-2.5 pt-1">
-                          {(t.replies || []).map((rp: any) => (
-                            <div
-                              key={rp.reply_id}
-                              className="p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#6EE7B7] space-y-1.5"
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <span className="font-bold text-[#065F46] flex items-center gap-1.5">
-                                  <CheckCircle2 className="w-4 h-4" />
-                                  Phản hồi từ {rp.replier_name} ({rp.from_gmail}) → đã gửi về Mail{" "}
-                                  <span className="font-mono underline">{rp.to_email}</span>
-                                </span>
-                                <span className="text-slate-600">
-                                  {new Date(rp.created_at).toLocaleString("vi-VN")}
-                                </span>
-                              </div>
-                              <div className="text-sm text-slate-900 whitespace-pre-line font-medium pt-1">
-                                {rp.reply_content}
-                              </div>
+                    return (
+                      <div
+                        key={t.thread_id}
+                        className="p-5 rounded-xl border-2 border-[#DBEAFE] bg-white space-y-3 shadow-2xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-0.5 rounded-md bg-[#EEF7FF] border border-[#93C5FD] text-xs font-bold text-[#0369A1]">
+                                Gửi tới: {t.recipient_name} ({t.recipient_gmail})
+                              </span>
+                              <StatusBadge
+                                code={(t.replies || []).length > 0 ? "APPROVED" : "PENDING"}
+                                customLabel={
+                                  (t.replies || []).length > 0
+                                    ? `Đã nhận ${(t.replies || []).length} phản hồi`
+                                    : "Đang chờ Thầy/Cô phản hồi"
+                                }
+                              />
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  isRealSmtpSent
+                                    ? "bg-[#ECFDF5] border-[#6EE7B7] text-[#065F46]"
+                                    : "bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]"
+                                }`}
+                              >
+                                {isRealSmtpSent ? "Đã gửi tới Gmail thật" : "Chưa gửi ra Gmail thật (Chỉ lưu trên Web)"}
+                              </span>
                             </div>
-                          ))}
+                            <h3 className="text-base font-bold text-slate-900 mt-2">{t.subject}</h3>
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              Email nhận phản hồi của bạn:{" "}
+                              <strong className="font-mono text-[#0369A1]">{t.sender_email}</strong> · Gửi lúc{" "}
+                              {new Date(t.created_at).toLocaleString("vi-VN")}
+                            </div>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  ))}
+
+                        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 whitespace-pre-line">
+                          {t.content}
+                        </div>
+
+                        {/* HIỂN THỊ RÕ RÀNG TRẠNG THÁI CHUYỂN THƯ SMTP GMAIL + NÚT SỬA EMAIL & GỬI LẠI RA GMAIL THẬT */}
+                        {isRealSmtpSent ? (
+                          <div className="p-3 rounded-xl bg-[#ECFDF5] border border-[#6EE7B7] text-xs text-[#065F46] font-semibold flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span>{t.outbound_mail_note}</span>
+                          </div>
+                        ) : (
+                          <div className="p-3.5 rounded-xl bg-[#FFFBEB] border-2 border-[#F59E0B] space-y-2.5 text-xs">
+                            <div className="font-bold text-[#92400E] flex items-start gap-2">
+                              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+                              <span>
+                                {t.outbound_mail_note ||
+                                  `Phản ánh này mới lưu trong hộp thư trên Web của ${t.recipient_name}, chưa bắn ra Gmail thật (${t.recipient_gmail}) vì Thầy/Cô chưa nhập Mật khẩu ứng dụng Google 16 ký tự.`}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <label className="text-[11px] font-bold text-slate-700">
+                                Kiểm tra / sửa Email nhận phản hồi:
+                              </label>
+                              <input
+                                type="email"
+                                value={editableEmail}
+                                onChange={(e) =>
+                                  setEditedSenderEmails((prev) => ({
+                                    ...prev,
+                                    [t.thread_id]: e.target.value,
+                                  }))
+                                }
+                                className="px-2.5 py-1.5 text-xs font-mono border-2 border-[#3898EC] rounded-lg bg-white min-w-[230px]"
+                              />
+
+                              <button
+                                type="button"
+                                disabled={resendingThreadId === t.thread_id}
+                                onClick={() => handleResendThreadSmtp(t)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border-2 border-[#1B70C0] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                <RotateCw
+                                  className={`w-3.5 h-3.5 ${resendingThreadId === t.thread_id ? "animate-spin" : ""}`}
+                                />
+                                {resendingThreadId === t.thread_id
+                                  ? "Đang gửi ra Gmail..."
+                                  : "Gửi lại ra Gmail thật (SMTP)"}
+                              </button>
+
+                              <a
+                                href={buildGmailWebComposeUrl({
+                                  to: t.recipient_gmail,
+                                  subject: `[Phản ánh] ${t.subject}`,
+                                  body: `${t.content}\n\n---\nNgười gửi: ${t.sender_name}\nEmail nhận phản hồi: ${editableEmail}`,
+                                })}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-[#3898EC] bg-white hover:bg-[#E0F2FE] text-[#0369A1] text-xs font-bold"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                Gửi thẳng qua cửa sổ Gmail Web
+                              </a>
+                            </div>
+                          </div>
+                        )}
+
+                        {(t.replies || []).length > 0 && (
+                          <div className="space-y-2.5 pt-1">
+                            {(t.replies || []).map((rp: any) => (
+                              <div
+                                key={rp.reply_id}
+                                className="p-4 rounded-xl bg-[#ECFDF5] border-2 border-[#6EE7B7] space-y-1.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                  <span className="font-bold text-[#065F46] flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-4 h-4" />
+                                    Phản hồi từ {rp.replier_name} ({rp.from_gmail}) → gửi tới{" "}
+                                    <span className="font-mono underline">{rp.to_email}</span>
+                                  </span>
+                                  <span className="text-slate-600">
+                                    {new Date(rp.created_at).toLocaleString("vi-VN")}
+                                  </span>
+                                </div>
+                                <div className="text-sm text-slate-900 whitespace-pre-line font-medium pt-1">
+                                  {rp.reply_content}
+                                </div>
+                                {rp.delivery_detail && (
+                                  <div
+                                    className={`text-[11px] font-bold pt-0.5 ${
+                                      rp.mail_delivery_status === "SENT_GMAIL_SMTP"
+                                        ? "text-[#065F46]"
+                                        : "text-[#B45309]"
+                                    }`}
+                                  >
+                                    • {rp.delivery_detail}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </SectionCard>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -13,11 +13,13 @@ import {
   GraduationCap,
   Info,
   Megaphone,
+  Radio,
   Sparkles,
   Tv,
   Users,
   Wrench,
 } from "lucide-react";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useUiTheme } from "../context/UiThemeContext";
 import { formatRoleName } from "./ui/SharedUi";
@@ -108,6 +110,29 @@ export function SimsHomeDashboard({
   const role = profile?.primary_role || "";
   const isStudentOrParent = role === "STUDENT" || role === "PARENT";
   const isHomeroomTeacher = role === "HOMEROOM_TEACHER";
+  const [studentLiveSession, setStudentLiveSession] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (role !== "STUDENT") {
+      setStudentLiveSession(null);
+      return;
+    }
+    let cancelled = false;
+    const loadLive = () => {
+      api
+        .request("/lms/smart-lessons")
+        .then((res) => {
+          if (!cancelled) setStudentLiveSession(res?.activeSessions?.[0] || null);
+        })
+        .catch(() => undefined);
+    };
+    loadLive();
+    const timer = window.setInterval(loadLive, 8000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [role]);
 
   const [chartPeriod, setChartPeriod] = useState<"WEEK" | "MONTH">("MONTH");
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
@@ -359,6 +384,33 @@ export function SimsHomeDashboard({
 
     return (
       <div className="space-y-6 ths-page-enter">
+        {/* Banner 1 chạm cho Học sinh khi lớp đang có tiết Bài giảng thông minh / Mini-game LIVE */}
+        {role === "STUDENT" && studentLiveSession && (
+          <div className="p-4 rounded-xl bg-[#16365C] text-white border border-[#16365C] shadow-[0_4px_14px_-2px_rgba(22,54,92,0.2)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500 text-white text-xs font-extrabold shrink-0">
+                <Radio className="w-3.5 h-3.5 animate-pulse" />
+                TIẾT HỌC ĐANG LIVE
+              </span>
+              <div>
+                <div className="text-sm sm:text-base font-bold">{studentLiveSession.deck_title}</div>
+                <div className="text-xs text-slate-300 mt-0.5">
+                  GV: {studentLiveSession.teacher_name} · Lớp {studentLiveSession.class_name} · Mã{" "}
+                  <strong className="font-mono text-[#93C5FD]">{studentLiveSession.join_code}</strong>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/lms-smartclass?tab=SMART_LESSON")}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-extrabold cursor-pointer"
+            >
+              Vào học &amp; Chơi Mini-game ngay
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Row 1: Profile Card + 4 Enterprise Portal Action Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* Student Profile Card */}

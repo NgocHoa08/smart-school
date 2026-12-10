@@ -9,6 +9,7 @@ import { digitalTranscriptService } from "../layers/layer3-core-sis/m3_3_digital
 import { financeAssetHealthService } from "../layers/layer3-core-sis/m3_4_finance_asset_health.service.js";
 import { lmsAndLcmsService } from "../layers/layer4-education/m4_1_2_lms_and_lcms.service.js";
 import { examAndSmartClassroomService } from "../layers/layer4-education/m4_3_4_exam_and_smartclass.service.js";
+import { smartLessonLiveService } from "../layers/layer4-education/m4_5_smart_lesson_live.service.js";
 import { governedAiService } from "../layers/layer5-governed-ai-bi/m5_1_2_governed_ai.service.js";
 import { earlyWarningAndBiService } from "../layers/layer5-governed-ai-bi/m5_3_4_ews_and_bi.service.js";
 import { masterDataAndTenantService } from "../layers/layer6-data-integration/m6_1_2_mdm_and_rls.service.js";
@@ -745,7 +746,90 @@ apiRouter.post(
   )
 );
 
-// === LỚP 4: LMS GIAO-NỘP-CHẤM BÀI TẬP, LCMS DUYỆT 2 CẤP, KHẢO THÍ & SMART CLASSROOM OFFLINE LAN (M4.1 -> M4.4) ===
+// === LỚP 4: LMS GIAO-NỘP-CHẤM BÀI TẬP, LCMS DUYỆT 2 CẤP, KHẢO THÍ, SMART CLASSROOM & BÀI GIẢNG THÔNG MINH AI + MINI-GAME QUIZIZZ (M4.1 -> M4.5) ===
+apiRouter.get(
+  "/lms/smart-lessons",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => smartLessonLiveService.listWorkspaceDecksAndSessions(tx, actor))
+  )
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/ai-generate",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => governedAiService.generateSmartLessonDeckWithAi(tx, actor, req.body || {}))
+  )
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/decks",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => smartLessonLiveService.createDeck(tx, actor, req.body || {}))
+  )
+);
+
+apiRouter.put(
+  "/lms/smart-lessons/decks/:deckId",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.updateDeck(tx, actor, String(req.params.deckId), req.body || {})
+    )
+  )
+);
+
+apiRouter.delete(
+  "/lms/smart-lessons/decks/:deckId",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) => smartLessonLiveService.deleteDeck(tx, actor, String(req.params.deckId)))
+  )
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/decks/:deckId/start-live",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.startLiveSession(tx, actor, String(req.params.deckId), req.body || {})
+    )
+  )
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/sessions/:sessionId/control",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.controlLiveSession(tx, actor, String(req.params.sessionId), req.body || {})
+    )
+  )
+);
+
+apiRouter.get(
+  "/lms/smart-lessons/sessions/:sessionId/state",
+  handle(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    return runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.getLiveSessionState(tx, actor, String(req.params.sessionId))
+    );
+  })
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/sessions/:sessionId/answer",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.submitStudentAnswer(tx, actor, String(req.params.sessionId), req.body || {})
+    )
+  )
+);
+
+apiRouter.post(
+  "/lms/smart-lessons/sessions/:sessionId/push-scores",
+  handle(async (req) =>
+    runInRequestTenant(req, (tx, actor) =>
+      smartLessonLiveService.pushTopScoresToGradebook(tx, actor, String(req.params.sessionId), req.body || {})
+    )
+  )
+);
+
 apiRouter.get(
   "/education/lms-lcms",
   handle(async (req) => runInRequestTenant(req, (tx, actor) => lmsAndLcmsService.getEducationWorkspace(tx, actor)))

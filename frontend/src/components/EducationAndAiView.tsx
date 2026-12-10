@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   BookOpen,
@@ -53,6 +53,8 @@ import {
   StatusBadge,
 } from "./ui/SharedUi";
 import { ClassTimetableView } from "./ClassTimetableView";
+import { SmartLessonStudioPanel } from "./SmartLessonStudioPanel";
+import { SmartLessonStudentLiveView } from "./SmartLessonStudentLiveView";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -69,7 +71,7 @@ const FORMAT_LABELS: Record<string, string> = {
   SLIDE_PDF: "Tài liệu Slide / PDF chuẩn",
 };
 
-type TeachingSubTab = "TIMETABLE" | "HOMEWORK" | "MATERIALS" | "EXAM" | "ATTENDANCE" | "MY_GRADES";
+type TeachingSubTab = "TIMETABLE" | "SMART_LESSON" | "HOMEWORK" | "MATERIALS" | "EXAM" | "ATTENDANCE" | "MY_GRADES";
 
 function defaultDueLocalString() {
   const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
@@ -298,7 +300,39 @@ export function EducationSmartClassroomPanel({
     return false;
   };
 
-  const [subTab, setSubTab] = useState<TeachingSubTab>("TIMETABLE");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [subTab, setSubTab] = useState<TeachingSubTab>(() =>
+    searchParams.get("tab") === "SMART_LESSON" ? "SMART_LESSON" : "TIMETABLE"
+  );
+  const [liveSmartCount, setLiveSmartCount] = useState(0);
+
+  const smartLessonPrefill = useMemo(() => {
+    const slotId = searchParams.get("slotId") || undefined;
+    const classId = searchParams.get("classId") || undefined;
+    const subjectCode = searchParams.get("subject") || undefined;
+    const autoPresentDeckId = searchParams.get("deckId") || undefined;
+    if (!slotId && !classId && !subjectCode && !autoPresentDeckId) return null;
+    return { slotId, classId, subjectCode, autoPresentDeckId };
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (searchParams.get("tab") === "SMART_LESSON") {
+      setSubTab("SMART_LESSON");
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .request("/lms/smart-lessons")
+      .then((res) => {
+        if (!cancelled) setLiveSmartCount((res?.activeSessions || []).length);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [subTab]);
 
   // --- State cho Giao bài tập & Nộp bài tập & Chấm điểm (M4.1) ---
   const [selectedHwId, setSelectedHwId] = useState<string | null>(null);
@@ -681,6 +715,11 @@ export function EducationSmartClassroomPanel({
         label: isStudent ? "Lịch học của em" : "Lịch học & Thời khóa biểu",
       },
       {
+        id: "SMART_LESSON",
+        label: isStudent ? "Bài giảng LIVE & Mini-game" : "Bài giảng tương tác & Mini-game",
+        badge: liveSmartCount > 0 ? liveSmartCount : undefined,
+      },
+      {
         id: "HOMEWORK",
         label: isStudent ? "Bài tập về nhà" : "Bài tập & Giao bài",
         badge: homeworkBadgeCount,
@@ -701,7 +740,7 @@ export function EducationSmartClassroomPanel({
       base.push({ id: "MY_GRADES", label: "Kết quả học tập của em" });
     }
     return base;
-  }, [isStudent, homeworkBadgeCount, actionableMaterialsCount, examBadgeCount]);
+  }, [isStudent, liveSmartCount, homeworkBadgeCount, actionableMaterialsCount, examBadgeCount]);
 
   // --- Handlers M4.1 Bài tập & Tải tệp đề bài tập ---
   const processHomeworkFileSelected = async (file: File, mode: "CREATE" | "EDIT") => {
@@ -1724,6 +1763,18 @@ export function EducationSmartClassroomPanel({
           notify={notify}
         />
       )}
+
+      {/* ================= TAB 0B: BÀI GIẢNG THÔNG MINH AI, TRÌNH CHIẾU TV & MINI-GAME QUIZIZZ ================= */}
+      {subTab === "SMART_LESSON" &&
+        (isStudent ? (
+          <SmartLessonStudentLiveView notify={notify} />
+        ) : (
+          <SmartLessonStudioPanel
+            sisData={sisData}
+            initialPrefill={smartLessonPrefill}
+            notify={notify}
+          />
+        ))}
 
       {/* ================= TAB 1: BÀI TẬP & GIAO BÀI (DANH SÁCH GỌN → BẤM BÀI NÀO VÀO RIÊNG BÀI ĐÓ) ================= */}
       {subTab === "HOMEWORK" && (

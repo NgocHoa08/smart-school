@@ -37,6 +37,273 @@ const AI_CONFIG_ROLES = [
 
 export type FreeAiProvider = "GEMINI_FREE" | "GROQ_FREE" | "OPENROUTER_FREE" | "BUILTIN_SOCRATIC";
 
+export type SmartSlideType = "CONTENT" | "QUIZ_MCQ" | "QUIZ_TRUE_FALSE" | "POLL";
+
+export interface SmartLessonSlide {
+  slideId: string;
+  orderIndex: number;
+  type: SmartSlideType;
+  title: string;
+  subtitle?: string;
+  bulletPoints?: string[];
+  exampleBox?: string;
+  teacherNotes?: string;
+  imageDataUrl?: string | null;
+  questionPrompt?: string;
+  options?: string[];
+  correctOptionIndex?: number | null;
+  explanation?: string;
+  timeLimitSeconds?: number;
+  basePoints?: number;
+}
+
+const SUBJECT_LABELS_VI: Record<string, string> = {
+  TOAN: "Toán học",
+  NGU_VAN: "Ngữ văn",
+  TIN_AI: "Tin học & AI",
+  TIENG_ANH: "Tiếng Anh",
+  VAT_LY: "Vật lí",
+  HOA_HOC: "Hóa học",
+  SINH_HOC: "Sinh học",
+  LICH_SU: "Lịch sử",
+  DIA_LY: "Địa lí",
+};
+
+function buildFallbackSmartLessonSlides(params: {
+  title: string;
+  subjectCode: string;
+  topicGdpt2018?: string;
+  objectives?: string;
+  slideCount: number;
+  quizCount: number;
+  difficulty: string;
+}): SmartLessonSlide[] {
+  const subjectLabel = SUBJECT_LABELS_VI[params.subjectCode] || params.subjectCode;
+  const topic = (params.topicGdpt2018 || params.title).trim();
+  const objText =
+    (params.objectives || "").trim() ||
+    `Hiểu rõ khái niệm trọng tâm, vận dụng giải quyết tình huống thực tiễn môn ${subjectLabel} theo GDPT 2018.`;
+  const diffLabel =
+    params.difficulty === "ADVANCED" ? "Nâng cao" : params.difficulty === "REVIEW" ? "Ôn tập tổng hợp" : "Cơ bản";
+
+  const contentTemplates: Array<{
+    title: string;
+    subtitle: string;
+    bulletPoints: string[];
+    exampleBox: string;
+    teacherNotes: string;
+  }> = [
+    {
+      title: `${params.title}`,
+      subtitle: `Môn ${subjectLabel} · Mức độ: ${diffLabel} · GDPT 2018`,
+      bulletPoints: [
+        `Chủ đề trọng tâm: ${topic}`,
+        `Mục tiêu bài học: ${objText}`,
+        `Phương pháp học tập tương tác: Kết hợp lý thuyết trọng tâm & Mini-game trả lời nhanh trên điện thoại/tablet.`,
+      ],
+      exampleBox: `Câu hỏi khởi động: Em đã từng gặp ứng dụng nào của "${topic}" trong đời sống hoặc bài học trước chưa?`,
+      teacherNotes: `Dẫn nhập 2–3 phút, nêu rõ yêu cầu cần đạt của tiết học và hướng dẫn học sinh chuẩn bị điện thoại/tablet để tham gia Mini-game.`,
+    },
+    {
+      title: `1. Khái niệm cốt lõi — ${topic}`,
+      subtitle: `Kiến thức nền tảng cần ghi nhớ`,
+      bulletPoints: [
+        `Định nghĩa và bản chất cốt lõi của ${topic} trong chương trình ${subjectLabel}.`,
+        `Các thành phần, ký hiệu hoặc quy tắc quan trọng học sinh cần phân biệt chính xác.`,
+        `Mối liên hệ giữa kiến thức mới với các nội dung đã học ở tiết trước.`,
+      ],
+      exampleBox: `Ghi nhớ nhanh: Xác định đúng đối tượng → Áp dụng đúng quy tắc/công thức → Kiểm chứng lại kết quả.`,
+      teacherNotes: `Nhấn mạnh các từ khóa quan trọng, gọi 1–2 học sinh nhắc lại khái niệm trước khi chuyển sang ví dụ minh họa.`,
+    },
+    {
+      title: `2. Phương pháp & Quy trình vận dụng`,
+      subtitle: `Tư duy giải quyết vấn đề từng bước`,
+      bulletPoints: [
+        `Bước 1: Đọc kỹ đề bài, gạch chân dữ kiện đã cho và yêu cầu cần tìm.`,
+        `Bước 2: Lựa chọn mô hình / công thức / lập luận phù hợp với "${topic}".`,
+        `Bước 3: Trình bày lời giải mạch lạc, kiểm tra điều kiện biên và đơn vị kết quả.`,
+      ],
+      exampleBox: `Ví dụ minh họa (${subjectLabel}): Phân tích tình huống mẫu về "${topic}" và chỉ ra 2 lỗi sai thường gặp cần tránh.`,
+      teacherNotes: `Phân tích trực tiếp trên bảng/TV, dừng lại 30 giây để học sinh tự nhẩm hướng giải trước khi chốt đáp án.`,
+    },
+    {
+      title: `3. Ứng dụng thực tiễn & Mở rộng`,
+      subtitle: `Gắn kiến thức với đời sống số`,
+      bulletPoints: [
+        `Ứng dụng thực tế của "${topic}" trong khoa học, công nghệ và đời sống hàng ngày.`,
+        `Tình huống mở rộng (${diffLabel}): Liên hệ liên môn và tư duy phản biện.`,
+        `Thảo luận cặp đôi 2 phút: Đề xuất một ví dụ mới do nhóm tự thiết kế.`,
+      ],
+      exampleBox: `Thử thách nhanh: Nếu thay đổi một điều kiện đầu vào của bài toán "${topic}", kết quả sẽ biến đổi như thế nào?`,
+      teacherNotes: `Khuyến khích các nhóm chia sẻ nhanh ý tưởng; cộng điểm khích lệ cho câu trả lời sáng tạo.`,
+    },
+    {
+      title: `4. Các lỗi sai thường gặp & Mẹo ghi nhớ`,
+      subtitle: `Củng cố trước khi làm Mini-game tổng kết`,
+      bulletPoints: [
+        `Nhầm lẫn giữa khái niệm tương tự hoặc bỏ sót điều kiện áp dụng.`,
+        `Đọc lướt câu hỏi, chọn vội đáp án gây nhiễu trong câu trắc nghiệm.`,
+        `Mẹo ghi nhớ 3 ý vàng giúp đạt điểm tối đa trong bài kiểm tra định kỳ.`,
+      ],
+      exampleBox: `Checklist kiểm tra nhanh: Đúng bản chất ✓ · Đủ điều kiện ✓ · Kiểm chứng hợp lý ✓`,
+      teacherNotes: `Rà soát nhanh các điểm yếu học sinh hay mắc lỗi rồi chuyển sang chuỗi Mini-game Quizizz để đánh giá tức thời.`,
+    },
+    {
+      title: `5. Tổng kết tiết học & Dặn dò về nhà`,
+      subtitle: `Hệ thống hóa kiến thức bài "${params.title}"`,
+      bulletPoints: [
+        `Tóm tắt 3 ý cốt lõi nhất của chủ đề "${topic}".`,
+        `Nhiệm vụ về nhà: Hoàn thành bài tập luyện tập trên cổng LMS & xem lại các câu hỏi còn nhầm lẫn.`,
+        `Chuẩn bị nội dung bài học kế tiếp theo Thời khóa biểu.`,
+      ],
+      exampleBox: `Thông điệp cuối tiết: Hiểu bản chất hôm nay — Tự tin chinh phục bài kiểm tra ngày mai!`,
+      teacherNotes: `Chiếu tổng kết Podium Top 3, tuyên dương học sinh trả lời đúng nhiều nhất và nhanh nhất, sau đó nhấn Lưu/Đẩy điểm đề xuất nếu cần.`,
+    },
+  ];
+
+  const quizTemplates: Array<{
+    type: SmartSlideType;
+    title: string;
+    questionPrompt: string;
+    options: string[];
+    correctOptionIndex: number;
+    explanation: string;
+    timeLimitSeconds: number;
+  }> = [
+    {
+      type: "QUIZ_MCQ",
+      title: `Mini-game Câu 1 · Nhận biết`,
+      questionPrompt: `Nội dung nào mô tả ĐÚNG NHẤT trọng tâm cốt lõi của bài "${params.title}" (${subjectLabel})?`,
+      options: [
+        `Nắm vững bản chất "${topic}" và vận dụng đúng quy tắc vào tình huống cụ thể`,
+        `Chỉ cần học thuộc lòng máy móc mà không cần hiểu điều kiện áp dụng`,
+        `Bỏ qua bước phân tích dữ kiện để chọn đáp án theo cảm tính`,
+        `Không liên quan đến chương trình ${subjectLabel} GDPT 2018`,
+      ],
+      correctOptionIndex: 0,
+      explanation: `Mục tiêu chuẩn của bài "${params.title}" là hiểu đúng bản chất "${topic}" và biết vận dụng linh hoạt vào thực tiễn.`,
+      timeLimitSeconds: 20,
+    },
+    {
+      type: "QUIZ_TRUE_FALSE",
+      title: `Mini-game Câu 2 · Đúng hay Sai nhanh`,
+      questionPrompt: `Đúng hay Sai: Khi giải quyết bài toán về "${topic}", việc kiểm tra lại điều kiện áp dụng trước khi kết luận giúp hạn chế tối đa sai sót?`,
+      options: ["Đúng — Luôn cần kiểm tra điều kiện áp dụng", "Sai — Không cần kiểm tra lại điều kiện"],
+      correctOptionIndex: 0,
+      explanation: `Kiểm tra điều kiện áp dụng là bước bắt buộc giúp đảm bảo kết quả chính xác và chặt chẽ.`,
+      timeLimitSeconds: 15,
+    },
+    {
+      type: "QUIZ_MCQ",
+      title: `Mini-game Câu 3 · Thông hiểu quy trình`,
+      questionPrompt: `Trong quy trình 3 bước tiếp cận chủ đề "${topic}", bước ĐẦU TIÊN học sinh cần thực hiện là gì?`,
+      options: [
+        `Đoán ngay đáp số cuối cùng`,
+        `Đọc kỹ yêu cầu, phân tích và gạch chân các dữ kiện đã cho`,
+        `Bỏ qua ví dụ mẫu và chuyển thẳng sang bài khác`,
+        `Chép lại đề bài mà không xác định mục tiêu`,
+      ],
+      correctOptionIndex: 1,
+      explanation: `Phân tích đúng dữ kiện và yêu cầu bài toán ở Bước 1 quyết định hướng giải chính xác cho toàn bộ bài làm.`,
+      timeLimitSeconds: 20,
+    },
+    {
+      type: "QUIZ_MCQ",
+      title: `Mini-game Câu 4 · Vận dụng thực tiễn`,
+      questionPrompt: `Cách học nào giúp ghi nhớ lâu và đạt hiệu quả cao nhất với bài "${params.title}"?`,
+      options: [
+        `Chỉ đọc lướt tiêu đề 1 lần trước giờ kiểm tra`,
+        `Kết hợp hiểu bản chất, luyện ví dụ minh họa và kiểm chứng qua câu hỏi tương tác`,
+        `Chỉ ghi nhớ đáp án A/B/C/D mà không xem giải thích`,
+        `Không cần thực hành bài tập vận dụng`,
+      ],
+      correctOptionIndex: 1,
+      explanation: `Học chủ động kết hợp ví dụ minh họa và phản hồi tức thì qua Mini-game giúp tăng khả năng ghi nhớ vượt trội.`,
+      timeLimitSeconds: 25,
+    },
+    {
+      type: "QUIZ_MCQ",
+      title: `Mini-game Câu 5 · Tư duy phản biện (${diffLabel})`,
+      questionPrompt: `Khi gặp một đáp án gây nhiễu trong câu hỏi về "${topic}", chiến lược xử lý tối ưu là gì?`,
+      options: [
+        `Loại trừ các phương án sai bản chất hoặc thiếu điều kiện, sau đó kiểm chứng phương án còn lại`,
+        `Luôn chọn đáp án dài nhất mà không cần đọc nội dung`,
+        `Chọn ngẫu nhiên để tiết kiệm thời gian`,
+        `Bỏ trống không trả lời`,
+      ],
+      correctOptionIndex: 0,
+      explanation: `Phương pháp loại trừ kết hợp kiểm chứng điều kiện giúp vừa nhanh vừa chính xác trong các bài kiểm tra trắc nghiệm.`,
+      timeLimitSeconds: 25,
+    },
+    {
+      type: "POLL",
+      title: `Bình chọn nhanh · Mức độ tự tin của lớp`,
+      questionPrompt: `Sau bài giảng "${params.title}", em tự đánh giá mức độ hiểu bài của mình ở mức nào?`,
+      options: [
+        `Rất tự tin — Có thể giải thích lại cho bạn`,
+        `Hiểu tốt các ý chính — Cần luyện thêm 1–2 bài`,
+        `Hiểu cơ bản — Muốn thầy/cô giảng kỹ thêm ví dụ`,
+        `Cần hỗ trợ thêm từ thầy/cô & Gia sư AI`,
+      ],
+      correctOptionIndex: -1,
+      explanation: `Kết quả bình chọn giúp giáo viên điều chỉnh nhịp độ giảng dạy và hỗ trợ kịp thời cho cả lớp.`,
+      timeLimitSeconds: 20,
+    },
+  ];
+
+  const desiredContent = Math.max(2, Math.min(10, params.slideCount || 5));
+  const desiredQuiz = Math.max(1, Math.min(8, params.quizCount || 4));
+
+  const pickedContents = Array.from({ length: desiredContent }, (_, i) => {
+    const tpl = contentTemplates[i % contentTemplates.length];
+    return {
+      ...tpl,
+      title: i < contentTemplates.length ? tpl.title : `${i + 1}. Mở rộng chuyên sâu — ${topic}`,
+    };
+  });
+  const pickedQuizzes = Array.from({ length: desiredQuiz }, (_, i) => quizTemplates[i % quizTemplates.length]);
+
+  // Xen kẽ slide kiến thức và mini-game hợp lý (bắt đầu bằng 2 slide kiến thức, sau đó đan xen quiz)
+  const slides: SmartLessonSlide[] = [];
+  let cIdx = 0;
+  let qIdx = 0;
+
+  while (cIdx < pickedContents.length || qIdx < pickedQuizzes.length) {
+    if (cIdx < pickedContents.length) {
+      const c = pickedContents[cIdx++];
+      slides.push({
+        slideId: `slide-${slides.length + 1}`,
+        orderIndex: slides.length,
+        type: "CONTENT",
+        title: c.title,
+        subtitle: c.subtitle,
+        bulletPoints: c.bulletPoints,
+        exampleBox: c.exampleBox,
+        teacherNotes: c.teacherNotes,
+        imageDataUrl: null,
+      });
+    }
+    if (cIdx >= 2 && qIdx < pickedQuizzes.length) {
+      const q = pickedQuizzes[qIdx++];
+      slides.push({
+        slideId: `slide-${slides.length + 1}`,
+        orderIndex: slides.length,
+        type: q.type,
+        title: q.title,
+        questionPrompt: q.questionPrompt,
+        options: q.options,
+        correctOptionIndex: q.type === "POLL" ? null : q.correctOptionIndex,
+        explanation: q.explanation,
+        timeLimitSeconds: q.timeLimitSeconds,
+        basePoints: 1000,
+        teacherNotes: `Cho học sinh trả lời trên điện thoại/tablet trong ${q.timeLimitSeconds}s, sau đó bấm "Khóa & Hiện đáp án" để giải thích.`,
+      });
+    }
+  }
+
+  return slides.map((s, idx) => ({ ...s, orderIndex: idx }));
+}
+
 interface ResolvedFreeKey {
   provider: FreeAiProvider;
   apiKey: string;
@@ -642,6 +909,171 @@ export class GovernedAiService {
       piiRedaction: piiResult,
       citations,
       providerStatus: this.getAiProviderStatus(),
+    };
+  }
+
+  /**
+   * M5.2 — AI Soạn nhanh Slide bài giảng + Giáo trình + Mini-game kiểu Quizizz cho Giáo viên
+   * Tự động ẩn danh PII (M7.2), gọi provider AI miễn phí (Gemini/Groq/OpenRouter) hoặc dùng bộ sinh chuẩn hóa GDPT 2018 dự phòng.
+   */
+  async generateSmartLessonDeckWithAi(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      title: string;
+      subjectCode: string;
+      classId?: string;
+      topicGdpt2018?: string;
+      objectives?: string;
+      slideCount?: number;
+      quizCount?: number;
+      difficulty?: "BASIC" | "ADVANCED" | "REVIEW";
+    }
+  ): Promise<{
+    title: string;
+    topicGdpt2018: string;
+    objectives: string;
+    slides: SmartLessonSlide[];
+    aiModelUsed: string;
+    piiRedactedCount: number;
+  }> {
+    if (!AI_CONFIG_ROLES.includes(actor.primary_role)) {
+      throw new Error(
+        "RBAC_DENIED (M5.2): Chỉ Giáo viên, Tổ trưởng, Ban Giám hiệu hoặc Admin mới có quyền sử dụng AI soạn bài giảng."
+      );
+    }
+
+    const rawTitle = (params.title || "").trim();
+    if (!rawTitle) {
+      throw new Error("Vui lòng nhập Tên bài học / Chủ đề để AI biên soạn Slide & Mini-game.");
+    }
+    const subjectCode = (params.subjectCode || "TOAN").trim().toUpperCase();
+    const subjectLabel = SUBJECT_LABELS_VI[subjectCode] || subjectCode;
+    const slideCount = Math.max(2, Math.min(10, Number(params.slideCount) || 5));
+    const quizCount = Math.max(1, Math.min(8, Number(params.quizCount) || 4));
+    const difficulty = params.difficulty || "BASIC";
+
+    const studentsRes = await tx.query<{ full_name: string }>(`SELECT full_name FROM public.sis_students`);
+    const studentNames = studentsRes.rows.map((r) => r.full_name);
+
+    const rawCombined = `${rawTitle}\n${params.topicGdpt2018 || ""}\n${params.objectives || ""}`;
+    const piiCheck = childPrivacyPiiGateway.redactForExternalAi(rawCombined, studentNames);
+    const cleanTitle = childPrivacyPiiGateway.redactForExternalAi(rawTitle, studentNames).sanitizedText;
+    const cleanTopic = childPrivacyPiiGateway.redactForExternalAi(
+      (params.topicGdpt2018 || rawTitle).trim(),
+      studentNames
+    ).sanitizedText;
+    const cleanObjectives = childPrivacyPiiGateway.redactForExternalAi(
+      (params.objectives || "").trim(),
+      studentNames
+    ).sanitizedText;
+
+    let slides: SmartLessonSlide[] = [];
+    let aiModelUsed = "THS Smart Lesson AI Engine (GDPT 2018 Built-in)";
+
+    const freeKey = this.resolveConfiguredFreeKey();
+    if (freeKey) {
+      try {
+        const systemPrompt = [
+          `Bạn là chuyên gia sư phạm Việt Nam thiết kế bài giảng tương tác chuẩn Chương trình GDPT 2018 (Môn ${subjectLabel}).`,
+          `Hãy trả về DUY NHẤT một JSON object hợp lệ (không bọc markdown thừa) theo đúng cấu trúc sau:`,
+          `{"slides":[{"type":"CONTENT"|"QUIZ_MCQ"|"QUIZ_TRUE_FALSE"|"POLL","title":"...","subtitle":"...","bulletPoints":["..."],"exampleBox":"...","teacherNotes":"...","questionPrompt":"...","options":["..."],"correctOptionIndex":0,"explanation":"...","timeLimitSeconds":20}]}`,
+          `Yêu cầu:`,
+          `- Tạo chính xác ${slideCount} slide loại CONTENT và ${quizCount} slide mini-game (chủ yếu QUIZ_MCQ 4 đáp án A/B/C/D, có thể kèm 1 QUIZ_TRUE_FALSE 2 đáp án và 1 POLL), xen kẽ hợp lý giữa giảng bài và hỏi nhanh.`,
+          `- Nội dung tiếng Việt chuẩn xác, súc tích để chiếu lên TV/Máy chiếu lớp học; mỗi slide CONTENT có 3-4 bulletPoints rõ ràng, 1 exampleBox và teacherNotes (giáo trình hướng dẫn giáo viên).`,
+          `- Mỗi câu QUIZ_MCQ có đúng 4 options, correctOptionIndex từ 0 đến 3, explanation ngắn gọn, timeLimitSeconds từ 15 đến 30.`,
+        ].join("\n");
+
+        const userPrompt = [
+          `Tên bài giảng: ${cleanTitle}`,
+          `Chủ đề GDPT 2018: ${cleanTopic}`,
+          `Mục tiêu / Yêu cầu cần đạt: ${cleanObjectives || "Theo chuẩn kiến thức kỹ năng GDPT 2018"}`,
+          `Mức độ: ${difficulty === "ADVANCED" ? "Nâng cao" : difficulty === "REVIEW" ? "Ôn tập" : "Cơ bản"}`,
+        ].join("\n");
+
+        const out =
+          freeKey.provider === "GEMINI_FREE"
+            ? await callGeminiFreeApi(freeKey.apiKey, systemPrompt, [{ role: "user", content: userPrompt }], 3200)
+            : freeKey.provider === "GROQ_FREE"
+              ? await callGroqFreeApi(freeKey.apiKey, systemPrompt, [{ role: "user", content: userPrompt }], 3200)
+              : await callOpenRouterFreeApi(freeKey.apiKey, systemPrompt, [{ role: "user", content: userPrompt }], 3200);
+
+        const rawJsonMatch = out.text.match(/\{[\s\S]*\}/);
+        if (rawJsonMatch) {
+          const parsed = JSON.parse(rawJsonMatch[0]);
+          if (Array.isArray(parsed?.slides) && parsed.slides.length >= 2) {
+            slides = parsed.slides.map((raw: any, idx: number): SmartLessonSlide => {
+              const t: SmartSlideType = ["CONTENT", "QUIZ_MCQ", "QUIZ_TRUE_FALSE", "POLL"].includes(raw?.type)
+                ? raw.type
+                : "CONTENT";
+              const opts = Array.isArray(raw?.options)
+                ? raw.options.map((o: any) => String(o || "").trim()).filter(Boolean).slice(0, 4)
+                : undefined;
+              return {
+                slideId: `slide-${idx + 1}`,
+                orderIndex: idx,
+                type: t,
+                title: String(raw?.title || `Slide ${idx + 1}`).trim(),
+                subtitle: raw?.subtitle ? String(raw.subtitle).trim() : undefined,
+                bulletPoints: Array.isArray(raw?.bulletPoints)
+                  ? raw.bulletPoints.map((b: any) => String(b || "").trim()).filter(Boolean)
+                  : undefined,
+                exampleBox: raw?.exampleBox ? String(raw.exampleBox).trim() : undefined,
+                teacherNotes: raw?.teacherNotes ? String(raw.teacherNotes).trim() : undefined,
+                imageDataUrl: null,
+                questionPrompt: raw?.questionPrompt ? String(raw.questionPrompt).trim() : undefined,
+                options: t === "CONTENT" ? undefined : opts && opts.length >= 2 ? opts : ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
+                correctOptionIndex:
+                  t === "CONTENT" || t === "POLL"
+                    ? null
+                    : Math.max(0, Math.min((opts?.length || 4) - 1, Number(raw?.correctOptionIndex) || 0)),
+                explanation: raw?.explanation ? String(raw.explanation).trim() : undefined,
+                timeLimitSeconds: t === "CONTENT" ? undefined : Math.max(10, Math.min(60, Number(raw?.timeLimitSeconds) || 20)),
+                basePoints: t === "CONTENT" ? undefined : 1000,
+              };
+            });
+            aiModelUsed = out.modelUsed;
+          }
+        }
+      } catch (err: any) {
+        console.warn(`[M5.2 Smart Lesson AI Fallback] ${err?.message || err}`);
+      }
+    }
+
+    if (slides.length === 0) {
+      slides = buildFallbackSmartLessonSlides({
+        title: cleanTitle,
+        subjectCode,
+        topicGdpt2018: cleanTopic,
+        objectives: cleanObjectives,
+        slideCount,
+        quizCount,
+        difficulty,
+      });
+    }
+
+    await tx.query(
+      `INSERT INTO public.ai_governed_logs
+        (school_id, module_code, actor_role, grade_band, mode, sanitized_prompt, pii_redacted_count, guardrail_status, ai_response, rag_citations, model_used)
+       VALUES ($1, 'M5.2', $2, 'HIGH_SCHOOL', 'TEACHER_COPILOT', $3, $4, 'PASSED', $5, '[]'::jsonb, $6)`,
+      [
+        actor.school_id,
+        actor.primary_role,
+        `[SMART_LESSON_DECK] ${subjectCode} · ${cleanTitle}`,
+        piiCheck.redactedCount,
+        `Đã sinh ${slides.length} slide bài giảng & mini-game cho "${cleanTitle}"`,
+        aiModelUsed,
+      ]
+    );
+
+    return {
+      title: cleanTitle,
+      topicGdpt2018: cleanTopic,
+      objectives:
+        cleanObjectives || `Nắm vững kiến thức trọng tâm và vận dụng chủ đề "${cleanTopic}" môn ${subjectLabel}.`,
+      slides,
+      aiModelUsed,
+      piiRedactedCount: piiCheck.redactedCount,
     };
   }
 

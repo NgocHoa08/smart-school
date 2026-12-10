@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BookOpen,
   CalendarDays,
@@ -7,7 +8,10 @@ import {
   ListFilter,
   MapPin,
   Pencil,
+  Play,
   Plus,
+  Radio,
+  Sparkles,
   Trash2,
   UserCheck,
 } from "lucide-react";
@@ -113,7 +117,44 @@ export function ClassTimetableView({
   notify,
 }: ClassTimetableViewProps) {
   const { profile } = useAuth();
+  const navigate = useNavigate();
   const role = profile?.primary_role || "STUDENT";
+  const [smartDecks, setSmartDecks] = useState<any[]>([]);
+  const [smartActiveSessions, setSmartActiveSessions] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (role === "PARENT") return;
+    let cancelled = false;
+    api
+      .request("/lms/smart-lessons")
+      .then((res) => {
+        if (cancelled) return;
+        setSmartDecks(res?.decks || []);
+        setSmartActiveSessions(res?.activeSessions || []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [role]);
+
+  const deckBySlotId = useMemo(() => {
+    const m = new Map<string, any>();
+    for (const d of smartDecks) {
+      if (d.timetable_slot_id && !m.has(d.timetable_slot_id)) {
+        m.set(d.timetable_slot_id, d);
+      }
+    }
+    return m;
+  }, [smartDecks]);
+
+  const liveSessionBySlotId = useMemo(() => {
+    const m = new Map<string, any>();
+    for (const s of smartActiveSessions) {
+      if (s.timetable_slot_id) m.set(s.timetable_slot_id, s);
+    }
+    return m;
+  }, [smartActiveSessions]);
   const currentUserId = profile?.sub || "";
   const isStudent = role === "STUDENT";
   const isParentMode = role === "PARENT" || Boolean(parentTimetable && !sisData);
@@ -1095,6 +1136,70 @@ export function ClassTimetableView({
                                           {slot.lesson_note}
                                         </div>
                                       )}
+
+                                      {/* Liên kết Bài giảng Thông minh AI & Mini-game Quizizz theo đúng tiết học */}
+                                      {(() => {
+                                        const attachedDeck = deckBySlotId.get(slot.slot_id);
+                                        const liveSess = liveSessionBySlotId.get(slot.slot_id);
+                                        if (liveSess) {
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                navigate(
+                                                  `/lms-smartclass?tab=SMART_LESSON${
+                                                    attachedDeck ? `&deckId=${attachedDeck.deck_id}` : ""
+                                                  }`
+                                                )
+                                              }
+                                              className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer !shadow-none"
+                                            >
+                                              <Radio className="w-3 h-3 animate-pulse" />
+                                              {role === "STUDENT" ? "Vào học LIVE ngay" : "Đang chiếu LIVE · Mở TV"}
+                                            </button>
+                                          );
+                                        }
+                                        if (attachedDeck) {
+                                          return (
+                                            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-md bg-[#EDF5FD] border border-[#C8E0F8]">
+                                              <span className="text-[10px] font-bold text-[#16365C] truncate">
+                                                AI/Slide · {attachedDeck.title}
+                                              </span>
+                                              {canEdit && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    navigate(
+                                                      `/lms-smartclass?tab=SMART_LESSON&deckId=${attachedDeck.deck_id}`
+                                                    )
+                                                  }
+                                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#1677D2] text-white text-[10px] font-bold shrink-0 cursor-pointer !shadow-none"
+                                                >
+                                                  <Play className="w-2.5 h-2.5" />
+                                                  Chiếu
+                                                </button>
+                                              )}
+                                            </div>
+                                          );
+                                        }
+                                        if (canEdit) {
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                navigate(
+                                                  `/lms-smartclass?tab=SMART_LESSON&slotId=${slot.slot_id}&classId=${slot.class_id}&subject=${slot.subject_code}`
+                                                )
+                                              }
+                                              className="w-full inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border border-dashed border-[#C8E0F8] bg-[#F8FAFD] hover:bg-[#EDF5FD] text-[#1677D2] text-[10px] font-semibold cursor-pointer !shadow-none"
+                                            >
+                                              <Sparkles className="w-2.5 h-2.5" />
+                                              + Soạn bài AI
+                                            </button>
+                                          );
+                                        }
+                                        return null;
+                                      })()}
 
                                       {canEdit && (
                                         <div className="pt-1 border-t border-[#F1F5F9] flex flex-wrap items-center gap-1.5">

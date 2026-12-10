@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { useUiTheme } from "../../context/UiThemeContext";
 
 export const ROLE_VI_LABELS: Record<string, string> = {
   PRINCIPAL: "Hiệu trưởng",
@@ -167,11 +168,23 @@ export function PageHeader({
   description: string;
   actions?: React.ReactNode;
 }) {
+  const { settings } = useUiTheme();
+  const isSims = settings.stylePreset === "SIMS_MODERN";
+  const isCompact = settings.density === "COMPACT";
+
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-xl bg-gradient-to-r from-[#EAF6FF] via-[#F5FAFF] to-white border border-[#BAE6FD] shadow-2xs mb-6">
+    <div
+      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+        isCompact ? "p-3.5 sm:p-4 mb-4" : "p-4 sm:p-5 mb-6"
+      } ${
+        isSims
+          ? "rounded-2xl bg-white border border-slate-200/80 shadow-2xs"
+          : "rounded-xl bg-gradient-to-r from-[#EAF6FF] via-[#F5FAFF] to-white border border-[#BAE6FD] shadow-2xs"
+      }`}
+    >
       <div>
-        <h1 className="text-xl font-bold text-[#0C4A6E] tracking-tight">{title}</h1>
-        <p className="text-sm text-slate-600 mt-1 max-w-3xl">{description}</p>
+        <h1 className={`text-xl font-bold tracking-tight ${isSims ? "text-slate-900" : "text-[#0C4A6E]"}`}>{title}</h1>
+        <p className="text-sm text-slate-500 mt-1 max-w-3xl">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -381,19 +394,42 @@ export function SectionCard({
   children: React.ReactNode;
   noPadding?: boolean;
 }) {
+  const { settings, palette } = useUiTheme();
+  const isSims = settings.stylePreset === "SIMS_MODERN";
+  const isCompact = settings.density === "COMPACT";
+
   return (
-    <section className="bg-white border border-[#BAE6FD] rounded-xl overflow-hidden shadow-2xs">
-      <div className="px-5 py-3.5 bg-gradient-to-r from-[#EAF6FF] via-[#F2F9FF] to-white border-b border-[#CDE6FE] flex flex-wrap items-center justify-between gap-3">
+    <section
+      className={`bg-white overflow-hidden shadow-2xs ${
+        isSims ? "border border-slate-200/80 rounded-2xl" : "border border-[#BAE6FD] rounded-xl"
+      }`}
+    >
+      <div
+        className={`${isCompact ? "px-4 py-3" : "px-5 py-3.5"} flex flex-wrap items-center justify-between gap-3 ${
+          isSims
+            ? "bg-white border-b border-slate-100"
+            : "bg-gradient-to-r from-[#EAF6FF] via-[#F2F9FF] to-white border-b border-[#CDE6FE]"
+        }`}
+      >
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold text-[#0C4A6E]">{title}</h2>
+            <h2 className={`text-base font-bold ${isSims ? "text-slate-900" : "text-[#0C4A6E]"}`}>{title}</h2>
             {moduleTag && (
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold font-mono text-white bg-[#0284C7]">
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isSims ? "border" : "font-mono text-white bg-[#0284C7]"
+                }`}
+                style={
+                  isSims
+                    ? { backgroundColor: palette.soft, borderColor: palette.softBorder, color: palette.text }
+                    : undefined
+                }
+              >
                 {moduleTag}
               </span>
             )}
           </div>
-          {subtitle && <p className="text-sm text-slate-600 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{subtitle}</p>}
         </div>
         {headerRight && (
           <div className="flex flex-wrap items-center gap-2">
@@ -401,7 +437,7 @@ export function SectionCard({
           </div>
         )}
       </div>
-      <div className={noPadding ? "" : "p-5"}>{children}</div>
+      <div className={noPadding ? "" : isCompact ? "p-4" : "p-5"}>{children}</div>
     </section>
   );
 }

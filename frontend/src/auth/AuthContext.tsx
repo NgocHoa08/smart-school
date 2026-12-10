@@ -61,44 +61,44 @@ interface AuthContextValue {
 }
 
 export const ROLE_DEFAULT_ROUTE: Record<string, string> = {
-  PRINCIPAL: "/executive",
-  VICE_PRINCIPAL: "/executive",
-  CLERK_SEAL: "/sis-transcript",
-  REGISTRAR: "/sis-transcript",
-  HOMEROOM_TEACHER: "/sis-transcript",
-  HEAD_OF_DEPT: "/lms-smartclass",
-  SUBJECT_TEACHER: "/ai-ews",
-  STUDENT: "/lms-smartclass",
-  PARENT: "/parent-finance",
-  SCHOOL_NURSE: "/parent-finance",
-  ACCOUNTANT: "/parent-finance",
-  ASSET_MANAGER: "/parent-finance",
-  SCHOOL_ADMIN: "/admin-security",
+  PRINCIPAL: "/overview",
+  VICE_PRINCIPAL: "/overview",
+  CLERK_SEAL: "/overview",
+  REGISTRAR: "/overview",
+  HOMEROOM_TEACHER: "/overview",
+  HEAD_OF_DEPT: "/overview",
+  SUBJECT_TEACHER: "/overview",
+  STUDENT: "/overview",
+  PARENT: "/overview",
+  SCHOOL_NURSE: "/overview",
+  ACCOUNTANT: "/overview",
+  ASSET_MANAGER: "/overview",
+  SCHOOL_ADMIN: "/overview",
 };
 
 function getHomePrefetchSlicesForRole(role?: string | null): string[] {
   switch (role) {
     case "PRINCIPAL":
     case "VICE_PRINCIPAL":
-      return ["bi", "sis", "lms", "gb", "tr", "mail"];
+      return ["sis", "par", "ews", "mail", "bi"];
     case "HEAD_OF_DEPT":
-      return ["sis", "lms", "ex"];
+      return ["sis", "lms", "ex", "ews", "mail"];
     case "REGISTRAR":
     case "CLERK_SEAL":
     case "HOMEROOM_TEACHER":
-      return ["sis", "gb", "tr"];
+      return ["sis", "par", "ews", "mail", "gb"];
     case "SUBJECT_TEACHER":
-      return ["ai", "ews"];
+      return ["sis", "ai", "ews", "mail"];
     case "STUDENT":
-      return ["sis", "lms", "ex", "gb"];
+      return ["sis", "gb", "lms", "ex", "mail"];
     case "PARENT":
-      return ["par", "res", "sis", "mail"];
+      return ["par", "sis", "mail"];
     case "SCHOOL_NURSE":
     case "ACCOUNTANT":
     case "ASSET_MANAGER":
       return ["res", "sis"];
     case "SCHOOL_ADMIN":
-      return ["arch", "obx", "ops", "worm", "people", "sis"];
+      return ["sis", "arch", "obx", "ops", "worm", "people"];
     default:
       return [];
   }

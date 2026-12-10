@@ -1,6 +1,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useUiTheme } from "../../context/UiThemeContext";
+import { EnterpriseBreadcrumb, type BreadcrumbItem } from "./EnterpriseUi";
+
+export * from "./EnterpriseUi";
+
+const ROUTE_BREADCRUMB_LABELS: Record<string, string> = {
+  "/overview": "Tổng quan",
+  "/executive": "Điều hành nhà trường",
+  "/class-management": "Quản lý lớp học & Tài sản",
+  "/sis-transcript": "Học vụ & Học bạ số",
+  "/lms-smartclass": "Dạy học & Khảo thí",
+  "/ai-ews": "Trợ lý AI & Cảnh báo",
+  "/parent-finance": "Đơn từ, Thu phí & Y tế",
+  "/mail-feedback": "Cài đặt Gmail & Phản ánh",
+  "/people-directory": "Quản lý thông tin mọi người",
+  "/admin-security": "Quản trị & An toàn số",
+  "/account": "Hồ sơ cá nhân",
+};
 
 export const ROLE_VI_LABELS: Record<string, string> = {
   PRINCIPAL: "Hiệu trưởng",
@@ -162,29 +180,40 @@ export function StatusBadge({ code, customLabel }: { code?: string | null; custo
 export function PageHeader({
   title,
   description,
+  breadcrumbs,
   actions,
 }: {
   title: string;
   description: string;
+  breadcrumbs?: BreadcrumbItem[];
   actions?: React.ReactNode;
 }) {
   const { settings } = useUiTheme();
+  const location = useLocation();
   const isSims = settings.stylePreset === "SIMS_MODERN";
   const isCompact = settings.density === "COMPACT";
 
+  const resolvedBreadcrumbs: BreadcrumbItem[] = breadcrumbs || [
+    { label: "Trang chủ", to: "/overview" },
+    { label: ROUTE_BREADCRUMB_LABELS[location.pathname] || title },
+  ];
+
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-        isCompact ? "p-3.5 sm:p-4 mb-4" : "p-4 sm:p-5 mb-6"
+      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${
+        isCompact ? "p-4 mb-4" : "p-5 mb-6"
       } ${
         isSims
-          ? "rounded-2xl bg-white border border-slate-200/80 shadow-2xs"
+          ? "rounded-xl bg-white border border-[#E5EAF1] shadow-[0_1px_2px_rgba(22,54,92,0.04)]"
           : "rounded-xl bg-gradient-to-r from-[#EAF6FF] via-[#F5FAFF] to-white border border-[#BAE6FD] shadow-2xs"
       }`}
     >
-      <div>
-        <h1 className={`text-xl font-bold tracking-tight ${isSims ? "text-slate-900" : "text-[#0C4A6E]"}`}>{title}</h1>
-        <p className="text-sm text-slate-500 mt-1 max-w-3xl">{description}</p>
+      <div className="min-w-0">
+        {isSims && <EnterpriseBreadcrumb items={resolvedBreadcrumbs} />}
+        <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${isSims ? "text-[#16365C]" : "text-[#0C4A6E]"}`}>
+          {title}
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -200,6 +229,9 @@ export function SegmentedTabs<T extends string>({
   active: T;
   onChange: (next: T) => void;
 }) {
+  const { settings, palette } = useUiTheme();
+  const isEnterprise = settings.stylePreset === "SIMS_MODERN";
+
   const TAB_ACCENTS = [
     {
       inactive: "bg-[#E0F2FE]/75 text-[#0C4A6E] border-[#7DD3FC] hover:bg-[#BAE6FD]/75 hover:border-[#38BDF8]",
@@ -257,7 +289,7 @@ export function SegmentedTabs<T extends string>({
     bg: string;
     ready: boolean;
     animate: boolean;
-  }>({ x: 0, y: 0, w: 0, h: 0, bg: "#0284C7", ready: false, animate: false });
+  }>({ x: 0, y: 0, w: 0, h: 0, bg: palette.primary, ready: false, animate: false });
 
   const updatePillPosition = (shouldAnimate: boolean) => {
     const activeIdx = Math.max(
@@ -272,7 +304,7 @@ export function SegmentedTabs<T extends string>({
       y: el.offsetTop,
       w: el.offsetWidth,
       h: el.offsetHeight,
-      bg: pal.activeHex,
+      bg: isEnterprise ? palette.primary : pal.activeHex,
       ready: true,
       animate: shouldAnimate,
     });
@@ -294,10 +326,10 @@ export function SegmentedTabs<T extends string>({
           if (typeof sib.animate === "function") {
             sib.animate(
               [
-                { opacity: 0, transform: `translate3d(${dir * 14}px, 4px, 0)` },
+                { opacity: 0, transform: `translate3d(${dir * 12}px, 3px, 0)` },
                 { opacity: 1, transform: "none" },
               ],
-              { duration: 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+              { duration: 210, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
             );
           }
           sib = sib.nextElementSibling as HTMLElement | null;
@@ -307,7 +339,7 @@ export function SegmentedTabs<T extends string>({
 
     hasMeasuredRef.current = true;
     prevActiveRef.current = active;
-  }, [active, tabs.length]);
+  }, [active, tabs.length, isEnterprise, palette.primary]);
 
   useEffect(() => {
     const container = tablistRef.current;
@@ -317,25 +349,27 @@ export function SegmentedTabs<T extends string>({
     });
     ro.observe(container);
     return () => ro.disconnect();
-  }, [active, tabs]);
+  }, [active, tabs, isEnterprise, palette.primary]);
 
   return (
     <div
       ref={tablistRef}
       role="tablist"
-      className="relative inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-white border border-[#BAE6FD] shadow-2xs mb-6"
+      className={`relative inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white shadow-[0_1px_2px_rgba(22,54,92,0.04)] mb-6 ${
+        isEnterprise ? "border border-[#E5EAF1]" : "border border-[#BAE6FD]"
+      }`}
     >
       {pill.ready && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 rounded-lg shadow-xs"
+          className="pointer-events-none absolute top-0 left-0 rounded-[10px] shadow-[0_2px_6px_-1px_rgba(22,119,210,0.28)]"
           style={{
             width: `${pill.w}px`,
             height: `${pill.h}px`,
             transform: `translate3d(${pill.x}px, ${pill.y}px, 0)`,
             backgroundColor: pill.bg,
             transition: pill.animate
-              ? "transform 250ms cubic-bezier(0.22, 1, 0.36, 1), width 250ms cubic-bezier(0.22, 1, 0.36, 1), height 250ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease"
+              ? "transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease"
               : "none",
           }}
         />
@@ -344,6 +378,13 @@ export function SegmentedTabs<T extends string>({
       {tabs.map((t, idx) => {
         const isSelected = active === t.id;
         const pal = TAB_ACCENTS[idx % TAB_ACCENTS.length];
+        const inactiveClass = isEnterprise
+          ? "bg-transparent text-slate-600 border-transparent hover:bg-[#F5F7FB] hover:text-[#16365C] !shadow-none"
+          : pal.inactive;
+        const selectedFallbackClass = isEnterprise
+          ? "bg-[#1677D2] text-white border-transparent"
+          : pal.activeFallback;
+
         return (
           <button
             key={t.id}
@@ -354,19 +395,25 @@ export function SegmentedTabs<T extends string>({
             role="tab"
             aria-selected={isSelected}
             onClick={() => onChange(t.id)}
-            className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+            className={`relative z-10 inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
               isSelected
                 ? pill.ready
-                  ? "bg-transparent text-white border-transparent shadow-none"
-                  : pal.activeFallback
-                : pal.inactive
+                  ? "bg-transparent text-white border-transparent !shadow-none"
+                  : selectedFallbackClass
+                : inactiveClass
             }`}
           >
             <span>{t.label}</span>
             {t.badge !== undefined && Number(t.badge) > 0 && (
               <span
-                className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono leading-none ${
-                  isSelected ? `${pal.badgeActive} ths-badge-pop` : pal.badgeInactive
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold font-mono leading-none ${
+                  isSelected
+                    ? isEnterprise
+                      ? "bg-white/20 text-white ths-badge-pop"
+                      : `${pal.badgeActive} ths-badge-pop`
+                    : isEnterprise
+                      ? "bg-[#EDF5FD] text-[#1677D2]"
+                      : pal.badgeInactive
                 }`}
               >
                 {t.badge}
@@ -400,20 +447,20 @@ export function SectionCard({
 
   return (
     <section
-      className={`bg-white overflow-hidden shadow-2xs ${
-        isSims ? "border border-slate-200/80 rounded-2xl" : "border border-[#BAE6FD] rounded-xl"
+      className={`bg-white overflow-hidden shadow-[0_1px_2px_rgba(22,54,92,0.04)] ${
+        isSims ? "border border-[#E5EAF1] rounded-xl" : "border border-[#BAE6FD] rounded-xl"
       }`}
     >
       <div
-        className={`${isCompact ? "px-4 py-3" : "px-5 py-3.5"} flex flex-wrap items-center justify-between gap-3 ${
+        className={`${isCompact ? "px-4 py-3" : "px-5 py-4"} flex flex-wrap items-center justify-between gap-3 ${
           isSims
-            ? "bg-white border-b border-slate-100"
+            ? "bg-white border-b border-[#E5EAF1]"
             : "bg-gradient-to-r from-[#EAF6FF] via-[#F2F9FF] to-white border-b border-[#CDE6FE]"
         }`}
       >
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className={`text-base font-bold ${isSims ? "text-slate-900" : "text-[#0C4A6E]"}`}>{title}</h2>
+            <h2 className={`text-base font-bold ${isSims ? "text-[#16365C]" : "text-[#0C4A6E]"}`}>{title}</h2>
             {moduleTag && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
@@ -506,27 +553,47 @@ export function FilterBar({
   onReset?: () => void;
   className?: string;
 }) {
+  const { settings } = useUiTheme();
+  const isEnterprise = settings.stylePreset === "SIMS_MODERN";
   const hasActiveFilter =
     searchValue.trim().length > 0 || selects.some((s) => s.value !== "" && s.value !== "ALL");
 
   return (
     <div
-      className={`p-3 rounded-xl bg-[#F0F8FF] border border-[#BAE6FD] flex flex-wrap items-center justify-between gap-2.5 ${className}`}
+      className={`p-3 rounded-xl flex flex-wrap items-center justify-between gap-2.5 ${
+        isEnterprise
+          ? "bg-[#F8FAFD] border border-[#E5EAF1]"
+          : "bg-[#F0F8FF] border border-[#BAE6FD]"
+      } ${className}`}
     >
       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#0284C7] px-2.5 py-1.5 rounded-lg">
-          <SlidersHorizontal className="w-3.5 h-3.5" />
+        <span
+          className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-[10px] ${
+            isEnterprise
+              ? "text-[#16365C] bg-white border border-[#E5EAF1]"
+              : "text-white bg-[#0284C7]"
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#1677D2]" />
           Bộ lọc
         </span>
 
         <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
-          <Search className="w-3.5 h-3.5 text-[#0284C7] absolute left-3 top-2.5 pointer-events-none" />
+          <Search
+            className={`w-3.5 h-3.5 absolute left-3 top-2.5 pointer-events-none ${
+              isEnterprise ? "text-slate-400" : "text-[#0284C7]"
+            }`}
+          />
           <input
             type="text"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm border border-[#93C5FD] focus:border-[#0284C7] rounded-lg bg-white text-slate-900 placeholder:text-slate-400"
+            className={`w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm rounded-[10px] bg-white text-slate-900 placeholder:text-slate-400 border ${
+              isEnterprise
+                ? "border-[#E5EAF1] focus:border-[#1677D2]"
+                : "border-[#93C5FD] focus:border-[#0284C7]"
+            }`}
           />
         </div>
 
@@ -538,10 +605,12 @@ export function FilterBar({
               aria-label={sel.ariaLabel || sel.id}
               value={sel.value}
               onChange={(e) => sel.onChange(e.target.value)}
-              className={`px-3 py-1.5 text-xs sm:text-sm border rounded-lg font-medium cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 text-xs sm:text-sm border rounded-[10px] font-medium cursor-pointer transition-colors ${
                 isFiltered
-                  ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
-                  : "bg-white text-[#0C4A6E] border-[#93C5FD] hover:bg-[#F0F9FF] hover:border-[#38BDF8]"
+                  ? "bg-[#1677D2] text-white border-[#1677D2]"
+                  : isEnterprise
+                    ? "bg-white text-[#16365C] border-[#E5EAF1] hover:border-[#1677D2]/50"
+                    : "bg-white text-[#0C4A6E] border-[#93C5FD] hover:bg-[#F0F9FF] hover:border-[#38BDF8]"
               }`}
             >
               {sel.options.map((opt) => (
@@ -557,7 +626,7 @@ export function FilterBar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white text-[#B91C1C] text-xs font-semibold cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Xóa lọc
@@ -566,9 +635,18 @@ export function FilterBar({
       </div>
 
       {resultCount !== undefined && totalCount !== undefined && (
-        <span className="px-3 py-1 rounded-full bg-[#0369A1] text-xs text-white font-semibold shrink-0">
-          Hiển thị <strong className="text-[#FDE047] font-mono">{resultCount}</strong> /{" "}
-          <span className="font-mono">{totalCount}</span> mục
+        <span
+          className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
+            isEnterprise
+              ? "bg-white border border-[#E5EAF1] text-slate-600"
+              : "bg-[#0369A1] text-white"
+          }`}
+        >
+          Hiển thị{" "}
+          <strong className={`font-mono ${isEnterprise ? "text-[#1677D2]" : "text-[#FDE047]"}`}>
+            {resultCount}
+          </strong>{" "}
+          / <span className="font-mono">{totalCount}</span> mục
         </span>
       )}
     </div>

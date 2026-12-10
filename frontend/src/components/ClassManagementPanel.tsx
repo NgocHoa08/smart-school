@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { FilterBar, matchesVietnameseSearch, SectionCard, SegmentedTabs, StatusBadge } from "./ui/SharedUi";
+import { FilterBar, matchesVietnameseSearch, SectionCard, SegmentedTabs, StatCard, StatusBadge } from "./ui/SharedUi";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -663,65 +663,46 @@ export function ClassManagementPanel({
         /* ==================== CHẾ ĐỘ 1: DANH SÁCH CÁC LỚP HỌC TRONG TRƯỜNG ==================== */
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#EEF2FF] border border-[#818CF8] rounded-xl p-4 shadow-2xs">
-              <div className="text-xs font-bold text-[#3730A3]">Tổng số lớp học</div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl font-extrabold font-mono text-[#312E81]">{classes.length}</span>
-                <span className="text-xs font-bold text-[#3730A3]">lớp đang hoạt động</span>
-              </div>
-              <div className="mt-2 text-xs font-semibold text-[#4338CA]">
-                Bấm vào từng lớp để xem học sinh &amp; tài sản
-              </div>
-            </div>
-
-            <div className="bg-[#E0F2FE] border border-[#38BDF8] rounded-xl p-4 shadow-2xs">
-              <div className="text-xs font-bold text-[#075985]">Tổng sĩ số học sinh</div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl font-extrabold font-mono text-[#0369A1]">{allStudents.length}</span>
-                <span className="text-xs font-bold text-[#0C4A6E]">học sinh chính khóa</span>
-              </div>
-              <div className="mt-2 text-xs font-semibold text-[#075985]">
-                Đồng bộ hồ sơ Bố · Mẹ &amp; bảng điểm từng lớp
-              </div>
-            </div>
-
-            <div className="bg-[#D1FAE5] border border-[#34D399] rounded-xl p-4 shadow-2xs">
-              <div className="text-xs font-bold text-[#065F46]">Tài sản phòng học (Tivi, Quạt, Bàn ghế)</div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl font-extrabold font-mono text-[#064E3B]">{totalAssetUnits}</span>
-                <span className="text-xs font-bold text-[#065F46]">thiết bị · {allClassAssets.length} hạng mục</span>
-              </div>
-              <div className="mt-2 text-xs font-semibold text-[#065F46]">
-                Kiểm kê trực tiếp theo từng phòng học
-              </div>
-            </div>
-
-            <div
-              className={`rounded-xl p-4 shadow-2xs border ${
+            <StatCard
+              icon={DoorOpen}
+              tone="primary"
+              label="Tổng số lớp học"
+              value={classes.length}
+              description="Bấm vào từng lớp để xem học sinh & tài sản"
+              trendLabel="Đang hoạt động"
+              trendDirection="up"
+            />
+            <StatCard
+              icon={Users}
+              tone="navy"
+              label="Tổng sĩ số học sinh"
+              value={allStudents.length}
+              description="Đồng bộ hồ sơ Bố · Mẹ & bảng điểm từng lớp"
+              trendLabel="Chính khóa"
+              trendDirection="neutral"
+            />
+            <StatCard
+              icon={Package}
+              tone="emerald"
+              label="Tài sản phòng học"
+              value={totalAssetUnits}
+              description={`${allClassAssets.length} hạng mục · Tivi, Quạt, Bàn ghế`}
+              trendLabel="Đồng bộ sổ tài sản"
+              trendDirection="up"
+            />
+            <StatCard
+              icon={totalIssueItems > 0 ? AlertTriangle : CheckCircle2}
+              tone={totalIssueItems > 0 ? "amber" : "emerald"}
+              label="Cơ sở vật chất lớp"
+              value={totalIssueItems}
+              description={
                 totalIssueItems > 0
-                  ? "bg-[#FEF3C7] border-[#FBBF24]"
-                  : "bg-[#ECFDF5] border-[#6EE7B7]"
-              }`}
-            >
-              <div className={`text-xs font-bold ${totalIssueItems > 0 ? "text-[#92400E]" : "text-[#065F46]"}`}>
-                Tình trạng cơ sở vật chất lớp
-              </div>
-              <div className="mt-2 flex items-baseline gap-1.5">
-                <span
-                  className={`text-2xl font-extrabold font-mono ${
-                    totalIssueItems > 0 ? "text-[#78350F]" : "text-[#064E3B]"
-                  }`}
-                >
-                  {totalIssueItems}
-                </span>
-                <span className={`text-xs font-bold ${totalIssueItems > 0 ? "text-[#92400E]" : "text-[#065F46]"}`}>
-                  hạng mục cần bảo trì / sửa chữa
-                </span>
-              </div>
-              <div className={`mt-2 text-xs font-semibold ${totalIssueItems > 0 ? "text-[#92400E]" : "text-[#065F46]"}`}>
-                {totalIssueItems > 0 ? "Chọn lớp có cảnh báo để kiểm tra ngay" : "100% thiết bị lớp hoạt động tốt"}
-              </div>
-            </div>
+                  ? "Chọn lớp có cảnh báo để kiểm tra ngay"
+                  : "100% thiết bị lớp đang hoạt động tốt"
+              }
+              trendLabel={totalIssueItems > 0 ? "Cần theo dõi" : "Ổn định"}
+              trendDirection={totalIssueItems > 0 ? "down" : "up"}
+            />
           </div>
 
           <SectionCard

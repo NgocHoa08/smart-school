@@ -946,77 +946,82 @@ function AuthenticatedWorkspaceShell() {
     path: string,
     title: string,
     Icon: React.ComponentType<{ className?: string }>,
-    subtitle?: string
-  ) => (
-    <NavLink
-      key={path}
-      to={path}
-      title={settings.sidebarCollapsed ? title : undefined}
-      onMouseEnter={() => prefetchRouteOnHover(path)}
-      onFocus={() => prefetchRouteOnHover(path)}
-      style={({ isActive }) =>
-        isActive
-          ? {
-              backgroundColor: palette.primary,
-              boxShadow: `0 6px 16px -4px ${palette.ring}`,
-            }
-          : undefined
-      }
-      className={({ isActive }) =>
-        `ths-nav-key group flex items-center ${settings.sidebarCollapsed ? "justify-center px-2" : "gap-3 px-3.5"} ${
-          isCompact ? "py-2" : "py-2.5"
-        } rounded-xl text-[13.5px] transition-all ${
+    subtitle?: string,
+    collapsedOverride?: boolean
+  ) => {
+    const isRail = collapsedOverride ?? settings.sidebarCollapsed;
+    return (
+      <NavLink
+        key={path}
+        to={path}
+        title={isRail ? title : undefined}
+        onMouseEnter={() => prefetchRouteOnHover(path)}
+        onFocus={() => prefetchRouteOnHover(path)}
+        style={({ isActive }) =>
           isActive
-            ? "text-white font-semibold"
-            : isNavySidebar
-              ? "text-slate-300 hover:text-white hover:bg-white/10 font-medium"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium"
-        }`
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <Icon
-            className={`w-[18px] h-[18px] shrink-0 transition-transform ${
-              isActive
-                ? "text-white"
-                : isNavySidebar
-                  ? "text-slate-400 group-hover:text-white"
-                  : "text-slate-500 group-hover:text-slate-800"
-            }`}
-          />
-          {!settings.sidebarCollapsed && (
-            <span className="min-w-0 flex-1 truncate leading-snug">
-              <span className="block truncate">{title}</span>
-              {!isCompact && subtitle && !isSimsModern && (
-                <span className="block text-xs truncate opacity-75">{subtitle}</span>
-              )}
-            </span>
-          )}
-        </>
-      )}
-    </NavLink>
-  );
+            ? {
+                backgroundColor: palette.primary,
+                boxShadow: `0 4px 12px -3px ${palette.ring}`,
+              }
+            : undefined
+        }
+        className={({ isActive }) =>
+          `ths-nav-key group flex items-center ${isRail ? "justify-center px-2" : "gap-3 px-3"} ${
+            isCompact ? "py-2" : "py-2.5"
+          } rounded-[10px] text-[13.5px] transition-all ${
+            isActive
+              ? "text-white font-semibold"
+              : isNavySidebar
+                ? "text-slate-300 hover:text-white hover:bg-white/10 font-medium"
+                : "text-slate-600 hover:text-[#16365C] hover:bg-[#F5F7FB] font-medium"
+          }`
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <Icon
+              className={`w-[18px] h-[18px] shrink-0 transition-transform ${
+                isActive
+                  ? "text-white"
+                  : isNavySidebar
+                    ? "text-slate-400 group-hover:text-white"
+                    : "text-slate-500 group-hover:text-[#1677D2]"
+              }`}
+            />
+            {!isRail && (
+              <span className="min-w-0 flex-1 truncate leading-snug">
+                <span className="block truncate">{title}</span>
+                {!isCompact && subtitle && !isSimsModern && (
+                  <span className="block text-xs truncate opacity-75">{subtitle}</span>
+                )}
+              </span>
+            )}
+          </>
+        )}
+      </NavLink>
+    );
+  };
 
-  const renderNavItem = (route: PortalRouteDef) => {
+  const renderNavItem = (route: PortalRouteDef, collapsedOverride?: boolean) => {
     const Icon = route.icon;
     const copy = getRoleSpecificNavCopy(route.path, profile?.primary_role, route.title, route.subtitle);
 
     if (isSimsModern) {
-      return renderSimsNavLink(route.path, copy.title, Icon, copy.subtitle);
+      return renderSimsNavLink(route.path, copy.title, Icon, copy.subtitle, collapsedOverride);
     }
 
+    const isRail = collapsedOverride ?? settings.sidebarCollapsed;
     const pal = NAV_KEY_PALETTES[route.path] || NAV_KEY_PALETTES["/executive"];
 
     return (
       <NavLink
         key={route.path}
         to={route.path}
-        title={settings.sidebarCollapsed ? copy.title : undefined}
+        title={isRail ? copy.title : undefined}
         onMouseEnter={() => prefetchRouteOnHover(route.path)}
         onFocus={() => prefetchRouteOnHover(route.path)}
         className={({ isActive }) =>
-          `ths-nav-key group flex items-center ${settings.sidebarCollapsed ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-xl text-sm border ${
+          `ths-nav-key group flex items-center ${isRail ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-[10px] text-sm border ${
             isActive ? `${pal.activeBtn} font-semibold` : `${pal.inactiveBtn} font-semibold`
           }`
         }
@@ -1030,7 +1035,7 @@ function AuthenticatedWorkspaceShell() {
             >
               <Icon className="w-4 h-4" />
             </span>
-            {!settings.sidebarCollapsed && (
+            {!isRail && (
               <span className="min-w-0 flex-1 leading-snug">
                 <span className="block truncate">{copy.title}</span>
                 <span
@@ -1048,251 +1053,315 @@ function AuthenticatedWorkspaceShell() {
     );
   };
 
-  const accountPal = NAV_KEY_PALETTES["/account"];
-  const sidebarWidthClass = settings.sidebarCollapsed ? "w-[74px]" : isSimsModern ? "w-64" : "w-72";
+  const handleQuickSwitchSchool = async (targetSchoolId: string) => {
+    if (!targetSchoolId || targetSchoolId === profile?.school_id) return;
+    const allDemo: any[] = bootstrap?.demoUsers || [];
+    const sameRoleUser = allDemo.find(
+      (u) => u.school_id === targetSchoolId && u.primary_role === profile?.primary_role
+    );
+    const fallbackUser =
+      sameRoleUser ||
+      allDemo.find((u) => u.school_id === targetSchoolId && u.primary_role === "PRINCIPAL") ||
+      allDemo.find((u) => u.school_id === targetSchoolId);
+    if (fallbackUser?.email) {
+      await handleQuickSwitchAccount(fallbackUser.email);
+    }
+  };
 
-  const sidebarContent = isSimsModern ? (
-    <div
-      className={`flex flex-col h-full transition-all duration-200 select-none ${sidebarWidthClass} ${
-        isNavySidebar
-          ? "bg-[#162646] text-white border-r border-[#243863]"
-          : "bg-white text-slate-800 border-r border-slate-200/90"
-      }`}
-    >
-      {/* Brand Logo Block (Chuẩn SIMS School Management / Student Portal) */}
+  const accountPal = NAV_KEY_PALETTES["/account"];
+
+  const renderSidebarMarkup = (forceCollapsed?: boolean, isDrawer = false) => {
+    const isRail = isDrawer ? false : (forceCollapsed ?? settings.sidebarCollapsed);
+    const widthCls = isRail ? "w-[72px]" : isSimsModern ? "w-64" : "w-72";
+
+    if (!isSimsModern) {
+      return (
+        <div
+          className={`flex flex-col h-full bg-[#F4F9FF] border-r border-[#BAE6FD] ${widthCls} select-none transition-all duration-200`}
+        >
+          <div className="px-4 py-4 bg-[#16365C] border-b border-white/15 flex items-center justify-between gap-2 text-white">
+            <div onClick={() => navigate("/overview")} className="flex items-center gap-3 min-w-0 cursor-pointer">
+              <div className="w-9 h-9 rounded-[10px] bg-white text-[#16365C] flex items-center justify-center font-extrabold text-sm shrink-0">
+                THS
+              </div>
+              {!isRail && (
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-white truncate">THS-SIMS</div>
+                  <div className="text-xs text-slate-300 truncate">
+                    {profile?.school_name || sisData?.school?.school_name || "Trường học số"}
+                  </div>
+                </div>
+              )}
+            </div>
+            {isDrawer && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-white hover:bg-white/15 cursor-pointer"
+                aria-label="Đóng menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Điều hướng phân hệ">
+            <div>
+              <NavLink
+                to="/overview"
+                onMouseEnter={() => prefetchRouteOnHover("/overview")}
+                className={({ isActive }) =>
+                  `ths-nav-key flex items-center ${isRail ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-[10px] text-sm border font-semibold ${
+                    isActive ? accountPal.activeBtn : accountPal.inactiveBtn
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        isActive ? accountPal.activeIcon : accountPal.inactiveIcon
+                      }`}
+                    >
+                      <Home className="w-4 h-4" />
+                    </span>
+                    {!isRail && <span>{isStudentOrParentRole ? "Trang chủ" : "Tổng quan"}</span>}
+                  </>
+                )}
+              </NavLink>
+            </div>
+
+            {academicPermitted.length > 0 && (
+              <div>
+                {!isRail && (
+                  <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#16365C]">
+                    {profile?.primary_role === "STUDENT" ? "Học tập" : "Chuyên môn & Điều hành"}
+                  </div>
+                )}
+                <div className="space-y-1.5">{academicPermitted.map((r) => renderNavItem(r, isRail))}</div>
+              </div>
+            )}
+
+            {communityPermitted.length > 0 && (
+              <div>
+                {!isRail && (
+                  <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#16365C]">
+                    Nghiệp vụ &amp; Phối hợp
+                  </div>
+                )}
+                <div className="space-y-1.5">{communityPermitted.map((r) => renderNavItem(r, isRail))}</div>
+              </div>
+            )}
+
+            <div>
+              {!isRail && (
+                <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#16365C]">
+                  Tài khoản cá nhân
+                </div>
+              )}
+              <NavLink
+                to="/account"
+                onMouseEnter={() => prefetchRouteOnHover("/account")}
+                onFocus={() => prefetchRouteOnHover("/account")}
+                className={({ isActive }) =>
+                  `ths-nav-key flex items-center ${isRail ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-[10px] text-sm border font-semibold ${
+                    isActive ? accountPal.activeBtn : accountPal.inactiveBtn
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                        isActive ? accountPal.activeIcon : accountPal.inactiveIcon
+                      }`}
+                    >
+                      <UserCheck className="w-4 h-4" />
+                    </span>
+                    {!isRail && <span>Hồ sơ phiên &amp; VNeID</span>}
+                  </>
+                )}
+              </NavLink>
+            </div>
+          </nav>
+
+          <div className="p-3 border-t border-[#BAE6FD] bg-white">
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-[10px] border border-[#DC2626] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {!isRail && "Đăng xuất"}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
       <div
-        className={`px-4 py-5 flex items-center justify-between gap-2 ${
-          isNavySidebar ? "border-b border-white/10" : "border-b border-slate-100"
+        className={`flex flex-col h-full transition-all duration-200 select-none ${widthCls} ${
+          isNavySidebar
+            ? "bg-[#16365C] text-white border-r border-[#1F4674]"
+            : "bg-white text-slate-800 border-r border-[#E5EAF1]"
         }`}
       >
+        {/* Brand Header (THS-SIMS Enterprise Crest) */}
         <div
-          onClick={() => navigate("/overview")}
-          className={`flex ${settings.sidebarCollapsed ? "justify-center w-full" : isNavySidebar ? "flex-col items-center w-full text-center" : "items-center gap-3"} cursor-pointer min-w-0`}
-        >
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
-              isNavySidebar ? "bg-white/12 text-[#FCD34D] border border-white/15" : "text-white"
-            }`}
-            style={!isNavySidebar ? { backgroundColor: palette.primary } : undefined}
-          >
-            <GraduationCap className="w-6 h-6" />
-          </div>
-          {!settings.sidebarCollapsed && (
-            <div className="min-w-0 mt-1">
-              <div
-                className={`text-base font-extrabold tracking-tight leading-tight ${
-                  isNavySidebar ? "text-white" : "text-[#1E3A8A]"
-                }`}
-              >
-                THS · SIMS
-              </div>
-              <div
-                className={`text-[11px] font-medium truncate mt-0.5 ${
-                  isNavySidebar ? "text-slate-300/80" : "text-slate-500"
-                }`}
-              >
-                {isStudentOrParentRole
-                  ? profile?.primary_role === "PARENT"
-                    ? "Parent Portal"
-                    : "Student Portal"
-                  : "School Management"}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          className={`lg:hidden p-1.5 rounded-md cursor-pointer ${
-            isNavySidebar ? "text-white hover:bg-white/15" : "text-slate-600 hover:bg-slate-100"
-          }`}
-          aria-label="Đóng menu"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Menu items (Chuẩn thanh lịch SIMS: Tổng quan + Toàn bộ phân hệ được phân quyền) */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Điều hướng phân hệ">
-        {renderSimsNavLink("/overview", isStudentOrParentRole ? "Trang chủ" : "Tổng quan", Home)}
-        {academicPermitted.map((r) => renderNavItem(r))}
-        {communityPermitted.length > 0 && !settings.sidebarCollapsed && (
-          <div
-            className={`pt-3 pb-1 px-3 text-[10px] font-bold uppercase tracking-wider ${
-              isNavySidebar ? "text-slate-400/80" : "text-slate-400"
-            }`}
-          >
-            Nghiệp vụ &amp; Hệ thống
-          </div>
-        )}
-        {communityPermitted.map((r) => renderNavItem(r))}
-        {renderSimsNavLink("/account", "Hồ sơ cá nhân", UserCheck)}
-      </nav>
-
-      {/* Bottom Sign-out */}
-      <div
-        className={`p-3 ${isNavySidebar ? "border-t border-white/10" : "border-t border-slate-100"}`}
-      >
-        <button
-          type="button"
-          onClick={handleSignOut}
-          title={settings.sidebarCollapsed ? "Đăng xuất" : undefined}
-          className={`w-full inline-flex items-center ${
-            settings.sidebarCollapsed ? "justify-center px-2" : "gap-2.5 px-3.5"
-          } py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer !shadow-none ${
-            isNavySidebar
-              ? "text-slate-300 hover:text-white hover:bg-white/10"
-              : "text-slate-600 hover:text-[#DC2626] hover:bg-[#FEF2F2]"
+          className={`px-4 h-16 flex items-center justify-between gap-2 shrink-0 ${
+            isNavySidebar ? "border-b border-white/10" : "border-b border-[#E5EAF1]"
           }`}
         >
-          <LogOut className="w-4 h-4 shrink-0" />
-          {!settings.sidebarCollapsed && <span>Đăng xuất</span>}
-        </button>
-      </div>
-    </div>
-  ) : (
-    <div className={`flex flex-col h-full bg-[#F4F9FF] border-r border-[#BAE6FD] ${sidebarWidthClass} select-none transition-all duration-200`}>
-      <div className="px-4 py-4 bg-gradient-to-r from-[#0369A1] to-[#2584DB] border-b border-white/15 flex items-center justify-between gap-2 text-white">
-        <div
-          onClick={() => navigate("/overview")}
-          className="flex items-center gap-3 min-w-0 cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-white text-[#0369A1] flex items-center justify-center font-extrabold text-sm shrink-0">
-            THS
-          </div>
-          {!settings.sidebarCollapsed && (
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-white truncate">Trường học số</div>
-              <div className="text-xs text-[#E0F2FE] truncate">
-                {profile?.school_name || sisData?.school?.school_name || "Đang tải đơn vị..."}
-              </div>
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 rounded-md text-white hover:bg-white/20 cursor-pointer"
-          aria-label="Đóng menu"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Menu chỉ hiển thị duy nhất các chức năng người dùng hiện tại có quyền */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Điều hướng phân hệ">
-        <div>
-          <NavLink
-            to="/overview"
-            onMouseEnter={() => prefetchRouteOnHover("/overview")}
-            className={({ isActive }) =>
-              `ths-nav-key flex items-center ${settings.sidebarCollapsed ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-xl text-sm border font-semibold ${
-                isActive ? accountPal.activeBtn : accountPal.inactiveBtn
-              }`
-            }
+          <div
+            onClick={() => navigate("/overview")}
+            className={`flex items-center ${isRail ? "justify-center w-full" : "gap-3"} cursor-pointer min-w-0`}
           >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                    isActive ? accountPal.activeIcon : accountPal.inactiveIcon
+            <div
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${
+                isNavySidebar ? "bg-white/12 text-white border border-white/15" : "bg-[#16365C] text-white"
+              }`}
+            >
+              <GraduationCap className="w-5 h-5" />
+            </div>
+            {!isRail && (
+              <div className="min-w-0">
+                <div
+                  className={`text-sm font-extrabold tracking-tight leading-tight ${
+                    isNavySidebar ? "text-white" : "text-[#16365C]"
                   }`}
                 >
-                  <Home className="w-4 h-4" />
-                </span>
-                {!settings.sidebarCollapsed && <span>{isStudentOrParentRole ? "Trang chủ" : "Tổng quan"}</span>}
-              </>
-            )}
-          </NavLink>
-        </div>
-
-        {academicPermitted.length > 0 && (
-          <div>
-            {!settings.sidebarCollapsed && (
-              <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
-                {profile?.primary_role === "STUDENT" ? "Học tập" : "Chuyên môn & Điều hành"}
-              </div>
-            )}
-            <div className="space-y-1.5">{academicPermitted.map((r) => renderNavItem(r))}</div>
-          </div>
-        )}
-
-        {communityPermitted.length > 0 && (
-          <div>
-            {!settings.sidebarCollapsed && (
-              <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
-                Nghiệp vụ &amp; Phối hợp
-              </div>
-            )}
-            <div className="space-y-1.5">{communityPermitted.map((r) => renderNavItem(r))}</div>
-          </div>
-        )}
-
-        <div>
-          {!settings.sidebarCollapsed && (
-            <div className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-[#0369A1]">
-              Tài khoản cá nhân
-            </div>
-          )}
-          <NavLink
-            to="/account"
-            onMouseEnter={() => prefetchRouteOnHover("/account")}
-            onFocus={() => prefetchRouteOnHover("/account")}
-            className={({ isActive }) =>
-              `ths-nav-key flex items-center ${settings.sidebarCollapsed ? "justify-center px-2" : "gap-3 px-3"} py-2.5 rounded-xl text-sm border font-semibold ${
-                isActive ? accountPal.activeBtn : accountPal.inactiveBtn
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={`ths-nav-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                    isActive ? accountPal.activeIcon : accountPal.inactiveIcon
+                  THS-SIMS
+                </div>
+                <div
+                  className={`text-[11px] font-medium truncate mt-0.5 ${
+                    isNavySidebar ? "text-slate-300" : "text-slate-500"
                   }`}
                 >
-                  <UserCheck className="w-4 h-4" />
-                </span>
-                {!settings.sidebarCollapsed && <span>Hồ sơ phiên &amp; VNeID</span>}
-              </>
+                  {isStudentOrParentRole
+                    ? profile?.primary_role === "PARENT"
+                      ? "Cổng Phụ huynh"
+                      : "Cổng Học sinh"
+                    : "Enterprise School SaaS"}
+                </div>
+              </div>
             )}
-          </NavLink>
-        </div>
-      </nav>
-
-      <div className="p-3 border-t border-[#BAE6FD] bg-white">
-        {!settings.sidebarCollapsed && (
-          <div className="px-2.5 py-2 rounded-xl bg-[#F4F9FF] border border-[#CDE6FE]">
-            <div className="text-sm font-semibold text-slate-900 truncate">{profile?.full_name}</div>
-            <div className="text-xs text-[#0284C7] font-semibold mt-0.5">{formatRoleName(profile?.primary_role)}</div>
-            <div className="text-xs text-slate-500 font-mono truncate mt-0.5">{profile?.email}</div>
           </div>
-        )}
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="mt-2.5 w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-[#DC2626] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold transition-colors cursor-pointer"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          {!settings.sidebarCollapsed && "Đăng xuất khỏi hệ thống"}
-        </button>
+
+          {isDrawer && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className={`p-1.5 rounded-[10px] cursor-pointer ${
+                isNavySidebar ? "text-white hover:bg-white/15" : "text-slate-500 hover:bg-[#F5F7FB]"
+              }`}
+              aria-label="Đóng menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {/* Grouped Navigation Menu */}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Điều hướng phân hệ">
+          <div className="space-y-1">
+            {!isRail && (
+              <div
+                className={`px-3 pb-1 text-[10px] font-bold uppercase tracking-wider ${
+                  isNavySidebar ? "text-slate-400" : "text-slate-400"
+                }`}
+              >
+                Không gian chính
+              </div>
+            )}
+            {renderSimsNavLink("/overview", isStudentOrParentRole ? "Trang chủ" : "Tổng quan", Home, undefined, isRail)}
+          </div>
+
+          {academicPermitted.length > 0 && (
+            <div className="space-y-1">
+              {!isRail && (
+                <div
+                  className={`px-3 pb-1 text-[10px] font-bold uppercase tracking-wider ${
+                    isNavySidebar ? "text-slate-400" : "text-slate-400"
+                  }`}
+                >
+                  {isStudentOrParentRole ? "Học tập & Kết quả" : "Chuyên môn & Lớp học"}
+                </div>
+              )}
+              {academicPermitted.map((r) => renderNavItem(r, isRail))}
+            </div>
+          )}
+
+          {communityPermitted.length > 0 && (
+            <div className="space-y-1">
+              {!isRail && (
+                <div
+                  className={`px-3 pb-1 text-[10px] font-bold uppercase tracking-wider ${
+                    isNavySidebar ? "text-slate-400" : "text-slate-400"
+                  }`}
+                >
+                  Nghiệp vụ &amp; Hệ thống
+                </div>
+              )}
+              {communityPermitted.map((r) => renderNavItem(r, isRail))}
+            </div>
+          )}
+
+          <div className="space-y-1">
+            {!isRail && (
+              <div
+                className={`px-3 pb-1 text-[10px] font-bold uppercase tracking-wider ${
+                  isNavySidebar ? "text-slate-400" : "text-slate-400"
+                }`}
+              >
+                Tài khoản
+              </div>
+            )}
+            {renderSimsNavLink("/account", "Hồ sơ cá nhân", UserCheck, undefined, isRail)}
+          </div>
+        </nav>
+
+        {/* Bottom Sign-out */}
+        <div className={`p-3 shrink-0 ${isNavySidebar ? "border-t border-white/10" : "border-t border-[#E5EAF1]"}`}>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title={isRail ? "Đăng xuất" : undefined}
+            className={`w-full inline-flex items-center ${
+              isRail ? "justify-center px-2" : "gap-2.5 px-3"
+            } py-2.5 rounded-[10px] text-[13px] font-semibold transition-colors cursor-pointer !shadow-none ${
+              isNavySidebar
+                ? "text-slate-300 hover:text-white hover:bg-white/10"
+                : "text-slate-600 hover:text-[#DC2626] hover:bg-[#FEF2F2]"
+            }`}
+          >
+            <LogOut className="w-[18px] h-[18px] shrink-0" />
+            {!isRail && <span>Đăng xuất</span>}
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className={`min-h-screen flex ${isSimsModern ? "bg-[#F6F9FF]" : "bg-[#F4F9FF]"}`}>
-      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{sidebarContent}</aside>
+    <div className={`min-h-screen flex ${isSimsModern ? "bg-[#F5F7FB]" : "bg-[#F4F9FF]"}`}>
+      {/* Desktop (>= lg): Fixed sidebar (expanded or user-toggled collapsed) */}
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{renderSidebarMarkup(undefined, false)}</aside>
 
+      {/* Tablet (md .. lg): Auto-collapsed icon-rail sidebar */}
+      <aside className="hidden md:block lg:hidden shrink-0 sticky top-0 h-screen">
+        {renderSidebarMarkup(true, false)}
+      </aside>
+
+      {/* Mobile (< md) & Tablet expanded drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-[#16365C]/40 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 h-full ths-drawer-enter">{sidebarContent}</div>
+          <div className="relative z-10 h-full ths-drawer-enter">{renderSidebarMarkup(false, true)}</div>
         </div>
       )}
 
@@ -1302,32 +1371,33 @@ function AuthenticatedWorkspaceShell() {
         <header
           className={`sticky top-0 z-30 relative ${
             isSimsModern
-              ? "bg-white/95 backdrop-blur-sm border-b border-slate-200/80"
+              ? "bg-white border-b border-[#E5EAF1]"
               : "bg-gradient-to-r from-[#F4FAFF] via-white to-[#EAF6FF] border-b border-[#BAE6FD]"
           }`}
         >
           {pendingApiCount > 0 ? (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] overflow-hidden bg-[#E0F2FE]"
+              className="pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] overflow-hidden bg-[#EDF5FD]"
             >
-              <span className="ths-indeterminate-bar block h-full w-1/2 bg-gradient-to-r from-[#38BDF8] via-[#2563EB] to-[#4F46E5]" />
+              <span className="ths-indeterminate-bar block h-full w-1/2 bg-[#1677D2]" />
             </div>
           ) : (
             navProgressKey > 1 && (
               <span
                 key={navProgressKey}
                 aria-hidden="true"
-                className="ths-top-progress pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#38BDF8] via-[#2563EB] to-[#4F46E5]"
+                className="ths-top-progress pointer-events-none absolute top-0 left-0 right-0 h-[2.5px] bg-[#1677D2]"
               />
             )
           )}
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            {/* Left Cluster: Menu Trigger + Global Search + School Selector */}
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 cursor-pointer"
+                className="lg:hidden p-2 -ml-1 rounded-[10px] text-[#16365C] bg-[#F5F7FB] border border-[#E5EAF1] hover:bg-[#EDF5FD] cursor-pointer !shadow-none"
                 aria-label="Mở menu điều hướng"
               >
                 <Menu className="w-5 h-5" />
@@ -1337,7 +1407,7 @@ function AuthenticatedWorkspaceShell() {
                 type="button"
                 onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
                 title={settings.sidebarCollapsed ? "Mở rộng thanh Menu" : "Thu gọn thanh Menu"}
-                className="hidden lg:inline-flex p-2 rounded-xl text-slate-500 hover:text-slate-900 bg-slate-50/80 hover:bg-slate-100 border border-slate-200/80 cursor-pointer !shadow-none"
+                className="hidden lg:inline-flex p-2 rounded-[10px] text-slate-500 hover:text-[#16365C] bg-[#F5F7FB] hover:bg-[#EDF5FD] border border-[#E5EAF1] cursor-pointer !shadow-none"
               >
                 {settings.sidebarCollapsed ? (
                   <PanelLeftOpen className="w-4 h-4" />
@@ -1346,85 +1416,84 @@ function AuthenticatedWorkspaceShell() {
                 )}
               </button>
 
-              {isSimsModern ? (
-                /* Thanh Tìm kiếm nhanh chuẩn SIMS có gợi ý nhảy thẳng tới Chức năng / Lớp / Học sinh */
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={globalSearch}
-                    onFocus={() => setSearchFocused(true)}
-                    onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-                    onChange={(e) => setGlobalSearch(e.target.value)}
-                    placeholder="Tìm kiếm nhanh lớp, học sinh, chức năng..."
-                    className="w-full pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-full bg-slate-100/80 focus:bg-white border border-slate-200/80 focus:border-[#93C5FD] text-slate-800 placeholder:text-slate-400 transition-colors"
-                  />
-                  {searchFocused && globalSearch.trim() !== "" && (
-                    <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-50 max-h-72 overflow-y-auto">
-                      {quickSearchResults.length === 0 ? (
-                        <div className="px-3.5 py-3 text-xs text-slate-500">
-                          Không tìm thấy mục nào khớp "{globalSearch}".
-                        </div>
-                      ) : (
-                        quickSearchResults.map((hit) => (
-                          <button
-                            key={hit.id}
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => {
-                              setGlobalSearch("");
-                              setSearchFocused(false);
-                              navigate(hit.path);
-                            }}
-                            className="w-full text-left px-3.5 py-2 hover:bg-[#EFF6FF] flex items-center justify-between gap-2 cursor-pointer !shadow-none"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-slate-900 truncate">{hit.title}</div>
-                              <div className="text-[11px] text-slate-500 truncate">{hit.subtitle}</div>
-                            </div>
-                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">
-                              {hit.kind}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-sm text-slate-800 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-[#0284C7] text-white flex items-center justify-center shrink-0">
-                    <Building2 className="w-4 h-4" />
-                  </span>
-                  <span className="font-bold text-[#0C4A6E] truncate">
-                    {profile?.school_name || sisData?.school?.school_name || "Trường học số"}
-                  </span>
-                  {(profile?.moet_school_code || sisData?.school?.moet_school_code) && (
-                    <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#0369A1] text-white font-mono font-semibold text-xs">
-                      {profile?.moet_school_code || sisData?.school?.moet_school_code}
-                    </span>
-                  )}
-                  {databaseMode.startsWith("CLOUD_SUPABASE") && (
-                    <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#6EE7B7] text-xs font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#059669]" />
-                      Cloud Supabase trực tuyến
-                    </span>
-                  )}
+              {/* Global Quick Search */}
+              <div className="relative flex-1 max-w-xs sm:max-w-sm">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={globalSearch}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                  placeholder="Tìm nhanh lớp, học sinh, chức năng..."
+                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-[10px] bg-[#F5F7FB] focus:bg-white border border-[#E5EAF1] focus:border-[#1677D2] text-[#16365C] placeholder:text-slate-400 transition-colors"
+                />
+                {searchFocused && globalSearch.trim() !== "" && (
+                  <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#E5EAF1] rounded-xl shadow-[0_12px_32px_-4px_rgba(22,54,92,0.14)] py-1.5 z-50 max-h-72 overflow-y-auto">
+                    {quickSearchResults.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-slate-500">
+                        Không tìm thấy mục nào khớp "{globalSearch}".
+                      </div>
+                    ) : (
+                      quickSearchResults.map((hit) => (
+                        <button
+                          key={hit.id}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setGlobalSearch("");
+                            setSearchFocused(false);
+                            navigate(hit.path);
+                          }}
+                          className="w-full text-left px-3.5 py-2 hover:bg-[#EDF5FD] flex items-center justify-between gap-2 cursor-pointer !shadow-none"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#16365C] truncate">{hit.title}</div>
+                            <div className="text-[11px] text-slate-500 truncate">{hit.subtitle}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-[#F5F7FB] border border-[#E5EAF1] text-slate-600 text-[10px] font-semibold shrink-0">
+                            {hit.kind}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Chọn trường (School Selector) */}
+              {(bootstrap?.schools || []).length > 0 && (
+                <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] bg-[#F5F7FB] border border-[#E5EAF1]">
+                  <Building2 className="w-3.5 h-3.5 text-[#1677D2] shrink-0" />
+                  <select
+                    aria-label="Chọn đơn vị trường học"
+                    disabled={switchingRole}
+                    value={profile?.school_id || ""}
+                    onChange={(e) => handleQuickSwitchSchool(e.target.value)}
+                    className="bg-transparent border-0 text-xs font-semibold text-[#16365C] focus:ring-0 focus:shadow-none py-0.5 pr-1 max-w-[170px] cursor-pointer"
+                  >
+                    {(bootstrap?.schools || []).map((s: any) => (
+                      <option key={s.school_id} value={s.school_id}>
+                        {s.school_name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
             </div>
 
+            {/* Right Cluster: Quick Role + System Status + Theme + Notifications + User Profile */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Đổi nhanh vai trò (giữ nguyên đầy đủ 5 nhóm chức vụ) */}
               <div className="hidden md:flex items-center gap-1.5">
-                {switchingRole && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />}
+                {switchingRole && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1677D2]" />}
                 <select
                   id="quick-role-select"
                   aria-label="Đổi nhanh vai trò"
                   disabled={switchingRole}
                   value={profile?.email || ""}
                   onChange={(e) => handleQuickSwitchAccount(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-white text-slate-800 text-xs font-semibold cursor-pointer max-w-[215px] disabled:opacity-60"
+                  className="px-2.5 py-1.5 rounded-[10px] border border-[#E5EAF1] bg-[#F5F7FB] hover:bg-white text-[#16365C] text-xs font-semibold cursor-pointer max-w-[205px] disabled:opacity-60"
                 >
                   {[
                     {
@@ -1472,71 +1541,87 @@ function AuthenticatedWorkspaceShell() {
                 </select>
               </div>
 
-              {/* Nút Tùy biến & Đổi kiểu giao diện 1 bấm */}
+              {/* Trạng thái hệ thống (Cloud Supabase + Online / Offline LAN) */}
+              {canControlWan ? (
+                <button
+                  type="button"
+                  onClick={toggleWanMode}
+                  title={
+                    databaseMode.startsWith("CLOUD_SUPABASE")
+                      ? "Cloud Supabase trực tuyến · Bấm để chuyển Online / Offline LAN"
+                      : "Chuyển đổi chế độ Mạng nội bộ Offline LAN cho lớp học"
+                  }
+                  className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold border transition-colors cursor-pointer ${
+                    isOfflineLan
+                      ? "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]"
+                      : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] hover:bg-[#D1FAE5]/70"
+                  }`}
+                >
+                  {isOfflineLan ? (
+                    <WifiOff className="w-3.5 h-3.5 text-[#B45309]" />
+                  ) : (
+                    <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                  )}
+                  <span>{isOfflineLan ? "Offline LAN" : "Trực tuyến"}</span>
+                </button>
+              ) : (
+                <span
+                  className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-xs font-semibold border ${
+                    isOfflineLan
+                      ? "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]"
+                      : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]"
+                  }`}
+                >
+                  {isOfflineLan ? (
+                    <WifiOff className="w-3.5 h-3.5 text-[#B45309]" />
+                  ) : (
+                    <Wifi className="w-3.5 h-3.5 text-[#059669]" />
+                  )}
+                  <span>{isOfflineLan ? "LAN" : "Trực tuyến"}</span>
+                </span>
+              )}
+
+              {/* Nút Tùy biến giao diện */}
               <button
                 type="button"
                 onClick={() => setCustomizerOpen(true)}
                 title="Tùy biến giao diện, màu chủ đạo & kiểu thanh menu"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#16365C] text-xs font-semibold cursor-pointer"
               >
                 <Palette className="w-3.5 h-3.5" style={{ color: palette.primary }} />
                 <span className="hidden sm:inline">Giao diện</span>
               </button>
 
-              {/* Nút chuyển mạng Online / Offline LAN */}
-              {canControlWan ? (
-                <button
-                  type="button"
-                  onClick={toggleWanMode}
-                  title="Chuyển đổi chế độ Mạng nội bộ Offline LAN cho lớp học"
-                  className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                    isOfflineLan
-                      ? "bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]"
-                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  {isOfflineLan ? (
-                    <WifiOff className="w-3.5 h-3.5 text-[#92400E]" />
-                  ) : (
-                    <Wifi className="w-3.5 h-3.5 text-[#059669]" />
-                  )}
-                  <span>{isOfflineLan ? "Offline LAN" : "Online"}</span>
-                </button>
-              ) : isOfflineLan ? (
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]">
-                  <WifiOff className="w-3.5 h-3.5 text-[#92400E]" />
-                  <span>LAN</span>
-                </span>
-              ) : null}
-
-              {/* Chuông Thông báo có số lượng thực tế */}
+              {/* Chuông Thông báo */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((v) => !v)}
                   aria-label="Thông báo hệ thống"
-                  className="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                  className="relative p-2 rounded-[10px] border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#16365C] cursor-pointer"
                 >
                   <Bell className="w-4 h-4" />
                   {liveNotifications.length > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#EF4444] text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center">
                       {liveNotifications.length}
                     </span>
                   )}
                 </button>
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
-                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">Thông báo mới ({liveNotifications.length})</span>
+                  <div className="absolute right-0 mt-2 w-80 bg-white border border-[#E5EAF1] rounded-xl shadow-[0_12px_32px_-4px_rgba(22,54,92,0.16)] overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-[#E5EAF1] flex items-center justify-between bg-[#F8FAFD]">
+                      <span className="text-xs font-bold text-[#16365C]">
+                        Thông báo hệ thống ({liveNotifications.length})
+                      </span>
                       <button
                         type="button"
                         onClick={() => setNotifOpen(false)}
-                        className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer !shadow-none"
+                        className="text-[11px] font-semibold text-slate-500 hover:text-[#16365C] cursor-pointer !shadow-none"
                       >
                         Đóng
                       </button>
                     </div>
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#E5EAF1]">
                       {liveNotifications.length === 0 ? (
                         <div className="px-4 py-6 text-center text-xs text-slate-500">
                           Hiện không có thông báo tồn đọng nào.
@@ -1550,9 +1635,9 @@ function AuthenticatedWorkspaceShell() {
                               setNotifOpen(false);
                               navigate(n.path);
                             }}
-                            className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer !shadow-none"
+                            className="w-full text-left px-4 py-3 hover:bg-[#F5F7FB] transition-colors cursor-pointer !shadow-none"
                           >
-                            <div className="text-xs font-semibold text-slate-800">{n.title}</div>
+                            <div className="text-xs font-semibold text-[#16365C]">{n.title}</div>
                             <div className="text-[11px] text-slate-500 mt-0.5">{n.meta}</div>
                           </button>
                         ))
@@ -1562,20 +1647,20 @@ function AuthenticatedWorkspaceShell() {
                 )}
               </div>
 
-              {/* Avatar & Tên tài khoản (chuẩn góc phải SIMS) */}
+              {/* User Profile Pill */}
               <button
                 type="button"
                 onClick={() => navigate("/account")}
-                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-[10px] border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] cursor-pointer"
               >
                 <span
-                  className="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0"
-                  style={{ background: `linear-gradient(135deg, ${palette.primary}, #38BDF8)` }}
+                  className="w-7 h-7 rounded-lg text-white text-xs font-bold flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: palette.primary }}
                 >
                   {avatarInitials}
                 </span>
                 <span className="hidden sm:block text-left leading-tight max-w-[135px]">
-                  <span className="block text-xs font-bold text-slate-900 truncate">{profile?.full_name}</span>
+                  <span className="block text-xs font-bold text-[#16365C] truncate">{profile?.full_name}</span>
                   <span className="block text-[10px] font-medium text-slate-500 truncate">
                     {formatRoleName(profile?.primary_role)}
                   </span>
@@ -1586,21 +1671,21 @@ function AuthenticatedWorkspaceShell() {
         </header>
 
         {banner && (
-          <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4">
+          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
             <div
               key={banner.text}
               role="status"
-              className={`ths-toast-enter px-4 py-3 rounded-xl border text-sm flex items-center justify-between gap-3 ${
+              className={`ths-toast-enter px-4 py-3 rounded-xl border text-sm flex items-center justify-between gap-3 shadow-[0_2px_8px_-2px_rgba(22,54,92,0.08)] ${
                 banner.isError
-                  ? "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
-                  : "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                  ? "bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]"
+                  : "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
               }`}
             >
               <span>{banner.text}</span>
               <button
                 type="button"
                 onClick={() => setBanner(null)}
-                className="text-xs font-semibold underline shrink-0 cursor-pointer"
+                className="text-xs font-semibold underline shrink-0 cursor-pointer !shadow-none"
               >
                 Đóng
               </button>
@@ -1609,14 +1694,14 @@ function AuthenticatedWorkspaceShell() {
         )}
 
         <main className={`max-w-7xl w-full mx-auto px-4 sm:px-6 ${isCompact ? "py-4" : "py-6"} flex-1`}>
-          {/* Thanh Chào người dùng chuẩn giao diện sáng SIMS hiển thị xuyên suốt */}
+          {/* Thanh Chào người dùng chuẩn Enterprise SaaS hiển thị xuyên suốt */}
           {profile && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#16365C] tracking-tight">
                   Xin chào, {profile.full_name}!
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
                   {profile.primary_role === "STUDENT"
                     ? `Chúc bạn có một năm học thật tốt tại ${profile.school_name || "nhà trường"}!`
                     : profile.primary_role === "PARENT"
@@ -1627,14 +1712,14 @@ function AuthenticatedWorkspaceShell() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-700 shadow-2xs">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] bg-white border border-[#E5EAF1] text-xs font-semibold text-[#16365C] shadow-[0_1px_2px_rgba(22,54,92,0.04)]">
+                  <Calendar className="w-3.5 h-3.5 text-[#1677D2]" />
                   {todayFormattedVi}
                 </span>
                 <button
                   type="button"
                   onClick={() => setCustomizerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white hover:bg-[#F5F7FB] border border-[#E5EAF1] text-xs font-semibold text-[#16365C] cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: palette.primary }} />
                   <span className="hidden sm:inline">Tùy biến giao diện</span>

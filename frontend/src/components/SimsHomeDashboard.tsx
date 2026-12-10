@@ -21,6 +21,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { useUiTheme } from "../context/UiThemeContext";
 import { formatRoleName } from "./ui/SharedUi";
+import { StatCard } from "./ui/EnterpriseUi";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -43,7 +44,7 @@ const DAY_LABELS: Record<number, string> = {
   7: "Thứ Bảy",
 };
 
-const DONUT_COLORS = ["#2563EB", "#10B981", "#F59E0B", "#7C3AED", "#EC4899", "#0891B2"];
+const DONUT_COLORS = ["#1677D2", "#10B981", "#F59E0B", "#16365C", "#6366F1", "#0891B2"];
 
 function getInitials(fullName?: string | null): string {
   const parts = String(fullName || "TH")
@@ -358,120 +359,92 @@ export function SimsHomeDashboard({
 
     return (
       <div className="space-y-6 ths-page-enter">
-        {/* Row 1: Profile Card + 4 Pastel Portal Action Cards */}
+        {/* Row 1: Profile Card + 4 Enterprise Portal Action Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* Student Profile Card */}
           <div
             onClick={() => navigate("/account")}
-            className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs hover:border-[#93C5FD] transition-all cursor-pointer flex flex-col items-center text-center justify-center"
+            className="bg-white border border-[#E5EAF1] rounded-xl p-4 shadow-[0_1px_2px_rgba(22,54,92,0.04)] hover:border-[#1677D2]/50 transition-all cursor-pointer flex flex-col items-center text-center justify-center"
           >
             <div
-              className="w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold shadow-sm ring-4 ring-[#EFF6FF]"
-              style={{ background: `linear-gradient(135deg, ${palette.primary}, #38BDF8)` }}
+              className="w-14 h-14 rounded-xl flex items-center justify-center text-white text-lg font-bold"
+              style={{ backgroundColor: palette.primary }}
             >
               {getInitials(primaryStudent?.full_name || profile?.full_name)}
             </div>
-            <div className="mt-3 text-sm font-bold text-slate-900 line-clamp-1">
+            <div className="mt-3 text-sm font-bold text-[#16365C] line-clamp-1">
               {primaryStudent?.full_name || profile?.full_name}
             </div>
             <div className="text-xs text-slate-400 font-mono mt-0.5">
               {primaryStudent?.moet_student_code || profile?.username}
             </div>
-            <span className="mt-2 inline-flex items-center px-3 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] text-xs font-semibold">
+            <span className="mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#EDF5FD] border border-[#C8E0F8] text-[#1677D2] text-xs font-semibold">
               {primaryStudent?.class_name ? `Lớp ${primaryStudent.class_name}` : formatRoleName(role)}
             </span>
           </div>
 
           {/* Card 2: Thời khóa biểu */}
-          <button
-            type="button"
-            data-card-btn="true"
+          <StatCard
+            icon={CalendarDays}
+            tone="primary"
+            value={studentTimetable.length}
+            label="Thời khóa biểu"
+            description="Xem lịch học & phòng học tuần này"
+            trendLabel="Xem lịch →"
+            trendDirection="neutral"
             onClick={() => navigate(quickRouteMain)}
-            className="text-left rounded-2xl p-5 bg-[#EDF4FF] hover:bg-[#E1EEFF] border border-[#D4E5FF] transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div className="w-11 h-11 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-xs">
-              <CalendarDays className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-base font-bold text-slate-900">Thời khóa biểu</div>
-              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 text-[#1D4ED8] text-xs font-semibold">
-                Xem lịch học <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </button>
+          />
 
-          {/* Card 3: Điểm của tôi */}
-          <button
-            type="button"
-            data-card-btn="true"
+          {/* Card 3: Điểm của tôi / Điểm của con */}
+          <StatCard
+            icon={ClipboardCheck}
+            tone="emerald"
+            value={studentGpa || "—"}
+            label={role === "PARENT" ? "Điểm trung bình con" : "Điểm trung bình kỳ"}
+            description={`${studentScores.length} môn đã có điểm`}
+            trendLabel="Chi tiết →"
+            trendDirection="up"
             onClick={() => navigate(quickRouteMain)}
-            className="text-left rounded-2xl p-5 bg-[#EAFBF3] hover:bg-[#DCF7EA] border border-[#C6F1DC] transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div className="w-11 h-11 rounded-xl bg-[#10B981] text-white flex items-center justify-center shadow-xs">
-              <ClipboardCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-base font-bold text-slate-900">
-                {role === "PARENT" ? "Điểm của con" : "Điểm của tôi"}
-              </div>
-              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 text-[#047857] text-xs font-semibold">
-                Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </button>
+          />
 
-          {/* Card 4: Bài tập & Gia sư AI / Học phí & Đơn phép */}
-          <button
-            type="button"
-            data-card-btn="true"
+          {/* Card 4: Gia sư AI / Đơn phép & Học phí */}
+          <StatCard
+            icon={role === "PARENT" ? BookOpen : Sparkles}
+            tone="navy"
+            value={role === "PARENT" ? (parentData?.requests || []).length : (lmsData?.assignments || []).length}
+            label={role === "PARENT" ? "Đơn phép & Học phí" : "Bài tập & Gia sư AI"}
+            description={role === "PARENT" ? "Xin phép nghỉ & thanh toán VietQR" : "Bài tập LMS & hỏi đáp Socratic"}
+            trendLabel="Mở ngay →"
+            trendDirection="neutral"
             onClick={() => navigate(role === "PARENT" ? "/parent-finance" : "/ai-ews")}
-            className="text-left rounded-2xl p-5 bg-[#F3EEFF] hover:bg-[#EAE1FF] border border-[#DDD1FF] transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div className="w-11 h-11 rounded-xl bg-[#7C3AED] text-white flex items-center justify-center shadow-xs">
-              {role === "PARENT" ? <BookOpen className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
-            </div>
-            <div>
-              <div className="text-base font-bold text-slate-900">
-                {role === "PARENT" ? "Đơn phép & Học phí" : "Gia sư AI & Học tập"}
-              </div>
-              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 text-[#6D28D9] text-xs font-semibold">
-                Mở ngay <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </button>
+          />
 
-          {/* Card 5: Thông báo */}
-          <button
-            type="button"
-            data-card-btn="true"
+          {/* Card 5: Thông báo & Phản ánh */}
+          <StatCard
+            icon={Bell}
+            tone="amber"
+            value={studentNotices.length}
+            label="Thông báo & Phản ánh"
+            description="Cập nhật bài thi, bài tập & Gmail"
+            trendLabel="Xem tất cả →"
+            trendDirection="neutral"
             onClick={() => navigate("/mail-feedback")}
-            className="text-left rounded-2xl p-5 bg-[#FFF4E8] hover:bg-[#FFEBDA] border border-[#FFE0BF] transition-all cursor-pointer flex flex-col justify-between gap-4"
-          >
-            <div className="w-11 h-11 rounded-xl bg-[#F97316] text-white flex items-center justify-center shadow-xs">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-base font-bold text-slate-900">Thông báo &amp; Mail</div>
-              <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 text-[#C2410C] text-xs font-semibold">
-                Xem tất cả <ArrowRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-          </button>
+          />
         </div>
 
         {/* Row 2: 3-Column Bottom Grid (Weekly Timetable | Donut GPA Chart | Notices) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Thời khóa biểu tuần */}
-          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col">
+          <div className="lg:col-span-4 bg-white border border-[#E5EAF1] rounded-xl p-5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-bold text-slate-900">Thời khóa biểu tuần</h2>
+                <CalendarDays className="w-4 h-4 text-[#1677D2]" />
+                <h2 className="text-sm font-bold text-[#16365C]">Thời khóa biểu tuần</h2>
               </div>
               <select
                 value={timetableDayFilter}
                 onChange={(e) => setTimetableDayFilter(e.target.value)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                className="px-2.5 py-1 rounded-[10px] border border-[#E5EAF1] bg-[#F5F7FB] text-xs font-medium text-[#16365C] cursor-pointer"
               >
                 <option value="ALL">Tuần này</option>
                 {[2, 3, 4, 5, 6, 7].map((d) => (
@@ -488,20 +461,20 @@ export function SimsHomeDashboard({
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 !bg-transparent">
+                    <tr className="border-b border-[#E5EAF1]">
                       <th className="py-2 text-left font-semibold text-slate-500">Thứ</th>
                       <th className="py-2 text-left font-semibold text-slate-500">Môn học</th>
                       <th className="py-2 text-center font-semibold text-slate-500">Tiết</th>
                       <th className="py-2 text-right font-semibold text-slate-500">Phòng</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E5EAF1]">
                     {studentTimetable.map((slot: any, idx: number) => (
-                      <tr key={slot.slot_id || idx} className="!bg-transparent hover:!bg-slate-50/80">
+                      <tr key={slot.slot_id || idx} className="!bg-transparent hover:!bg-[#F5F7FB]">
                         <td className="py-2.5 font-medium text-slate-700 whitespace-nowrap">
                           {DAY_LABELS[Number(slot.day_of_week)] || `T${slot.day_of_week}`}
                         </td>
-                        <td className="py-2.5 font-semibold text-slate-900">
+                        <td className="py-2.5 font-semibold text-[#16365C]">
                           {SUBJECT_NAMES[slot.subject_code] || slot.subject_code}
                         </td>
                         <td className="py-2.5 text-center font-mono text-slate-600">Tiết {slot.period_no}</td>
@@ -515,16 +488,16 @@ export function SimsHomeDashboard({
           </div>
 
           {/* Điểm học tập (học kỳ I) — Donut Chart */}
-          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col">
+          <div className="lg:col-span-4 bg-white border border-[#E5EAF1] rounded-xl p-5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-bold text-slate-900">Điểm học tập (học kỳ I)</h2>
+                <BarChart3 className="w-4 h-4 text-[#1677D2]" />
+                <h2 className="text-sm font-bold text-[#16365C]">Điểm học tập (học kỳ I)</h2>
               </div>
               <button
                 type="button"
                 onClick={() => navigate(quickRouteMain)}
-                className="text-xs font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1 cursor-pointer !shadow-none"
+                className="text-xs font-semibold text-[#1677D2] hover:underline inline-flex items-center gap-1 cursor-pointer !shadow-none"
               >
                 Xem chi tiết <ArrowRight className="w-3 h-3" />
               </button>
@@ -538,7 +511,7 @@ export function SimsHomeDashboard({
               <div className="flex-1 flex flex-col sm:flex-row items-center justify-center gap-5">
                 <div className="relative w-32 h-32 shrink-0">
                   <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90">
-                    <circle cx="56" cy="56" r={radius} fill="none" stroke="#EFF6FF" strokeWidth="12" />
+                    <circle cx="56" cy="56" r={radius} fill="none" stroke="#EDF5FD" strokeWidth="12" />
                     {(() => {
                       let offsetAcc = 0;
                       return studentScores.map((item, i) => {
@@ -564,7 +537,7 @@ export function SimsHomeDashboard({
                     })()}
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-2xl font-extrabold text-slate-900 font-mono leading-none">
+                    <span className="text-2xl font-bold text-[#16365C] font-mono leading-none">
                       {studentGpa || "—"}
                     </span>
                     <span className="text-[11px] font-semibold text-slate-500 mt-1">TBHK</span>
@@ -581,7 +554,7 @@ export function SimsHomeDashboard({
                         />
                         <span className="truncate">{item.name}</span>
                       </span>
-                      <span className="font-mono font-bold text-slate-900">{item.score.toFixed(1)}</span>
+                      <span className="font-mono font-bold text-[#16365C]">{item.score.toFixed(1)}</span>
                     </div>
                   ))}
                 </div>
@@ -590,36 +563,36 @@ export function SimsHomeDashboard({
           </div>
 
           {/* Thông báo dành cho bạn */}
-          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col">
+          <div className="lg:col-span-4 bg-white border border-[#E5EAF1] rounded-xl p-5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
-                <Megaphone className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-bold text-slate-900">Thông báo dành cho bạn</h2>
+                <Megaphone className="w-4 h-4 text-[#1677D2]" />
+                <h2 className="text-sm font-bold text-[#16365C]">Thông báo dành cho bạn</h2>
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/mail-feedback")}
-                className="text-xs font-semibold text-[#2563EB] hover:underline inline-flex items-center gap-1 cursor-pointer !shadow-none"
+                className="text-xs font-semibold text-[#1677D2] hover:underline inline-flex items-center gap-1 cursor-pointer !shadow-none"
               >
                 Xem tất cả <ArrowRight className="w-3 h-3" />
               </button>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {studentNotices.map((n) => (
                 <button
                   key={n.id}
                   type="button"
                   data-card-btn="true"
                   onClick={() => navigate(n.targetPath)}
-                  className="w-full text-left flex items-start justify-between gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition-colors cursor-pointer"
+                  className="w-full text-left flex items-start justify-between gap-2.5 p-2.5 rounded-[10px] hover:bg-[#F5F7FB] border border-transparent hover:border-[#E5EAF1] transition-colors cursor-pointer"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5"
+                      className="w-2 h-2 rounded-full shrink-0 mt-1.5"
                       style={{ backgroundColor: n.dotColor }}
                     />
-                    <span className="text-xs font-medium text-slate-800 leading-snug">{n.title}</span>
+                    <span className="text-xs font-medium text-[#16365C] leading-snug">{n.title}</span>
                   </div>
                   <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0">{n.time}</span>
                 </button>
@@ -663,33 +636,27 @@ export function SimsHomeDashboard({
 
   return (
     <div className="space-y-6 ths-page-enter">
-      {/* 4 Pastel Metric Cards (Chuẩn layout SIMS School Management) */}
+      {/* 4 Enterprise SaaS Statistic Cards (Icon, Số liệu thật, Mô tả & Xu hướng) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <button
-          type="button"
-          data-card-btn="true"
+        <StatCard
+          icon={Users}
+          tone="primary"
+          value={students.length}
+          label={isHomeroomTeacher ? "Học sinh lớp chủ nhiệm" : "Tổng số học sinh"}
+          description="Hồ sơ SSoT đồng bộ Supabase"
+          trendLabel="100% Đang học"
+          trendDirection="up"
           onClick={() => navigate("/class-management")}
-          className="text-left rounded-2xl p-5 bg-[#EAF3FF] hover:bg-[#DFECFF] border border-[#D4E6FF] transition-all cursor-pointer flex items-center gap-4"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-[#2563EB]/12 text-[#2563EB] flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-2xl font-extrabold text-slate-900 font-mono leading-none">
-              {students.length.toLocaleString("vi-VN")}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 truncate">
-                {isHomeroomTeacher ? "Học sinh lớp CN" : "Học sinh"}
-              </span>
-              <span className="text-[11px] font-bold text-[#059669] whitespace-nowrap">↑ 100%</span>
-            </div>
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
-          data-card-btn="true"
+        <StatCard
+          icon={GraduationCap}
+          tone="navy"
+          value={staff.length}
+          label="Giáo viên & Cán bộ"
+          description="Nhân sự chuyên môn & hành chính"
+          trendLabel="Chuẩn CĐS"
+          trendDirection="up"
           onClick={() =>
             navigate(
               permittedShortcuts.some((s) => s.path === "/people-directory")
@@ -699,81 +666,41 @@ export function SimsHomeDashboard({
                   : "/class-management"
             )
           }
-          className="text-left rounded-2xl p-5 bg-[#F2ECFF] hover:bg-[#EAE0FF] border border-[#DFD2FF] transition-all cursor-pointer flex items-center gap-4"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/12 text-[#7C3AED] flex items-center justify-center shrink-0">
-            <GraduationCap className="w-6 h-6" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-2xl font-extrabold text-slate-900 font-mono leading-none">
-              {staff.length.toLocaleString("vi-VN")}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 truncate">Giáo viên &amp; CB</span>
-              <span className="text-[11px] font-bold text-[#059669] whitespace-nowrap">↑ Chuẩn CĐS</span>
-            </div>
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
-          data-card-btn="true"
+        <StatCard
+          icon={DoorOpen}
+          tone="emerald"
+          value={classes.length}
+          label={isHomeroomTeacher ? "Lớp chủ nhiệm phụ trách" : "Tổng số lớp học"}
+          description={isHomeroomTeacher ? "Quản lý độc lập theo lớp CN" : "Đang vận hành năm học hiện tại"}
+          trendLabel="Ổn định"
+          trendDirection="neutral"
           onClick={() => navigate("/class-management")}
-          className="text-left rounded-2xl p-5 bg-[#E6F9F0] hover:bg-[#D7F5E7] border border-[#C2F0DA] transition-all cursor-pointer flex items-center gap-4"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-[#10B981]/14 text-[#059669] flex items-center justify-center shrink-0">
-            <DoorOpen className="w-6 h-6" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-2xl font-extrabold text-slate-900 font-mono leading-none">
-              {classes.length.toLocaleString("vi-VN")}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 truncate">
-                {isHomeroomTeacher ? "Lớp chủ nhiệm" : "Lớp học"}
-              </span>
-              <span className="text-[11px] font-bold text-[#059669] whitespace-nowrap">↑ Hoạt động</span>
-            </div>
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
-          data-card-btn="true"
+        <StatCard
+          icon={Tv}
+          tone={issueAssetCount > 0 ? "amber" : "violet"}
+          value={totalAssetUnits}
+          label="Tài sản phòng học"
+          description={`${classAssets.length} hạng mục (Tivi, Quạt, Bàn ghế...)`}
+          trendLabel={issueAssetCount > 0 ? `${issueAssetCount} cần bảo trì` : "100% Tốt"}
+          trendDirection={issueAssetCount > 0 ? "down" : "up"}
           onClick={() => navigate("/class-management")}
-          className="text-left rounded-2xl p-5 bg-[#FFF3E4] hover:bg-[#FFE9CF] border border-[#FDE0BC] transition-all cursor-pointer flex items-center gap-4"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-[#F97316]/14 text-[#EA580C] flex items-center justify-center shrink-0">
-            <Tv className="w-6 h-6" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-2xl font-extrabold text-slate-900 font-mono leading-none">
-              {totalAssetUnits.toLocaleString("vi-VN")}
-            </div>
-            <div className="mt-1.5 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-600 truncate">Tài sản lớp học</span>
-              <span
-                className={`text-[11px] font-bold whitespace-nowrap ${
-                  issueAssetCount > 0 ? "text-[#D97706]" : "text-[#059669]"
-                }`}
-              >
-                {issueAssetCount > 0 ? `${issueAssetCount} bảo trì` : "↑ 100% tốt"}
-              </span>
-            </div>
-          </div>
-        </button>
+        />
       </div>
 
       {/* Thanh phím thao tác nhanh (có thể bật/tắt trong Tùy biến giao diện) */}
       {settings.showQuickActionBar && permittedShortcuts.length > 0 && (
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-2xs flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-slate-500 px-1.5">Lối tắt nhanh:</span>
+        <div className="bg-white border border-[#E5EAF1] rounded-xl p-3.5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-[#16365C] px-1.5">Lối tắt nhanh:</span>
           {permittedShortcuts.map((sc) => (
             <button
               key={sc.path}
               type="button"
               onClick={() => navigate(sc.path)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-[#EFF6FF] hover:border-[#93C5FD] hover:text-[#1D4ED8] text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#E5EAF1] bg-[#F5F7FB] hover:bg-[#EDF5FD] hover:border-[#C8E0F8] hover:text-[#1677D2] text-xs font-semibold text-[#16365C] cursor-pointer transition-colors"
             >
               <span>{sc.label}</span>
               <ArrowRight className="w-3 h-3 opacity-60" />
@@ -783,22 +710,22 @@ export function SimsHomeDashboard({
       )}
 
       {/* 2-Column Main Dashboard Grid: Multi-Line Chart + Notifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left: Thống kê tổng quan */}
-        <div className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="lg:col-span-7 bg-white border border-[#E5EAF1] rounded-xl p-5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4" style={{ color: palette.primary }} />
-              <h2 className="text-base font-bold text-slate-900">Thống kê tổng quan</h2>
+              <h2 className="text-base font-bold text-[#16365C]">Thống kê tổng quan</h2>
             </div>
 
             <div className="flex items-center gap-3">
               <div className="hidden sm:flex items-center gap-3 text-xs font-medium text-slate-600">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Học sinh
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#1677D2]" /> Học sinh
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED]" /> Giáo viên
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#16365C]" /> Giáo viên
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> Mục tài sản
@@ -807,7 +734,7 @@ export function SimsHomeDashboard({
               <select
                 value={chartPeriod}
                 onChange={(e) => setChartPeriod(e.target.value as "WEEK" | "MONTH")}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                className="px-2.5 py-1 rounded-[10px] border border-[#E5EAF1] bg-[#F5F7FB] text-xs font-semibold text-[#16365C] cursor-pointer"
               >
                 <option value="MONTH">Tháng này</option>
                 <option value="WEEK">Tuần này</option>
@@ -819,8 +746,8 @@ export function SimsHomeDashboard({
             <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto overflow-visible">
               <defs>
                 <linearGradient id="simsAreaBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2563EB" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#2563EB" stopOpacity="0.01" />
+                  <stop offset="0%" stopColor="#1677D2" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#1677D2" stopOpacity="0.01" />
                 </linearGradient>
               </defs>
 
@@ -829,7 +756,7 @@ export function SimsHomeDashboard({
                 const val = Math.round(chartSeries.niceMax * ratio);
                 return (
                   <g key={ratio}>
-                    <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="#E2E8F0" strokeDasharray="3 3" />
+                    <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="#E5EAF1" strokeDasharray="3 3" />
                     <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94A3B8" fontFamily="monospace">
                       {val}
                     </text>
@@ -839,8 +766,8 @@ export function SimsHomeDashboard({
 
               {areaStudent && <path d={areaStudent} fill="url(#simsAreaBlue)" />}
               <path d={pathAsset} fill="none" stroke="#10B981" strokeWidth="2.2" strokeLinecap="round" />
-              <path d={pathStaff} fill="none" stroke="#7C3AED" strokeWidth="2.2" strokeLinecap="round" />
-              <path d={pathStudent} fill="none" stroke="#2563EB" strokeWidth="2.6" strokeLinecap="round" />
+              <path d={pathStaff} fill="none" stroke="#16365C" strokeWidth="2.2" strokeLinecap="round" />
+              <path d={pathStudent} fill="none" stroke="#1677D2" strokeWidth="2.6" strokeLinecap="round" />
 
               {chartSeries.labels.map((lbl, idx) => {
                 const pS = ptsStudent[idx];
@@ -858,15 +785,15 @@ export function SimsHomeDashboard({
                       <line x1={pS.x} y1={padT} x2={pS.x} y2={padT + plotH} stroke="#CBD5E1" strokeWidth="1" />
                     )}
                     <circle cx={pA.x} cy={pA.y} r={isHover ? 4.5 : 3} fill="#10B981" stroke="#fff" strokeWidth="1.5" />
-                    <circle cx={pT.x} cy={pT.y} r={isHover ? 4.5 : 3} fill="#7C3AED" stroke="#fff" strokeWidth="1.5" />
-                    <circle cx={pS.x} cy={pS.y} r={isHover ? 5 : 3.5} fill="#2563EB" stroke="#fff" strokeWidth="1.5" />
+                    <circle cx={pT.x} cy={pT.y} r={isHover ? 4.5 : 3} fill="#16365C" stroke="#fff" strokeWidth="1.5" />
+                    <circle cx={pS.x} cy={pS.y} r={isHover ? 5 : 3.5} fill="#1677D2" stroke="#fff" strokeWidth="1.5" />
                     <text
                       x={pS.x}
                       y={svgH - 8}
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight={isHover ? "700" : "500"}
-                      fill={isHover ? "#1E293B" : "#64748B"}
+                      fill={isHover ? "#16365C" : "#64748B"}
                     >
                       {lbl}
                     </text>
@@ -876,11 +803,11 @@ export function SimsHomeDashboard({
             </svg>
 
             {hoveredDayIdx !== null && (
-              <div className="mt-1 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-slate-800">Mốc {chartSeries.labels[hoveredDayIdx]}:</span>
+              <div className="mt-2 px-3 py-1.5 rounded-[10px] bg-[#F5F7FB] border border-[#E5EAF1] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#16365C]">Mốc {chartSeries.labels[hoveredDayIdx]}:</span>
                 <div className="flex items-center gap-3 font-mono">
-                  <span className="text-[#2563EB] font-bold">HS: {chartSeries.studentPoints[hoveredDayIdx]}</span>
-                  <span className="text-[#7C3AED] font-bold">GV: {chartSeries.staffPoints[hoveredDayIdx]}</span>
+                  <span className="text-[#1677D2] font-bold">HS: {chartSeries.studentPoints[hoveredDayIdx]}</span>
+                  <span className="text-[#16365C] font-bold">GV: {chartSeries.staffPoints[hoveredDayIdx]}</span>
                   <span className="text-[#059669] font-bold">TS: {chartSeries.assetPoints[hoveredDayIdx]}</span>
                 </div>
               </div>
@@ -889,11 +816,11 @@ export function SimsHomeDashboard({
         </div>
 
         {/* Right: Thông báo mới */}
-        <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col">
+        <div className="lg:col-span-5 bg-white border border-[#E5EAF1] rounded-xl p-5 shadow-[0_1px_2px_rgba(22,54,92,0.04)] flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <Megaphone className="w-4 h-4" style={{ color: palette.primary }} />
-              <h2 className="text-base font-bold text-slate-900">Thông báo mới</h2>
+              <h2 className="text-base font-bold text-[#16365C]">Thông báo mới</h2>
             </div>
             <button
               type="button"
@@ -905,23 +832,23 @@ export function SimsHomeDashboard({
             </button>
           </div>
 
-          <div className="space-y-3 flex-1">
+          <div className="space-y-2 flex-1">
             {staffNotices.map((item) => {
               const iconEl =
                 item.icon === "info" ? (
-                  <span className="w-8 h-8 rounded-full bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[#EDF5FD] text-[#1677D2] flex items-center justify-center shrink-0">
                     <Info className="w-4 h-4" />
                   </span>
                 ) : item.icon === "calendar" ? (
-                  <span className="w-8 h-8 rounded-full bg-[#FFF7ED] text-[#EA580C] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[#FFFBEB] text-[#D97706] flex items-center justify-center shrink-0">
                     {item.id === "asset-issues" ? <Wrench className="w-4 h-4" /> : <Calendar className="w-4 h-4" />}
                   </span>
                 ) : item.icon === "check" ? (
-                  <span className="w-8 h-8 rounded-full bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
                     <CheckCircle2 className="w-4 h-4" />
                   </span>
                 ) : (
-                  <span className="w-8 h-8 rounded-full bg-[#F5F3FF] text-[#7C3AED] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[#EEF3F9] text-[#16365C] flex items-center justify-center shrink-0">
                     <Bell className="w-4 h-4" />
                   </span>
                 );
@@ -932,11 +859,11 @@ export function SimsHomeDashboard({
                   type="button"
                   data-card-btn="true"
                   onClick={() => navigate(item.targetPath)}
-                  className="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition-colors cursor-pointer"
+                  className="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-[10px] hover:bg-[#F5F7FB] border border-transparent hover:border-[#E5EAF1] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {iconEl}
-                    <span className="text-xs sm:text-sm font-medium text-slate-800 leading-snug line-clamp-2">
+                    <span className="text-xs sm:text-sm font-medium text-[#16365C] leading-snug line-clamp-2">
                       {item.title}
                     </span>
                   </div>

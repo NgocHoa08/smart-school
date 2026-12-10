@@ -16,25 +16,25 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Tùy biến giao diện">
-      <div className="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
-      <div className="relative z-10 w-full max-w-sm bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/70">
+      <div className="fixed inset-0 bg-[#16365C]/25 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
+      <div className="relative z-10 w-full max-w-sm bg-white h-full border-l border-[#E5EAF1] shadow-2xl flex flex-col">
+        <div className="px-5 py-4 border-b border-[#E5EAF1] flex items-center justify-between gap-2 bg-[#F8FAFD]">
           <div className="flex items-center gap-2.5">
             <span
-              className="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-[10px] text-white flex items-center justify-center shrink-0"
               style={{ backgroundColor: palette.primary }}
             >
               <Palette className="w-4 h-4" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Tùy biến giao diện</h2>
-              <p className="text-xs text-slate-500">Áp dụng tức thì · Giữ nguyên 100% chức năng</p>
+              <h2 className="text-sm font-bold text-[#16365C]">Tùy biến giao diện</h2>
+              <p className="text-xs text-[#64748B]">Áp dụng tức thì · Giữ nguyên 100% chức năng</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer"
+            className="p-1.5 rounded-[10px] border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#526580] cursor-pointer"
             aria-label="Đóng bảng tùy biến"
           >
             <X className="w-4 h-4" />
@@ -50,8 +50,8 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                 [
                   {
                     id: "SIMS_MODERN" as UiStylePreset,
-                    title: "SIMS Sáng hiện đại (Mặc định)",
-                    desc: "Giao diện sáng tinh gọn, lời chào tên người dùng, thẻ pastel & biểu đồ trực quan.",
+                    title: "Enterprise SaaS Hiện đại (Mặc định)",
+                    desc: "Thiết kế doanh nghiệp chuẩn #1677D2 / #16365C, thẻ số liệu & biểu đồ trực quan.",
                   },
                   {
                     id: "CLASSIC_COLORFUL" as UiStylePreset,
@@ -69,22 +69,22 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                     onClick={() => updateSettings({ stylePreset: opt.id })}
                     className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                       active
-                        ? "border-[#2563EB] bg-[#EFF6FF]/70 ring-1 ring-[#2563EB]/20"
-                        : "border-slate-200 bg-white hover:border-slate-300"
+                        ? "border-[#1677D2] bg-[#EDF5FD]/80 ring-1 ring-[#1677D2]/20"
+                        : "border-[#E5EAF1] bg-white hover:border-[#C8D5E6]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <span className="text-sm font-bold text-[#16365C] inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#1677D2]" />
                         {opt.title}
                       </span>
                       {active && (
-                        <span className="w-5 h-5 rounded-full bg-[#2563EB] text-white flex items-center justify-center">
+                        <span className="w-5 h-5 rounded-full bg-[#1677D2] text-white flex items-center justify-center">
                           <Check className="w-3 h-3" />
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 mt-1 leading-relaxed">{opt.desc}</p>
+                    <p className="text-xs text-[#526580] mt-1 leading-relaxed">{opt.desc}</p>
                   </button>
                 );
               })}
@@ -111,8 +111,8 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                     onClick={() => updateSettings({ sidebarMode: opt.id })}
                     className={`p-2.5 rounded-xl border text-center cursor-pointer transition-colors flex flex-col items-center gap-1.5 ${
                       active
-                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8] font-bold"
-                        : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium"
+                        ? "border-[#1677D2] bg-[#EDF5FD] text-[#1677D2] font-bold"
+                        : "border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#526580] font-medium"
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -137,8 +137,8 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                     onClick={() => updateSettings({ accent: key })}
                     className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
                       active
-                        ? "border-slate-900 bg-slate-50 font-bold"
-                        : "border-slate-200 bg-white hover:border-slate-300 font-medium"
+                        ? "border-[#16365C] bg-[#F5F7FB] font-bold"
+                        : "border-[#E5EAF1] bg-white hover:border-[#C8D5E6] font-medium"
                     }`}
                   >
                     <span
@@ -172,8 +172,8 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                     onClick={() => updateSettings({ density: d.id })}
                     className={`py-2 px-3 rounded-xl border text-xs cursor-pointer transition-colors ${
                       active
-                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#1D4ED8] font-bold"
-                        : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium"
+                        ? "border-[#1677D2] bg-[#EDF5FD] text-[#1677D2] font-bold"
+                        : "border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#526580] font-medium"
                     }`}
                   >
                     {d.label}
@@ -182,47 +182,47 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
               })}
             </div>
 
-            <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+            <label className="flex items-center justify-between gap-3 p-3 rounded-[10px] border border-[#E5EAF1] bg-[#F8FAFD] cursor-pointer">
               <div>
-                <div className="text-xs font-semibold text-slate-900">Hiện thanh nút lối tắt nhanh</div>
-                <div className="text-[11px] text-slate-500">Các phím mở nhanh phân hệ ngay trên Tổng quan</div>
+                <div className="text-xs font-semibold text-[#16365C]">Hiện thanh nút lối tắt nhanh</div>
+                <div className="text-[11px] text-[#64748B]">Các phím mở nhanh phân hệ ngay trên Tổng quan</div>
               </div>
               <input
                 type="checkbox"
                 checked={settings.showQuickActionBar}
                 onChange={(e) => updateSettings({ showQuickActionBar: e.target.checked })}
-                className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                className="w-4 h-4 accent-[#1677D2] cursor-pointer"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer">
+            <label className="flex items-center justify-between gap-3 p-3 rounded-[10px] border border-[#E5EAF1] bg-[#F8FAFD] cursor-pointer">
               <div>
-                <div className="text-xs font-semibold text-slate-900">Thu gọn thanh Menu trái</div>
-                <div className="text-[11px] text-slate-500">Mở rộng tối đa diện tích bảng dữ liệu</div>
+                <div className="text-xs font-semibold text-[#16365C]">Thu gọn thanh Menu trái</div>
+                <div className="text-[11px] text-[#64748B]">Mở rộng tối đa diện tích bảng dữ liệu</div>
               </div>
               <input
                 type="checkbox"
                 checked={settings.sidebarCollapsed}
                 onChange={(e) => updateSettings({ sidebarCollapsed: e.target.checked })}
-                className="w-4 h-4 accent-[#2563EB] cursor-pointer"
+                className="w-4 h-4 accent-[#1677D2] cursor-pointer"
               />
             </label>
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-200 bg-slate-50/80 flex items-center justify-between gap-2">
+        <div className="p-4 border-t border-[#E5EAF1] bg-[#F8FAFD] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={resetSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-xs font-semibold text-[#16365C] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Mặc định SIMS
+            Mặc định Enterprise
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-white text-xs font-bold cursor-pointer"
+            className="px-4 py-2 rounded-[10px] text-white text-xs font-bold cursor-pointer"
             style={{ backgroundColor: palette.primary }}
           >
             Áp dụng &amp; Đóng

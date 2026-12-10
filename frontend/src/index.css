@@ -2,22 +2,29 @@
 
 @layer base {
   :root {
-    --bg-paper: #f4f9ff;
+    --bg-paper: #f5f7fb;
     --bg-surface: #ffffff;
-    --ink-strong: #111827;
-    --ink-body: #374151;
-    --ink-muted: #6b7280;
-    --border-subtle: #e5e7eb;
-    --border-strong: #d1d5db;
-    --brand-primary: #3898ec;
-    --brand-primary-hover: #2584db;
-    --brand-primary-text: #0284c7;
-    --brand-primary-soft: #e0f2fe;
-    --seal-emerald: #065f46;
+    --bg-subtle: #f8fafd;
+    --ink-navy: #16365c;
+    --ink-strong: #16365c;
+    --ink-body: #334155;
+    --ink-muted: #64748b;
+    --border-subtle: #e5eaf1;
+    --border-strong: #cbd5e1;
+    --brand-primary: #1677d2;
+    --brand-primary-hover: #1261ad;
+    --brand-primary-text: #1677d2;
+    --brand-primary-soft: #edf5fd;
+    --brand-primary-border: #c8e0f8;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+    --shadow-xs: 0 1px 2px rgba(22, 54, 92, 0.04);
+    --shadow-sm: 0 4px 12px -2px rgba(22, 54, 92, 0.07), 0 1px 3px rgba(22, 54, 92, 0.04);
+    --seal-emerald: #047857;
     --seal-emerald-soft: #ecfdf5;
-    --warn-amber: #92400e;
+    --warn-amber: #b45309;
     --warn-amber-soft: #fffbeb;
-    --alert-crimson: #991b1b;
+    --alert-crimson: #b91c1c;
     --alert-crimson-soft: #fef2f2;
   }
 
@@ -28,10 +35,27 @@
   }
 
   body {
-    font-family: "Be Vietnam Pro", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, -apple-system, sans-serif;
+    font-family: "Be Vietnam Pro", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, -apple-system, sans-serif;
     background-color: var(--bg-paper);
     color: var(--ink-strong);
     line-height: 1.55;
+  }
+
+  /* Đồng bộ chuẩn form controls (input, select, textarea) theo Enterprise Design System */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-md);
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px rgba(22, 119, 210, 0.14);
+    outline: none;
   }
 
   code,
@@ -65,8 +89,8 @@
   }
 
   button:not(:disabled):hover:not([data-card-btn="true"]):not([role="tab"]) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 10px -2px rgba(2, 132, 199, 0.18);
+    transform: translateY(-0.5px);
+    box-shadow: 0 3px 8px -2px rgba(22, 54, 92, 0.12);
   }
 
   button:not(:disabled):active {
@@ -84,34 +108,30 @@
     outline-offset: 1.5px;
   }
 
-  /* Bảng dữ liệu viền mảnh tinh tế, tự thích ứng phong cách SIMS Hiện đại / Cổ điển */
+  /* Bảng dữ liệu Enterprise SaaS: header #F8FAFD, viền #E5EAF1, hover dịu mắt */
   table thead {
+    background: #f8fafd;
+    border-bottom: 1px solid #e5eaf1;
+  }
+
+  table thead th {
+    color: #475569;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  html[data-ui-preset="CLASSIC_COLORFUL"] table thead {
     background: linear-gradient(180deg, #e0f2fe 0%, #d4ebfd 100%);
     border-bottom: 1px solid #93c5fd;
   }
 
-  table thead th {
+  html[data-ui-preset="CLASSIC_COLORFUL"] table thead th {
     color: #0c4a6e;
     font-weight: 700;
-    letter-spacing: 0.01em;
-  }
-
-  html[data-ui-preset="SIMS_MODERN"] table thead {
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
-  }
-
-  html[data-ui-preset="SIMS_MODERN"] table thead th {
-    color: #475569;
-    font-weight: 600;
   }
 
   table tbody tr:nth-child(even) {
-    background-color: #f6faff;
-  }
-
-  html[data-ui-preset="SIMS_MODERN"] table tbody tr:nth-child(even) {
-    background-color: #fafcff;
+    background-color: #fbfcfe;
   }
 
   table tbody tr:nth-child(odd) {
@@ -119,20 +139,12 @@
   }
 
   table tbody tr {
-    border-bottom: 1px solid #e2eef9;
+    border-bottom: 1px solid #e5eaf1;
     transition: background-color 120ms ease;
   }
 
-  html[data-ui-preset="SIMS_MODERN"] table tbody tr {
-    border-bottom: 1px solid #f1f5f9;
-  }
-
   table tbody tr:hover {
-    background-color: #e6f4fe;
-  }
-
-  html[data-ui-preset="SIMS_MODERN"] table tbody tr:hover {
-    background-color: #eff6ff;
+    background-color: #edf5fd;
   }
 
   html[data-ui-density="COMPACT"] table td,

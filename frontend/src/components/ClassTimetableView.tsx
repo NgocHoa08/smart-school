@@ -29,16 +29,29 @@ export const TIMETABLE_SUBJECT_NAMES: Record<string, string> = {
 };
 
 const SUBJECT_PILL_STYLES: Record<string, string> = {
-  TOAN: "bg-[#E0F2FE] text-[#0369A1] border-[#3898EC]",
-  NGU_VAN: "bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]",
-  TIN_AI: "bg-[#ECFDF5] text-[#065F46] border-[#34D399]",
-  TIENG_ANH: "bg-[#EEF2FF] text-[#3730A3] border-[#818CF8]",
-  VAT_LY: "bg-[#F0F9FF] text-[#075985] border-[#38BDF8]",
-  HOA_HOC: "bg-[#FDF2F8] text-[#9D174D] border-[#F472B6]",
-  SINH_HOC: "bg-[#ECFDF5] text-[#065F46] border-[#6EE7B7]",
-  LICH_SU: "bg-[#FFFBEB] text-[#92400E] border-[#FBBF24]",
-  GDTC: "bg-[#F0FDF4] text-[#166534] border-[#4ADE80]",
-  SHL_HDTN: "bg-[#F1F5F9] text-slate-800 border-slate-400",
+  TOAN: "bg-[#EDF5FD] text-[#1677D2] border-[#C8E0F8]",
+  NGU_VAN: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+  TIN_AI: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+  TIENG_ANH: "bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]",
+  VAT_LY: "bg-[#ECFEFF] text-[#0E7490] border-[#A5F3FC]",
+  HOA_HOC: "bg-[#FDF2F8] text-[#9D174D] border-[#FBCFE8]",
+  SINH_HOC: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+  LICH_SU: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+  GDTC: "bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]",
+  SHL_HDTN: "bg-[#F5F7FB] text-[#16365C] border-[#E5EAF1]",
+};
+
+const SUBJECT_ACCENT_HEX: Record<string, string> = {
+  TOAN: "#1677D2",
+  NGU_VAN: "#D97706",
+  TIN_AI: "#059669",
+  TIENG_ANH: "#4F46E5",
+  VAT_LY: "#0891B2",
+  HOA_HOC: "#DB2777",
+  SINH_HOC: "#10B981",
+  LICH_SU: "#B45309",
+  GDTC: "#16A34A",
+  SHL_HDTN: "#16365C",
 };
 
 export const DAY_OF_WEEK_LABELS: Array<{ day: number; label: string; shortLabel: string }> = [
@@ -931,182 +944,213 @@ export function ClassTimetableView({
           />
         </div>
 
-        {/* CHẾ ĐỘ 1: BẢNG LƯỚI THỜI KHÓA BIỂU TUẦN (THỨ 2 -> THỨ 7) */}
+        {/* CHẾ ĐỘ 1: BẢNG LƯỚI CALENDAR THỜI KHÓA BIỂU TUẦN (THỨ 2 -> THỨ 7) */}
         {viewMode === "GRID" && !onlyMyTeachingSlots ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse min-w-[880px]">
-              <thead>
-                <tr className="bg-slate-50 border- border-[#DBEAFE] text-slate-700">
-                  <th className="py-3 px-3 w-28 font-bold text-[#0369A1] bg-[#EEF7FF] border-r border-[#DBEAFE]">
-                    Tiết / Giờ học
-                  </th>
-                  {DAY_OF_WEEK_LABELS.filter((d) => filterDay === "ALL" || String(d.day) === filterDay).map((d) => {
-                    const isTodayCol = d.day === todayDow && !isActualSunday;
-                    return (
-                      <th
-                        key={d.day}
-                        className={`py-3 px-3 font-bold border-r border-slate-200/80 last:border-r-0 ${
-                          isTodayCol ? "bg-[#E0F2FE] text-[#0369A1]" : "text-slate-700"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span>{d.label}</span>
-                          {isTodayCol && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#2584DB] text-white text-[10px] font-bold">
-                              Hôm nay
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/80">
-                {visiblePeriods.map((pm, idx) => {
-                  const prevSession = idx > 0 ? visiblePeriods[idx - 1].session : pm.session;
-                  const showAfternoonDivider = pm.session === "AFTERNOON" && prevSession === "MORNING";
+          (() => {
+            const visibleDays = DAY_OF_WEEK_LABELS.filter((d) => filterDay === "ALL" || String(d.day) === filterDay);
+            const totalGridCells = visibleDays.length * visiblePeriods.length;
+            const scheduledCount = filteredSlots.length;
+            const emptySlotCount = Math.max(0, totalGridCells - scheduledCount);
 
-                  return (
-                    <React.Fragment key={pm.period}>
-                      {showAfternoonDivider && (
-                        <tr className="bg-[#EEF7FF] border- border-[#BAE6FD]">
-                          <td
-                            colSpan={filterDay === "ALL" ? 7 : 2}
-                            className="py-1.5 px-3 text-[11px] font-bold text-[#0369A1] tracking-wide uppercase"
-                          >
-                            Buổi chiều · Thực hành STEM, Phòng Lab AI &amp; Bồi dưỡng chuyên đề
-                          </td>
-                        </tr>
-                      )}
-                      <tr className="align-top">
-                        <td className="py-3 px-3 bg-[#F8FBFF] border-r border-[#DBEAFE] whitespace-nowrap">
-                          <div className="font-bold text-slate-900">Tiết {pm.period}</div>
-                          <div className="font-mono text-[11px] text-slate-500 mt-0.5">{pm.timeRange}</div>
-                          <div className="text-[10px] font-semibold text-[#0284C7] mt-0.5">
-                            {pm.session === "MORNING" ? "Buổi sáng" : "Buổi chiều"}
-                          </div>
-                        </td>
+            return (
+              <div>
+                {/* Thanh chú giải Calendar phân biệt rõ Tiết đã xếp & Tiết trống */}
+                <div className="px-4 py-2.5 bg-[#F8FAFD] border-b border-[#E5EAF1] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-4 text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-3 h-3 rounded-[4px] bg-white border border-[#1677D2] border-l-[3px]" />
+                      Tiết đã xếp (<strong className="font-mono text-[#16365C]">{scheduledCount}</strong>)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-3 h-3 rounded-[4px] bg-[#F5F7FB] border border-dashed border-slate-300" />
+                      Tiết trống (<strong className="font-mono text-slate-700">{emptySlotCount}</strong>)
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#1677D2]" />
+                      Hôm nay ({todayDayLabel})
+                    </span>
+                  </div>
+                  {canEdit && (
+                    <span className="text-[11px] font-medium text-slate-500">
+                      Bấm trực tiếp vào ô <strong className="text-[#1677D2]">+ Xếp tiết</strong> để thêm lịch nhanh
+                    </span>
+                  )}
+                </div>
 
-                        {DAY_OF_WEEK_LABELS.filter((d) => filterDay === "ALL" || String(d.day) === filterDay).map(
-                          (d) => {
-                            const slot = slotGridMap.get(`${d.day}:${pm.period}`);
-                            const isTodayCol = d.day === todayDow && !isActualSunday;
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse min-w-[920px]">
+                    <thead>
+                      <tr className="bg-[#F8FAFD] border-b border-[#E5EAF1] text-[#16365C]">
+                        <th className="py-3 px-3.5 w-32 font-bold text-[#16365C] bg-[#F5F7FB] border-r border-[#E5EAF1]">
+                          Tiết / Khung giờ
+                        </th>
+                        {visibleDays.map((d) => {
+                          const isTodayCol = d.day === todayDow && !isActualSunday;
+                          return (
+                            <th
+                              key={d.day}
+                              className={`py-3 px-3 font-bold border-r border-[#E5EAF1] last:border-r-0 ${
+                                isTodayCol ? "bg-[#EDF5FD] text-[#1677D2]" : "text-[#16365C]"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span>{d.label}</span>
+                                {isTodayCol && (
+                                  <span className="px-2 py-0.5 rounded-full bg-[#1677D2] text-white text-[10px] font-semibold">
+                                    Hôm nay
+                                  </span>
+                                )}
+                              </div>
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5EAF1]">
+                      {visiblePeriods.map((pm, idx) => {
+                        const prevSession = idx > 0 ? visiblePeriods[idx - 1].session : pm.session;
+                        const showAfternoonDivider = pm.session === "AFTERNOON" && prevSession === "MORNING";
 
-                            if (!slot) {
-                              return (
+                        return (
+                          <React.Fragment key={pm.period}>
+                            {showAfternoonDivider && (
+                              <tr className="!bg-[#F5F7FB] border-y border-[#E5EAF1]">
                                 <td
-                                  key={d.day}
-                                  className={`p-2 border-r border-slate-100 last:border-r-0 ${
-                                    isTodayCol ? "bg-[#F5FAFF]" : "bg-white"
-                                  }`}
+                                  colSpan={visibleDays.length + 1}
+                                  className="py-2 px-3.5 text-[11px] font-bold text-[#16365C] tracking-wide uppercase"
                                 >
-                                  {canEdit && filterSubject === "ALL" && !search.trim() ? (
-                                    <button
-                                      type="button"
-                                      data-card-btn="true"
-                                      onClick={() => openAddSlotModal(d.day, pm.period)}
-                                      className="w-full min-h-[68px] rounded-xl border border-dashed border-slate-300 hover:border hover:border-[#3898EC] hover:bg-[#EEF7FF] text-slate-400 hover:text-[#0369A1] flex items-center justify-center gap-1 text-[11px] font-bold transition-colors cursor-pointer"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                      Xếp tiết
-                                    </button>
-                                  ) : (
-                                    <div className="min-h-[56px] flex items-center justify-center text-[11px] text-slate-300">
-                                      —
-                                    </div>
-                                  )}
+                                  Buổi chiều · Thực hành STEM, Phòng Lab AI &amp; Bồi dưỡng chuyên đề
                                 </td>
-                              );
-                            }
+                              </tr>
+                            )}
+                            <tr className="align-top !bg-white hover:!bg-white">
+                              <td className="py-3 px-3.5 bg-[#F8FAFD] border-r border-[#E5EAF1] whitespace-nowrap">
+                                <div className="font-bold text-[#16365C]">Tiết {pm.period}</div>
+                                <div className="font-mono text-[11px] text-slate-500 mt-0.5">{pm.timeRange}</div>
+                                <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-white border border-[#E5EAF1] text-[10px] font-semibold text-slate-500">
+                                  {pm.session === "MORNING" ? "Sáng" : "Chiều"}
+                                </span>
+                              </td>
 
-                            const pillCls =
-                              SUBJECT_PILL_STYLES[slot.subject_code] ||
-                              "bg-[#E0F2FE] text-[#0369A1] border-[#3898EC]";
-                            const isConfirmDel = confirmDeleteSlotId === slot.slot_id;
+                              {visibleDays.map((d) => {
+                                const slot = slotGridMap.get(`${d.day}:${pm.period}`);
+                                const isTodayCol = d.day === todayDow && !isActualSunday;
 
-                            return (
-                              <td
-                                key={d.day}
-                                className={`p-2 border-r border-slate-100 last:border-r-0 ${
-                                  isTodayCol ? "bg-[#F0F8FF]" : "bg-white"
-                                }`}
-                              >
-                                <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-[#7DD3FC] hover:bg-white transition-colors space-y-1.5">
-                                  <div className="flex items-start justify-between gap-1">
-                                    <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${pillCls}`}
+                                if (!slot) {
+                                  return (
+                                    <td
+                                      key={d.day}
+                                      className={`p-2 border-r border-[#E5EAF1] last:border-r-0 ${
+                                        isTodayCol ? "bg-[#EDF5FD]/35" : "bg-[#FAFBFD]"
+                                      }`}
                                     >
-                                      {TIMETABLE_SUBJECT_NAMES[slot.subject_code] || slot.subject_code}
-                                    </span>
-                                    <span className="font-mono text-[10px] font-semibold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
-                                      {slot.room_code}
-                                    </span>
-                                  </div>
-
-                                  <div className="text-[11px] font-medium text-slate-700 truncate">
-                                    {slot.teacher_name}
-                                  </div>
-
-                                  {slot.lesson_note && (
-                                    <div className="text-[11px] text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-2 py-1 rounded-md leading-snug">
-                                      {slot.lesson_note}
-                                    </div>
-                                  )}
-
-                                  {canEdit && (
-                                    <div className="pt-1 flex flex-wrap items-center gap-1">
-                                      {isConfirmDel ? (
-                                        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#FEF2F2] border border-[#FCA5A5]">
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteSlot(slot)}
-                                            className="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[11px] font-bold cursor-pointer"
-                                          >
-                                            Xác nhận
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteSlotId(null)}
-                                            className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-slate-700 text-[11px] font-bold cursor-pointer"
-                                          >
-                                            Hủy
-                                          </button>
-                                        </div>
+                                      {canEdit && filterSubject === "ALL" && !search.trim() ? (
+                                        <button
+                                          type="button"
+                                          data-card-btn="true"
+                                          onClick={() => openAddSlotModal(d.day, pm.period)}
+                                          className="w-full min-h-[76px] rounded-[10px] border border-dashed border-[#CBD5E1] bg-white/60 hover:border-[#1677D2] hover:bg-[#EDF5FD]/70 text-slate-400 hover:text-[#1677D2] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                          <span>Xếp tiết</span>
+                                        </button>
                                       ) : (
-                                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#EEF7FF] border border-[#BAE6FD]">
-                                          <button
-                                            type="button"
-                                            onClick={() => openEditSlotForm(slot)}
-                                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-[11px] font-bold cursor-pointer"
-                                          >
-                                            <Pencil className="w-2.5 h-2.5" />
-                                            Sửa
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteSlotId(slot.slot_id)}
-                                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-[#F87171] bg-[#FEF2F2] hover:bg-[#DC2626] hover:text-white text-[#B91C1C] text-[11px] font-bold cursor-pointer"
-                                          >
-                                            <Trash2 className="w-2.5 h-2.5" />
-                                            Xóa
-                                          </button>
+                                        <div className="min-h-[72px] rounded-[10px] border border-dashed border-[#E5EAF1] bg-[#F5F7FB]/70 flex items-center justify-center text-[11px] font-medium text-slate-400">
+                                          Tiết trống
+                                        </div>
+                                      )}
+                                    </td>
+                                  );
+                                }
+
+                                const accentHex = SUBJECT_ACCENT_HEX[slot.subject_code] || "#1677D2";
+                                const isConfirmDel = confirmDeleteSlotId === slot.slot_id;
+
+                                return (
+                                  <td
+                                    key={d.day}
+                                    className={`p-2 border-r border-[#E5EAF1] last:border-r-0 ${
+                                      isTodayCol ? "bg-[#EDF5FD]/45" : "bg-white"
+                                    }`}
+                                  >
+                                    <div
+                                      style={{ borderLeftColor: accentHex, borderLeftWidth: "3px" }}
+                                      className="p-2.5 rounded-[10px] border border-[#E5EAF1] bg-white shadow-[0_1px_2px_rgba(22,54,92,0.05)] hover:shadow-[0_4px_10px_-2px_rgba(22,54,92,0.1)] transition-all space-y-1.5"
+                                    >
+                                      <div className="flex items-start justify-between gap-1.5">
+                                        <span className="text-xs font-bold text-[#16365C] leading-snug">
+                                          {TIMETABLE_SUBJECT_NAMES[slot.subject_code] || slot.subject_code}
+                                        </span>
+                                        <span className="font-mono text-[10px] font-semibold text-[#1677D2] bg-[#EDF5FD] px-1.5 py-0.5 rounded border border-[#C8E0F8] shrink-0">
+                                          {slot.room_code}
+                                        </span>
+                                      </div>
+
+                                      <div className="text-[11px] font-medium text-slate-600 truncate">
+                                        {slot.teacher_name}
+                                      </div>
+
+                                      {slot.lesson_note && (
+                                        <div className="text-[11px] text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] px-2 py-1 rounded-md leading-snug">
+                                          {slot.lesson_note}
+                                        </div>
+                                      )}
+
+                                      {canEdit && (
+                                        <div className="pt-1 border-t border-[#F1F5F9] flex flex-wrap items-center gap-1.5">
+                                          {isConfirmDel ? (
+                                            <div className="inline-flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => handleDeleteSlot(slot)}
+                                                className="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[11px] font-semibold cursor-pointer"
+                                              >
+                                                Xác nhận
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setConfirmDeleteSlotId(null)}
+                                                className="px-1.5 py-0.5 rounded border border-[#E5EAF1] bg-white text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                              >
+                                                Hủy
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <>
+                                              <button
+                                                type="button"
+                                                onClick={() => openEditSlotForm(slot)}
+                                                className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-[#E5EAF1] bg-[#F5F7FB] hover:bg-[#1677D2] hover:border-[#1677D2] hover:text-white text-[#16365C] text-[11px] font-semibold cursor-pointer !shadow-none"
+                                              >
+                                                <Pencil className="w-2.5 h-2.5" />
+                                                Sửa
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setConfirmDeleteSlotId(slot.slot_id)}
+                                                className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border border-[#FECACA] bg-[#FEF2F2] hover:bg-[#DC2626] hover:border-[#DC2626] hover:text-white text-[#B91C1C] text-[11px] font-semibold cursor-pointer !shadow-none"
+                                              >
+                                                <Trash2 className="w-2.5 h-2.5" />
+                                                Xóa
+                                              </button>
+                                            </>
+                                          )}
                                         </div>
                                       )}
                                     </div>
-                                  )}
-                                </div>
-                              </td>
-                            );
-                          }
-                        )}
-                      </tr>
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()
         ) : (
           /* CHẾ ĐỘ 2: DANH SÁCH CHI TIẾT (HOẶC CHẾ ĐỘ LỊCH DẠY CÁ NHÂN CỦA GIÁO VIÊN) */
           <div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ArrowRightLeft,
   Briefcase,
   Check,
   Eye,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
   Stamp,
   Trash2,
+  TrendingUp,
   Unlock,
   UserPlus,
   Users,
@@ -35,6 +37,8 @@ import {
 import { ClassTimetableView } from "./ClassTimetableView";
 import { ClassManagementPanel } from "./ClassManagementPanel";
 import { GmailFeedbackPortalPanel } from "./GmailFeedbackView";
+import { StudentLifecycleModal, type LifecycleTabMode } from "./StudentLifecycleModal";
+import { StudentMovementsPanel } from "./StudentMovementsPanel";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -836,6 +840,16 @@ export function SchoolStudentsDirectorySection({
   const [rosterFilterExemption, setRosterFilterExemption] = useState("ALL");
   const [rosterFilterGuardian, setRosterFilterGuardian] = useState("ALL");
   const [showEnrollForm, setShowEnrollForm] = useState(false);
+  const [directoryView, setDirectoryView] = useState<"ACTIVE" | "MOVEMENTS">("ACTIVE");
+  const [lifecycleModal, setLifecycleModal] = useState<{
+    open: boolean;
+    initialTab: LifecycleTabMode;
+    students: any[];
+    sourceClass?: any | null;
+  }>({ open: false, initialTab: "TRANSFER", students: [], sourceClass: null });
+  const terminalGradeLevel = Number(sisData?.terminalGradeLevel || 12);
+  const inactiveStudentsCount = (sisData?.inactiveStudents || []).length;
+  const studentMovementsCount = (sisData?.studentMovements || []).length;
 
   const [optimisticStudents, setOptimisticStudents] = useState<any[]>([]);
   const [optimisticStudentEdits, setOptimisticStudentEdits] = useState<Record<string, any>>({});
@@ -1322,21 +1336,68 @@ export function SchoolStudentsDirectorySection({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedTabs<"ACTIVE" | "MOVEMENTS">
+          active={directoryView}
+          onChange={setDirectoryView}
+          tabs={[
+            { id: "ACTIVE", label: `Học sinh đang theo học (${allStudents.length})` },
+            {
+              id: "MOVEMENTS",
+              label: `Biến động, Lên lớp & Tốt nghiệp (${inactiveStudentsCount})`,
+              badge: studentMovementsCount > 0 ? studentMovementsCount : undefined,
+            },
+          ]}
+        />
+      </div>
+
+      {directoryView === "MOVEMENTS" ? (
+        <StudentMovementsPanel sisData={sisData} onRefresh={onRefresh} notify={notify} />
+      ) : (
       <SectionCard
         title="Danh sách Học sinh toàn trường"
-        subtitle="Bấm vào tên học sinh hoặc nút Xem hồ sơ để xem chi tiết thông tin cá nhân, Bố · Mẹ, địa chỉ gia đình và kết quả học tập"
+        subtitle="Bấm vào tên học sinh để xem hồ sơ chi tiết, hoặc bấm Chuyển / Lên lớp để chuyển trường, xét lên lớp & xét tốt nghiệp cuối cấp"
         moduleTag="M3.1 · SIS"
         noPadding
         headerRight={
           canEnrollStudent ? (
-            <button
-              type="button"
-              onClick={() => setShowEnrollForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2584DB] hover:bg-[#1B70C0] border border-[#1B70C0] text-white text-xs font-bold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              {showEnrollForm ? "Đóng biểu mẫu" : "Tiếp nhận học sinh mới"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {rosterFilterClassId !== "ALL" && filteredStudents.length > 0 && (() => {
+                const chosenCls = classMap.get(rosterFilterClassId);
+                const isTerminalCls = Number(chosenCls?.grade_level || 0) >= terminalGradeLevel;
+                return (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLifecycleModal({
+                        open: true,
+                        initialTab: isTerminalCls ? "GRADUATE" : "PROMOTE",
+                        students: filteredStudents,
+                        sourceClass: chosenCls || null,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] text-white text-xs font-bold cursor-pointer ${
+                      isTerminalCls
+                        ? "bg-[#059669] hover:bg-[#047857]"
+                        : "bg-[#16365C] hover:bg-[#1E4472]"
+                    }`}
+                  >
+                    {isTerminalCls ? <GraduationCap className="w-3.5 h-3.5" /> : <TrendingUp className="w-3.5 h-3.5" />}
+                    {isTerminalCls
+                      ? `Xét tốt nghiệp Lớp ${chosenCls?.class_name}`
+                      : `Xét lên lớp Lớp ${chosenCls?.class_name}`}
+                  </button>
+                );
+              })()}
+              <button
+                type="button"
+                onClick={() => setShowEnrollForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {showEnrollForm ? "Đóng biểu mẫu" : "Tiếp nhận học sinh mới"}
+              </button>
+            </div>
           ) : undefined
         }
       >
@@ -2067,6 +2128,22 @@ export function SchoolStudentsDirectorySection({
                               <>
                                 <button
                                   type="button"
+                                  onClick={() =>
+                                    setLifecycleModal({
+                                      open: true,
+                                      initialTab: "TRANSFER",
+                                      students: [st],
+                                      sourceClass: classMap.get(st.current_class_id) || null,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8E0F8] bg-[#EDF5FD] hover:bg-[#1677D2] hover:text-white text-[#1677D2] text-xs font-bold cursor-pointer"
+                                  title="Chuyển lớp, chuyển trường (cùng/ngoài hệ thống), xét lên lớp hoặc xét tốt nghiệp"
+                                >
+                                  <ArrowRightLeft className="w-3 h-3" />
+                                  Chuyển / Lên lớp
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => startEditStudent(st)}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#3898EC] bg-[#E0F2FE] hover:bg-[#2584DB] hover:text-white text-[#0369A1] text-xs font-bold cursor-pointer"
                                 >
@@ -2094,6 +2171,20 @@ export function SchoolStudentsDirectorySection({
           </div>
         )}
       </SectionCard>
+      )}
+
+      <StudentLifecycleModal
+        open={lifecycleModal.open}
+        onClose={() => setLifecycleModal((prev) => ({ ...prev, open: false }))}
+        initialTab={lifecycleModal.initialTab}
+        targetStudents={lifecycleModal.students}
+        sourceClass={lifecycleModal.sourceClass}
+        allClasses={sisData?.classes || []}
+        schoolLevel={sisData?.school?.school_level}
+        terminalGradeLevel={terminalGradeLevel}
+        onSuccess={onRefresh}
+        notify={notify}
+      />
 
       {viewingStudent && (() => {
         const vCls = classMap.get(viewingStudent.current_class_id);

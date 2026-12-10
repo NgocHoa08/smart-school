@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Armchair,
   ArrowLeft,
+  ArrowRightLeft,
   CheckCircle2,
   ChevronRight,
   DoorOpen,
@@ -16,6 +17,7 @@ import {
   Presentation,
   ShieldCheck,
   Trash2,
+  TrendingUp,
   Tv,
   Users,
   Wrench,
@@ -24,6 +26,8 @@ import {
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { FilterBar, matchesVietnameseSearch, SectionCard, SegmentedTabs, StatCard, StatusBadge } from "./ui/SharedUi";
+import { StudentLifecycleModal, type LifecycleTabMode } from "./StudentLifecycleModal";
+import { StudentMovementsPanel } from "./StudentMovementsPanel";
 
 const SUBJECT_NAMES: Record<string, string> = {
   TOAN: "Toán học",
@@ -197,9 +201,27 @@ export function ClassManagementPanel({
     "SUBJECT_TEACHER",
   ].includes(role);
 
+  const canManageLifecycle = [
+    "SCHOOL_ADMIN",
+    "PRINCIPAL",
+    "VICE_PRINCIPAL",
+    "REGISTRAR",
+    "HOMEROOM_TEACHER",
+  ].includes(role);
+  const terminalGradeLevel = Number(sisData?.terminalGradeLevel || 12);
+  const inactiveStudentsCount = (sisData?.inactiveStudents || []).length;
+  const studentMovementsCount = (sisData?.studentMovements || []).length;
+
+  const [topViewTab, setTopViewTab] = useState<"CLASSES" | "MOVEMENTS">("CLASSES");
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const [detailTab, setDetailTab] = useState<ClassDetailSubTab>("STUDENTS");
   const [viewingStudentId, setViewingStudentId] = useState<string | null>(null);
+  const [lifecycleModal, setLifecycleModal] = useState<{
+    open: boolean;
+    initialTab: LifecycleTabMode;
+    students: any[];
+    sourceClass?: any | null;
+  }>({ open: false, initialTab: "TRANSFER", students: [], sourceClass: null });
 
   // Bộ lọc danh sách lớp học
   const [classSearch, setClassSearch] = useState("");
@@ -662,6 +684,25 @@ export function ClassManagementPanel({
       {!selectedClass ? (
         /* ==================== CHẾ ĐỘ 1: DANH SÁCH CÁC LỚP HỌC TRONG TRƯỜNG ==================== */
         <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SegmentedTabs<"CLASSES" | "MOVEMENTS">
+              active={topViewTab}
+              onChange={setTopViewTab}
+              tabs={[
+                { id: "CLASSES", label: `Danh sách lớp học (${classes.length})` },
+                {
+                  id: "MOVEMENTS",
+                  label: `Biến động, Lên lớp & Tốt nghiệp (${inactiveStudentsCount})`,
+                  badge: studentMovementsCount > 0 ? studentMovementsCount : undefined,
+                },
+              ]}
+            />
+          </div>
+
+          {topViewTab === "MOVEMENTS" ? (
+            <StudentMovementsPanel sisData={sisData} onRefresh={onRefresh} notify={notify} />
+          ) : (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               icon={DoorOpen}
@@ -869,9 +910,50 @@ export function ClassManagementPanel({
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0369A1]">
-                        <span>Mở không gian Lớp {cls.class_name}</span>
-                        <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                      <div className="pt-2.5 border-t border-[#E5EAF1] space-y-2">
+                        {canManageLifecycle && cStudents.length > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            {Number(cls.grade_level) >= terminalGradeLevel ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLifecycleModal({
+                                    open: true,
+                                    initialTab: "GRADUATE",
+                                    students: cStudents,
+                                    sourceClass: cls,
+                                  });
+                                }}
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                <GraduationCap className="w-3.5 h-3.5" />
+                                Xét tốt nghiệp cuối cấp ({cStudents.length} HS)
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setLifecycleModal({
+                                    open: true,
+                                    initialTab: "PROMOTE",
+                                    students: cStudents,
+                                    sourceClass: cls,
+                                  });
+                                }}
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[#C8E0F8] bg-[#EDF5FD] hover:bg-[#1677D2] hover:text-white text-[#1677D2] text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                <TrendingUp className="w-3.5 h-3.5" />
+                                Xét lên Khối {Number(cls.grade_level) + 1} ({cStudents.length} HS)
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between text-xs font-bold text-[#1677D2]">
+                          <span>Mở không gian Lớp {cls.class_name}</span>
+                          <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
                       </div>
                     </div>
                   );
@@ -879,6 +961,8 @@ export function ClassManagementPanel({
               </div>
             )}
           </SectionCard>
+            </>
+          )}
         </>
       ) : (
         /* ==================== CHẾ ĐỘ 2: CHI TIẾT 1 LỚP HỌC (HỌC SINH + HỒ SƠ + TÀI SẢN LỚP) ==================== */
@@ -935,25 +1019,63 @@ export function ClassManagementPanel({
                   </div>
                 </div>
 
-                {(!isHomeroomScoped || classes.length > 1) && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="class-quick-switch" className="text-xs font-bold text-[#0369A1]">
-                      Chuyển lớp:
-                    </label>
-                    <select
-                      id="class-quick-switch"
-                      value={selectedClass.class_id}
-                      onChange={(e) => openClassDetail(e.target.value, detailTab)}
-                      className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-xs font-bold text-slate-900 cursor-pointer"
-                    >
-                      {classes.map((c) => (
-                        <option key={c.class_id} value={c.class_id}>
-                          Lớp {c.class_name} ({(studentsByClass.get(c.class_id) || []).length} HS)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManageLifecycle && allStudentsOfThisClass.length > 0 && (
+                    Number(selectedClass.grade_level) >= terminalGradeLevel ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLifecycleModal({
+                            open: true,
+                            initialTab: "GRADUATE",
+                            students: allStudentsOfThisClass,
+                            sourceClass: selectedClass,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <GraduationCap className="w-3.5 h-3.5" />
+                        Xét tốt nghiệp cả lớp ({allStudentsOfThisClass.length} HS)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLifecycleModal({
+                            open: true,
+                            initialTab: "PROMOTE",
+                            students: allStudentsOfThisClass,
+                            sourceClass: selectedClass,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <TrendingUp className="w-3.5 h-3.5" />
+                        Xét lên lớp Khối {Number(selectedClass.grade_level) + 1}
+                      </button>
+                    )
+                  )}
+
+                  {(!isHomeroomScoped || classes.length > 1) && (
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="class-quick-switch" className="text-xs font-bold text-[#16365C]">
+                        Đổi lớp xem:
+                      </label>
+                      <select
+                        id="class-quick-switch"
+                        value={selectedClass.class_id}
+                        onChange={(e) => openClassDetail(e.target.value, detailTab)}
+                        className="px-2.5 py-1.5 rounded-[10px] border border-[#E5EAF1] bg-white text-xs font-bold text-[#16365C] cursor-pointer"
+                      >
+                        {classes.map((c) => (
+                          <option key={c.class_id} value={c.class_id}>
+                            Lớp {c.class_name} ({(studentsByClass.get(c.class_id) || []).length} HS)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <SegmentedTabs<ClassDetailSubTab>
@@ -1104,14 +1226,33 @@ export function ClassManagementPanel({
                                   onClick={(e) => e.stopPropagation()}
                                   className="py-3 px-4 text-right whitespace-nowrap"
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingStudentId(st.student_id)}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#1B70C0] bg-[#2584DB] hover:bg-[#1B70C0] text-white text-xs font-bold cursor-pointer"
-                                  >
-                                    <Eye className="w-3.5 h-3.5" />
-                                    Xem thông tin HS
-                                  </button>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    {canManageLifecycle && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLifecycleModal({
+                                            open: true,
+                                            initialTab: "TRANSFER",
+                                            students: [st],
+                                            sourceClass: selectedClass,
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[#C8E0F8] bg-[#EDF5FD] hover:bg-[#1677D2] hover:text-white text-[#1677D2] text-xs font-bold transition-colors cursor-pointer"
+                                      >
+                                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                                        Chuyển / Lên lớp
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewingStudentId(st.student_id)}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] border border-[#1677D2] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      Xem thông tin HS
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -1834,6 +1975,19 @@ export function ClassManagementPanel({
           </div>
         );
       })()}
+
+      <StudentLifecycleModal
+        open={lifecycleModal.open}
+        onClose={() => setLifecycleModal((prev) => ({ ...prev, open: false }))}
+        initialTab={lifecycleModal.initialTab}
+        targetStudents={lifecycleModal.students}
+        sourceClass={lifecycleModal.sourceClass}
+        allClasses={rawClasses}
+        schoolLevel={sisData?.school?.school_level}
+        terminalGradeLevel={terminalGradeLevel}
+        onSuccess={onRefresh}
+        notify={notify}
+      />
     </div>
   );
 }

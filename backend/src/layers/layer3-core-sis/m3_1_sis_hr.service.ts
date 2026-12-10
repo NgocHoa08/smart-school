@@ -1,4 +1,4 @@
-import type { SqlClient } from "../../config/supabase.js";
+import { withSystemBypass, type SqlClient } from "../../config/supabase.js";
 import type { AuthTokenPayload } from "../layer2-identity-gateway/m2_1_2_idp_and_vneid.service.js";
 import { outboxAndExternalConnectorsService } from "../layer6-data-integration/m6_3_4_outbox_dlq_connectors.service.js";
 import { kmsCryptoService } from "../layer7-security-compliance/m7_1_kms_crypto.service.js";
@@ -8,6 +8,26 @@ import { wormAuditService } from "../layer7-security-compliance/m7_3_worm_audit.
  * Module M3.1 — Quản trị Hồ sơ Gốc & Học vụ (Core SIS & HR — SSoT)
  */
 export class CoreSisService {
+  private getTerminalGradeLevel(schoolLevel?: string | null): number {
+    switch (String(schoolLevel || "").toUpperCase()) {
+      case "PRIMARY":
+        return 5;
+      case "LOWER_SECONDARY":
+        return 9;
+      case "UPPER_SECONDARY":
+      case "MULTI_LEVEL":
+      default:
+        return 12;
+    }
+  }
+
+  private assertCanManageStudentLifecycle(actor: AuthTokenPayload, actionLabel: string) {
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error(
+        `RBAC_DENIED (M3.1): Chỉ Admin, Ban Giám hiệu, Giáo vụ hoặc GVCN lớp đó mới có quyền ${actionLabel}.`
+      );
+    }
+  }
   /**
    * ABAC Cô lập phạm vi Giáo viên chủ nhiệm:
    * - SCHOOL_ADMIN & PRINCIPAL (và BGH / Giáo vụ / Cán bộ tài sản theo nghiệp vụ): toàn quyền trên các lớp của trường.
@@ -259,7 +279,68 @@ export class CoreSisService {
              ORDER BY c.class_name ASC, ca.asset_category ASC, ca.asset_name ASC`
           );
 
-    const [school, years, classes, students, staff, assignments, timetable, classAssets] = await Promise.all([
+    const inactiveStudentsPromise = isLearnerOrParent
+      ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
+      : isHomeroomOnly && actor
+        ? tx.query(
+            `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender,
+                    s.current_class_id, s.lifecycle_status, s.graduation_year, s.graduation_rank,
+                    s.graduation_decision_no, s.graduated_at, s.last_class_name, s.last_grade_level,
+                    s.external_destination_school, s.lifecycle_note,
+                    s.father_full_name, s.father_phone, s.mother_full_name, s.mother_phone
+             FROM public.sis_students s
+             WHERE s.lifecycle_status <> 'ACTIVE'
+               AND s.last_class_name IN (
+                 SELECT c.class_name FROM public.sis_classes c WHERE c.homeroom_teacher_id = $1
+               )
+             ORDER BY COALESCE(s.graduated_at, s.created_at) DESC, s.full_name ASC`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT s.student_id, s.school_id, s.moet_student_code, s.full_name, s.date_of_birth, s.gender,
+                    s.current_class_id, s.lifecycle_status, s.graduation_year, s.graduation_rank,
+                    s.graduation_decision_no, s.graduated_at, s.last_class_name, s.last_grade_level,
+                    s.external_destination_school, s.lifecycle_note,
+                    s.father_full_name, s.father_phone, s.mother_full_name, s.mother_phone
+             FROM public.sis_students s
+             WHERE s.lifecycle_status <> 'ACTIVE'
+             ORDER BY COALESCE(s.graduated_at, s.created_at) DESC, s.full_name ASC`
+          );
+
+    const movementsPromise = isLearnerOrParent
+      ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
+      : isHomeroomOnly && actor
+        ? tx.query(
+            `SELECT m.*, COALESCE(m.performed_by_name, u.full_name) AS actor_name
+             FROM public.sis_student_movements m
+             LEFT JOIN public.iam_users u ON u.user_id = m.performed_by
+             WHERE m.performed_by = $1
+                OR m.from_class_id IN (SELECT c.class_id FROM public.sis_classes c WHERE c.homeroom_teacher_id = $1)
+                OR m.to_class_id IN (SELECT c.class_id FROM public.sis_classes c WHERE c.homeroom_teacher_id = $1)
+             ORDER BY m.created_at DESC
+             LIMIT 150`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT m.*, COALESCE(m.performed_by_name, u.full_name) AS actor_name
+             FROM public.sis_student_movements m
+             LEFT JOIN public.iam_users u ON u.user_id = m.performed_by
+             ORDER BY m.created_at DESC
+             LIMIT 200`
+          );
+
+    const [
+      school,
+      years,
+      classes,
+      students,
+      staff,
+      assignments,
+      timetable,
+      classAssets,
+      inactiveStudents,
+      studentMovements,
+    ] = await Promise.all([
       tx.query(`SELECT * FROM public.schools WHERE school_id = public.current_tenant_school_id()`),
       tx.query(`SELECT * FROM public.sis_academic_years ORDER BY year_name DESC`),
       classesPromise,
@@ -306,13 +387,19 @@ export class CoreSisService {
       assignmentsPromise,
       timetablePromise,
       classAssetsPromise,
+      inactiveStudentsPromise,
+      movementsPromise,
     ]);
 
+    const currentSchool = school.rows[0];
     return {
-      school: school.rows[0],
+      school: currentSchool,
+      terminalGradeLevel: this.getTerminalGradeLevel(currentSchool?.school_level),
       academicYears: years.rows,
       classes: classes.rows,
       students: students.rows,
+      inactiveStudents: inactiveStudents.rows,
+      studentMovements: studentMovements.rows,
       staff: staff.rows,
       teachingAssignments: assignments.rows,
       timetable: timetable.rows,
@@ -1582,6 +1669,996 @@ export class CoreSisService {
     });
 
     return { removedAssetItemId: assetItemId };
+  }
+
+  /**
+   * Danh sách các trường đang dùng hệ thống THS-SIMS kèm danh mục lớp (chỉ metadata cơ bản, không lộ PII)
+   * phục vụ nghiệp vụ Chuyển trường cùng hệ thống.
+   */
+  async listSystemSchoolsAndClasses(actor: AuthTokenPayload) {
+    this.assertCanManageStudentLifecycle(actor, "tra cứu trường đích chuyển học sinh");
+    return withSystemBypass(async (tx) => {
+      const [schoolsRes, classesRes] = await Promise.all([
+        tx.query<{
+          school_id: string;
+          moet_school_code: string;
+          school_name: string;
+          school_level: string;
+        }>(
+          `SELECT school_id, moet_school_code, school_name, school_level
+           FROM public.schools
+           ORDER BY school_name ASC`
+        ),
+        tx.query<{
+          class_id: string;
+          school_id: string;
+          class_name: string;
+          grade_level: number;
+          room_code: string | null;
+        }>(
+          `SELECT class_id, school_id, class_name, grade_level, room_code
+           FROM public.sis_classes
+           ORDER BY grade_level ASC, class_name ASC`
+        ),
+      ]);
+
+      const classesBySchool = new Map<string, any[]>();
+      for (const c of classesRes.rows) {
+        const arr = classesBySchool.get(c.school_id) || [];
+        arr.push(c);
+        classesBySchool.set(c.school_id, arr);
+      }
+
+      return {
+        currentSchoolId: actor.school_id,
+        schools: schoolsRes.rows.map((s) => ({
+          ...s,
+          isCurrentSchool: s.school_id === actor.school_id,
+          terminalGradeLevel: this.getTerminalGradeLevel(s.school_level),
+          classes: classesBySchool.get(s.school_id) || [],
+        })),
+      };
+    });
+  }
+
+  /**
+   * Helper: khởi tạo khung Sổ điểm môn học trống cho học sinh tại lớp mới (Zero Re-entry)
+   */
+  private async ensureScoreEntriesForClass(
+    tx: SqlClient,
+    schoolId: string,
+    classId: string,
+    studentId: string
+  ) {
+    const yearRes = await tx.query<{ academic_year_id: string }>(
+      `SELECT academic_year_id
+       FROM public.sis_academic_years
+       WHERE school_id = $1 AND is_current = true
+       LIMIT 1`,
+      [schoolId]
+    );
+    const yearId = yearRes.rows[0]?.academic_year_id;
+    if (!yearId) return;
+
+    const subjects = await tx.query<{ subject_code: string }>(
+      `SELECT DISTINCT subject_code
+       FROM public.sis_teaching_assignments
+       WHERE school_id = $1 AND class_id = $2 AND active = true`,
+      [schoolId, classId]
+    );
+    for (const sub of subjects.rows) {
+      await tx.query(
+        `INSERT INTO public.gb_score_entries (school_id, academic_year_id, semester, class_id, student_id, subject_code)
+         VALUES ($1, $2, 1, $3, $4, $5)
+         ON CONFLICT DO NOTHING`,
+        [schoolId, yearId, classId, studentId, sub.subject_code]
+      );
+    }
+  }
+
+  /**
+   * Nghiệp vụ 1: Chuyển lớp nội bộ / Chuyển trường cùng hệ thống THS-SIMS / Chuyển trường ngoài hệ thống (coi như nghỉ học)
+   */
+  async transferStudent(
+    actor: AuthTokenPayload,
+    studentId: string,
+    params: {
+      mode: "INTERNAL_CLASS" | "SYSTEM_SCHOOL" | "EXTERNAL_SCHOOL_DROPOUT";
+      targetClassId?: string;
+      targetSchoolId?: string;
+      externalSchoolName?: string;
+      decisionNo?: string;
+      effectiveDate?: string;
+      reason?: string;
+    }
+  ) {
+    this.assertCanManageStudentLifecycle(actor, "chuyển lớp / chuyển trường học sinh");
+    const mode = params.mode;
+    if (!["INTERNAL_CLASS", "SYSTEM_SCHOOL", "EXTERNAL_SCHOOL_DROPOUT"].includes(mode)) {
+      throw new Error("Hình thức chuyển học sinh không hợp lệ.");
+    }
+
+    const reason = (params.reason || "").trim() || null;
+    const decisionNo = (params.decisionNo || "").trim() || null;
+    const effectiveDate = (params.effectiveDate || "").trim() || new Date().toISOString().slice(0, 10);
+
+    return withSystemBypass(async (tx) => {
+      const stuRes = await tx.query(
+        `SELECT s.*, c.class_name AS current_class_name, c.grade_level AS current_grade_level,
+                c.homeroom_teacher_id AS current_homeroom_teacher_id,
+                sc.school_name AS current_school_name, sc.school_level AS current_school_level
+         FROM public.sis_students s
+         JOIN public.schools sc ON sc.school_id = s.school_id
+         LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+         WHERE s.student_id = $1 AND s.school_id = $2
+         LIMIT 1`,
+        [studentId, actor.school_id]
+      );
+      const stu = stuRes.rows[0];
+      if (!stu) {
+        throw new Error("Không tìm thấy hồ sơ học sinh thuộc trường hiện tại.");
+      }
+      if (stu.lifecycle_status !== "ACTIVE") {
+        throw new Error("Chỉ có thể thực hiện chuyển lớp / chuyển trường cho học sinh đang theo học (ACTIVE).");
+      }
+      if (actor.primary_role === "HOMEROOM_TEACHER" && stu.current_homeroom_teacher_id !== actor.sub) {
+        throw new Error(
+          `ABAC_DENIED (M3.1): Giáo viên chủ nhiệm chỉ được thao tác chuyển học sinh thuộc lớp mình chủ nhiệm (lớp ${stu.current_class_name || "hiện tại"}).`
+        );
+      }
+
+      const yearRes = await tx.query<{ year_name: string }>(
+        `SELECT year_name FROM public.sis_academic_years WHERE school_id = $1 AND is_current = true LIMIT 1`,
+        [actor.school_id]
+      );
+      const currentYearName = yearRes.rows[0]?.year_name || "2025-2026";
+
+      // === TRƯỜNG HỢP 1A: CHUYỂN LỚP NỘI BỘ TRONG CÙNG TRƯỜNG ===
+      if (mode === "INTERNAL_CLASS") {
+        const targetClassId = (params.targetClassId || "").trim();
+        if (!targetClassId) {
+          throw new Error("Vui lòng chọn lớp mới cần chuyển đến.");
+        }
+        if (targetClassId === stu.current_class_id) {
+          throw new Error("Lớp chuyển đến đang trùng với lớp hiện tại của học sinh.");
+        }
+
+        const targetClsRes = await tx.query<{
+          class_id: string;
+          school_id: string;
+          class_name: string;
+          grade_level: number;
+        }>(
+          `SELECT class_id, school_id, class_name, grade_level
+           FROM public.sis_classes
+           WHERE class_id = $1 AND school_id = $2
+           LIMIT 1`,
+          [targetClassId, actor.school_id]
+        );
+        const targetCls = targetClsRes.rows[0];
+        if (!targetCls) {
+          throw new Error("Không tìm thấy lớp chuyển đến trong trường hiện tại.");
+        }
+
+        await tx.query(
+          `UPDATE public.sis_students
+           SET current_class_id = $2,
+               last_class_name = $3,
+               last_grade_level = $4,
+               lifecycle_note = COALESCE($5, lifecycle_note)
+           WHERE student_id = $1`,
+          [studentId, targetCls.class_id, stu.current_class_name, stu.current_grade_level, reason]
+        );
+
+        await tx.query(
+          `UPDATE public.gb_score_entries
+           SET class_id = $2
+           WHERE school_id = $1 AND student_id = $3 AND lock_status = 'OPEN'`,
+          [actor.school_id, targetCls.class_id, studentId]
+        );
+        await this.ensureScoreEntriesForClass(tx, actor.school_id, targetCls.class_id, studentId);
+
+        const moveRes = await tx.query(
+          `INSERT INTO public.sis_student_movements
+            (school_id, student_id, student_name, moet_student_code, movement_type,
+             from_school_id, to_school_id, from_school_name, to_school_name,
+             from_class_id, to_class_id, from_class_name, to_class_name,
+             from_grade_level, to_grade_level, decision_no, academic_year_name,
+             reason, performed_by, performed_by_name, effective_date)
+           VALUES ($1, $2, $3, $4, 'TRANSFER_CLASS',
+                   $1, $1, $5, $5,
+                   $6, $7, $8, $9,
+                   $10, $11, $12, $13,
+                   $14, $15, $16, $17::date)
+           RETURNING *`,
+          [
+            actor.school_id,
+            studentId,
+            stu.full_name,
+            stu.moet_student_code,
+            stu.current_school_name,
+            stu.current_class_id,
+            targetCls.class_id,
+            stu.current_class_name,
+            targetCls.class_name,
+            stu.current_grade_level,
+            targetCls.grade_level,
+            decisionNo,
+            currentYearName,
+            reason || `Chuyển lớp nội bộ từ ${stu.current_class_name || "—"} sang ${targetCls.class_name}`,
+            actor.sub,
+            actor.full_name,
+            effectiveDate,
+          ]
+        );
+
+        await wormAuditService.append(tx, {
+          schoolId: actor.school_id,
+          actorUserId: actor.sub,
+          actorRole: actor.primary_role,
+          actionCode: "SIS_STUDENT_TRANSFERRED_CLASS",
+          targetEntity: "sis_students",
+          targetId: studentId,
+          beforeState: { classId: stu.current_class_id, className: stu.current_class_name },
+          afterState: { classId: targetCls.class_id, className: targetCls.class_name, decisionNo },
+          reason: reason || `Chuyển học sinh ${stu.full_name} sang lớp ${targetCls.class_name}`,
+        });
+
+        return {
+          mode,
+          studentId,
+          studentName: stu.full_name,
+          fromClassName: stu.current_class_name,
+          toClassName: targetCls.class_name,
+          movement: moveRes.rows[0],
+          message: `Đã chuyển học sinh ${stu.full_name} từ lớp ${stu.current_class_name || "—"} sang lớp ${targetCls.class_name}.`,
+        };
+      }
+
+      // === TRƯỜNG HỢP 1B: CHUYỂN TRƯỜNG TRONG CÙNG HỆ THỐNG THS-SIMS ===
+      if (mode === "SYSTEM_SCHOOL") {
+        const targetSchoolId = (params.targetSchoolId || "").trim();
+        const targetClassId = (params.targetClassId || "").trim();
+        if (!targetSchoolId || !targetClassId) {
+          throw new Error("Vui lòng chọn đầy đủ Trường đích trong hệ thống và Lớp chuyển đến.");
+        }
+        if (targetSchoolId === actor.school_id) {
+          throw new Error("Trường đích trùng với trường hiện tại — vui lòng chọn chế độ Chuyển lớp nội bộ.");
+        }
+
+        const targetRes = await tx.query<{
+          school_id: string;
+          school_name: string;
+          moet_school_code: string;
+          class_id: string;
+          class_name: string;
+          grade_level: number;
+        }>(
+          `SELECT sc.school_id, sc.school_name, sc.moet_school_code,
+                  c.class_id, c.class_name, c.grade_level
+           FROM public.schools sc
+           JOIN public.sis_classes c ON c.school_id = sc.school_id
+           WHERE sc.school_id = $1 AND c.class_id = $2
+           LIMIT 1`,
+          [targetSchoolId, targetClassId]
+        );
+        const target = targetRes.rows[0];
+        if (!target) {
+          throw new Error("Không tìm thấy trường đích hoặc lớp đích hợp lệ trong hệ thống THS-SIMS.");
+        }
+
+        // Chuyển hồ sơ học sinh sang trường & lớp mới trong cùng hệ thống
+        await tx.query(
+          `UPDATE public.sis_students
+           SET school_id = $2,
+               current_class_id = $3,
+               lifecycle_status = 'ACTIVE',
+               last_class_name = $4,
+               last_grade_level = $5,
+               external_destination_school = NULL,
+               lifecycle_note = $6
+           WHERE student_id = $1`,
+          [
+            studentId,
+            target.school_id,
+            target.class_id,
+            stu.current_class_name,
+            stu.current_grade_level,
+            reason || `Chuyển trường cùng hệ thống từ ${stu.current_school_name} (${stu.current_class_name || "—"})`,
+          ]
+        );
+
+        // Chuyển tài khoản học sinh (nếu có) sang trường mới để đăng nhập tiếp bình thường
+        if (stu.user_id) {
+          await tx.query(
+            `UPDATE public.iam_users
+             SET school_id = $2, status = 'ACTIVE'
+             WHERE user_id = $1`,
+            [stu.user_id, target.school_id]
+          );
+          await tx.query(
+            `UPDATE public.authz_role_bindings
+             SET school_id = $2
+             WHERE user_id = $1`,
+            [stu.user_id, target.school_id]
+          );
+        }
+
+        // Xử lý liên kết phụ huynh: nếu phụ huynh chỉ có 1 con duy nhất là học sinh này -> chuyển cùng sang trường mới;
+        // nếu phụ huynh còn con khác ở trường cũ -> ngắt liên kết ở trường cũ để tránh ảnh hưởng con còn lại.
+        const guardianLinksRes = await tx.query<{
+          link_id: string;
+          guardian_user_id: string;
+          other_children_count: number;
+        }>(
+          `SELECT gl.link_id, gl.guardian_user_id,
+                  (SELECT count(*)::int FROM public.sis_guardian_links gl2
+                   WHERE gl2.guardian_user_id = gl.guardian_user_id
+                     AND gl2.student_id <> $1
+                     AND gl2.active = true) AS other_children_count
+           FROM public.sis_guardian_links gl
+           WHERE gl.student_id = $1 AND gl.active = true`,
+          [studentId]
+        );
+
+        for (const gl of guardianLinksRes.rows) {
+          if (Number(gl.other_children_count) === 0) {
+            await tx.query(`UPDATE public.iam_users SET school_id = $2 WHERE user_id = $1`, [
+              gl.guardian_user_id,
+              target.school_id,
+            ]);
+            await tx.query(`UPDATE public.authz_role_bindings SET school_id = $2 WHERE user_id = $1`, [
+              gl.guardian_user_id,
+              target.school_id,
+            ]);
+            await tx.query(`UPDATE public.sis_guardian_links SET school_id = $2 WHERE link_id = $1`, [
+              gl.link_id,
+              target.school_id,
+            ]);
+          } else {
+            await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE link_id = $1`, [gl.link_id]);
+          }
+        }
+
+        // Khởi tạo khung sổ điểm lớp mới ở trường đích
+        await this.ensureScoreEntriesForClass(tx, target.school_id, target.class_id, studentId);
+
+        // Ghi nhận nhật ký biến động ở CẢ trường đi (OUT) và trường đến (IN)
+        const moveOutRes = await tx.query(
+          `INSERT INTO public.sis_student_movements
+            (school_id, student_id, student_name, moet_student_code, movement_type,
+             from_school_id, to_school_id, from_school_name, to_school_name,
+             from_class_id, to_class_id, from_class_name, to_class_name,
+             from_grade_level, to_grade_level, decision_no, academic_year_name,
+             reason, performed_by, performed_by_name, effective_date)
+           VALUES ($1, $2, $3, $4, 'TRANSFER_SCHOOL_OUT_SYSTEM',
+                   $1, $5, $6, $7,
+                   $8, $9, $10, $11,
+                   $12, $13, $14, $15,
+                   $16, $17, $18, $19::date)
+           RETURNING *`,
+          [
+            actor.school_id,
+            studentId,
+            stu.full_name,
+            stu.moet_student_code,
+            target.school_id,
+            stu.current_school_name,
+            target.school_name,
+            stu.current_class_id,
+            target.class_id,
+            stu.current_class_name,
+            target.class_name,
+            stu.current_grade_level,
+            target.grade_level,
+            decisionNo,
+            currentYearName,
+            reason || `Chuyển trực tiếp hồ sơ sang ${target.school_name} — Lớp ${target.class_name} (cùng hệ thống THS-SIMS)`,
+            actor.sub,
+            actor.full_name,
+            effectiveDate,
+          ]
+        );
+
+        await tx.query(
+          `INSERT INTO public.sis_student_movements
+            (school_id, student_id, student_name, moet_student_code, movement_type,
+             from_school_id, to_school_id, from_school_name, to_school_name,
+             from_class_id, to_class_id, from_class_name, to_class_name,
+             from_grade_level, to_grade_level, decision_no, academic_year_name,
+             reason, performed_by, performed_by_name, effective_date)
+           VALUES ($1, $2, $3, $4, 'TRANSFER_SCHOOL_IN_SYSTEM',
+                   $5, $1, $6, $7,
+                   $8, $9, $10, $11,
+                   $12, $13, $14, $15,
+                   $16, $17, $18, $19::date)`,
+          [
+            target.school_id,
+            studentId,
+            stu.full_name,
+            stu.moet_student_code,
+            actor.school_id,
+            stu.current_school_name,
+            target.school_name,
+            stu.current_class_id,
+            target.class_id,
+            stu.current_class_name,
+            target.class_name,
+            stu.current_grade_level,
+            target.grade_level,
+            decisionNo,
+            currentYearName,
+            reason || `Tiếp nhận chuyển trường cùng hệ thống từ ${stu.current_school_name} (${stu.current_class_name || "—"})`,
+            actor.sub,
+            actor.full_name,
+            effectiveDate,
+          ]
+        );
+
+        await outboxAndExternalConnectorsService.publishOutboxEvent(tx, {
+          schoolId: actor.school_id,
+          eventType: "StudentTransferredSystemSchoolEvent",
+          idempotencyKey: `IDEMP-XFER-SYS-${studentId}-${Date.now()}`,
+          partitionKey: studentId,
+          targetConnector: "MOET_CSDL",
+          payload: {
+            studentId,
+            moetCode: stu.moet_student_code,
+            fromSchoolId: actor.school_id,
+            toSchoolId: target.school_id,
+            toClassId: target.class_id,
+            decisionNo,
+          },
+        });
+
+        await wormAuditService.append(tx, {
+          schoolId: actor.school_id,
+          actorUserId: actor.sub,
+          actorRole: actor.primary_role,
+          actionCode: "SIS_STUDENT_TRANSFERRED_SYSTEM_SCHOOL",
+          targetEntity: "sis_students",
+          targetId: studentId,
+          beforeState: { schoolId: actor.school_id, className: stu.current_class_name },
+          afterState: { schoolId: target.school_id, schoolName: target.school_name, className: target.class_name },
+          reason: `Chuyển hồ sơ học sinh ${stu.full_name} sang ${target.school_name} — Lớp ${target.class_name} (cùng hệ thống)`,
+        });
+
+        return {
+          mode,
+          studentId,
+          studentName: stu.full_name,
+          targetSchoolId: target.school_id,
+          targetSchoolName: target.school_name,
+          targetClassName: target.class_name,
+          movement: moveOutRes.rows[0],
+          message: `Đã chuyển thẳng hồ sơ học sinh ${stu.full_name} sang ${target.school_name} (Lớp ${target.class_name}) trong cùng hệ thống THS-SIMS.`,
+        };
+      }
+
+      // === TRƯỜNG HỢP 1C: CHUYỂN SANG TRƯỜNG NGOÀI HỆ THỐNG -> COI NHƯ NGHỈ HỌC ===
+      const externalSchoolName = (params.externalSchoolName || "").trim() || "Trường ngoài hệ thống THS-SIMS";
+
+      await tx.query(
+        `UPDATE public.sis_students
+         SET lifecycle_status = 'DROPPED_OUT',
+             current_class_id = NULL,
+             last_class_name = $2,
+             last_grade_level = $3,
+             external_destination_school = $4,
+             lifecycle_note = $5
+         WHERE student_id = $1`,
+        [
+          studentId,
+          stu.current_class_name,
+          stu.current_grade_level,
+          externalSchoolName,
+          reason || `Chuyển sang trường ngoài hệ thống (${externalSchoolName}) — tính là nghỉ học tại trường`,
+        ]
+      );
+
+      await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [studentId]);
+      if (stu.user_id) {
+        await tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [stu.user_id]);
+      }
+
+      const moveExtRes = await tx.query(
+        `INSERT INTO public.sis_student_movements
+          (school_id, student_id, student_name, moet_student_code, movement_type,
+           from_school_id, from_school_name, from_class_id, from_class_name, from_grade_level,
+           external_school_name, decision_no, academic_year_name,
+           reason, performed_by, performed_by_name, effective_date)
+         VALUES ($1, $2, $3, $4, 'TRANSFER_SCHOOL_EXTERNAL_DROPOUT',
+                 $1, $5, $6, $7, $8,
+                 $9, $10, $11,
+                 $12, $13, $14, $15::date)
+         RETURNING *`,
+        [
+          actor.school_id,
+          studentId,
+          stu.full_name,
+          stu.moet_student_code,
+          stu.current_school_name,
+          stu.current_class_id,
+          stu.current_class_name,
+          stu.current_grade_level,
+          externalSchoolName,
+          decisionNo,
+          currentYearName,
+          reason || `Trường mới (${externalSchoolName}) không dùng hệ thống THS-SIMS -> cập nhật trạng thái Nghỉ học / Lưu trữ hồ sơ`,
+          actor.sub,
+          actor.full_name,
+          effectiveDate,
+        ]
+      );
+
+      await wormAuditService.append(tx, {
+        schoolId: actor.school_id,
+        actorUserId: actor.sub,
+        actorRole: actor.primary_role,
+        actionCode: "SIS_STUDENT_EXTERNAL_TRANSFER_DROPOUT",
+        targetEntity: "sis_students",
+        targetId: studentId,
+        beforeState: { lifecycleStatus: stu.lifecycle_status, className: stu.current_class_name },
+        afterState: { lifecycleStatus: "DROPPED_OUT", externalSchoolName, decisionNo },
+        reason: `Chuyển ra trường ngoài hệ thống (${externalSchoolName}) -> đánh dấu Nghỉ học, bảo toàn Học bạ số`,
+      });
+
+      return {
+        mode,
+        studentId,
+        studentName: stu.full_name,
+        externalSchoolName,
+        lifecycleStatus: "DROPPED_OUT",
+        movement: moveExtRes.rows[0],
+        message: `Đã cập nhật học sinh ${stu.full_name} sang trạng thái Nghỉ học (chuyển tới "${externalSchoolName}" ngoài hệ thống). Hồ sơ Học bạ vẫn được bảo toàn.`,
+      };
+    });
+  }
+
+  /**
+   * Nghiệp vụ 2: Lên lớp khi hoàn thành năm học (VD: học hết lớp 10 -> lên lớp 11)
+   * Hỗ trợ 1 học sinh hoặc hàng loạt nhiều học sinh / cả lớp; chọn lớp khối trên có sẵn hoặc tự động tạo lớp mới.
+   */
+  async promoteStudents(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      studentIds: string[];
+      targetClassId?: string;
+      autoCreateClassName?: string;
+      targetRoomCode?: string;
+      academicYearName?: string;
+      decisionNo?: string;
+      effectiveDate?: string;
+      reason?: string;
+    }
+  ) {
+    this.assertCanManageStudentLifecycle(actor, "xét lên lớp cho học sinh");
+    const studentIds = Array.from(new Set((params.studentIds || []).map((id) => String(id).trim()).filter(Boolean)));
+    if (studentIds.length === 0) {
+      throw new Error("Vui lòng chọn ít nhất 1 học sinh để xét lên lớp.");
+    }
+
+    const schoolRes = await tx.query<{ school_id: string; school_name: string; school_level: string }>(
+      `SELECT school_id, school_name, school_level FROM public.schools WHERE school_id = $1 LIMIT 1`,
+      [actor.school_id]
+    );
+    const school = schoolRes.rows[0];
+    const terminalGrade = this.getTerminalGradeLevel(school?.school_level);
+
+    const studentsRes = await tx.query(
+      `SELECT s.*, c.class_name AS current_class_name, c.grade_level AS current_grade_level,
+              c.homeroom_teacher_id AS current_homeroom_teacher_id, c.academic_year_id
+       FROM public.sis_students s
+       LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+       WHERE s.student_id = ANY($1::uuid[]) AND s.lifecycle_status = 'ACTIVE'`,
+      [studentIds]
+    );
+    if (studentsRes.rows.length === 0) {
+      throw new Error("Không tìm thấy học sinh đang theo học nào hợp lệ để lên lớp.");
+    }
+
+    for (const s of studentsRes.rows) {
+      if (actor.primary_role === "HOMEROOM_TEACHER" && s.current_homeroom_teacher_id !== actor.sub) {
+        throw new Error(
+          `ABAC_DENIED (M3.1): Giáo viên chủ nhiệm chỉ được xét lên lớp cho học sinh thuộc lớp mình chủ nhiệm.`
+        );
+      }
+      const grade = Number(s.current_grade_level || 0);
+      if (grade >= terminalGrade) {
+        throw new Error(
+          `Học sinh ${s.full_name} (Lớp ${s.current_class_name}) đang ở khối cuối cấp (Khối ${terminalGrade}). Vui lòng dùng chức năng "Xét tốt nghiệp cuối cấp" thay vì lên lớp!`
+        );
+      }
+    }
+
+    const sourceGrade = Number(studentsRes.rows[0].current_grade_level || 10);
+    const nextGrade = sourceGrade + 1;
+    let targetClass: { class_id: string; class_name: string; grade_level: number } | null = null;
+
+    if (params.targetClassId && params.targetClassId.trim()) {
+      const clsRes = await tx.query<{ class_id: string; class_name: string; grade_level: number }>(
+        `SELECT class_id, class_name, grade_level FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+        [params.targetClassId.trim()]
+      );
+      if (!clsRes.rows[0]) {
+        throw new Error("Không tìm thấy lớp khối trên được chọn.");
+      }
+      if (Number(clsRes.rows[0].grade_level) <= sourceGrade) {
+        throw new Error(
+          `Lớp đích ${clsRes.rows[0].class_name} (Khối ${clsRes.rows[0].grade_level}) phải ở khối cao hơn khối hiện tại (Khối ${sourceGrade}).`
+        );
+      }
+      targetClass = clsRes.rows[0];
+    } else if (params.autoCreateClassName && params.autoCreateClassName.trim()) {
+      const newClassName = params.autoCreateClassName.trim();
+      const existingByName = await tx.query<{ class_id: string; class_name: string; grade_level: number }>(
+        `SELECT class_id, class_name, grade_level
+         FROM public.sis_classes
+         WHERE lower(class_name) = lower($1)
+         LIMIT 1`,
+        [newClassName]
+      );
+      if (existingByName.rows[0]) {
+        targetClass = existingByName.rows[0];
+      } else {
+        const yrRes = await tx.query<{ academic_year_id: string }>(
+          `SELECT academic_year_id FROM public.sis_academic_years WHERE is_current = true LIMIT 1`
+        );
+        const academicYearId = yrRes.rows[0]?.academic_year_id || studentsRes.rows[0].academic_year_id;
+        const createdCls = await tx.query<{ class_id: string; class_name: string; grade_level: number }>(
+          `INSERT INTO public.sis_classes (school_id, academic_year_id, class_name, grade_level, room_code)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING class_id, class_name, grade_level`,
+          [
+            actor.school_id,
+            academicYearId,
+            newClassName,
+            nextGrade,
+            (params.targetRoomCode || "").trim() || `P.${nextGrade}01`,
+          ]
+        );
+        targetClass = createdCls.rows[0];
+      }
+    } else {
+      throw new Error("Vui lòng chọn lớp khối trên có sẵn hoặc nhập tên lớp mới cần tạo để lên lớp.");
+    }
+
+    const decisionNo = (params.decisionNo || "").trim() || null;
+    const effectiveDate = (params.effectiveDate || "").trim() || new Date().toISOString().slice(0, 10);
+    const academicYearName = (params.academicYearName || "").trim() || "2026-2027";
+    const reason = (params.reason || "").trim() || `Hoàn thành Khối ${sourceGrade} — Xét lên Lớp ${targetClass.class_name} (Khối ${targetClass.grade_level})`;
+
+    for (const s of studentsRes.rows) {
+      await tx.query(
+        `UPDATE public.sis_students
+         SET current_class_id = $2,
+             last_class_name = $3,
+             last_grade_level = $4,
+             lifecycle_note = $5
+         WHERE student_id = $1`,
+        [s.student_id, targetClass.class_id, s.current_class_name, s.current_grade_level, reason]
+      );
+
+      await this.ensureScoreEntriesForClass(tx, actor.school_id, targetClass.class_id, s.student_id);
+
+      await tx.query(
+        `INSERT INTO public.sis_student_movements
+          (school_id, student_id, student_name, moet_student_code, movement_type,
+           from_school_id, to_school_id, from_school_name, to_school_name,
+           from_class_id, to_class_id, from_class_name, to_class_name,
+           from_grade_level, to_grade_level, decision_no, academic_year_name,
+           reason, performed_by, performed_by_name, effective_date)
+         VALUES ($1, $2, $3, $4, 'PROMOTE_GRADE',
+                 $1, $1, $5, $5,
+                 $6, $7, $8, $9,
+                 $10, $11, $12, $13,
+                 $14, $15, $16, $17::date)`,
+        [
+          actor.school_id,
+          s.student_id,
+          s.full_name,
+          s.moet_student_code,
+          school?.school_name || null,
+          s.current_class_id,
+          targetClass.class_id,
+          s.current_class_name,
+          targetClass.class_name,
+          s.current_grade_level,
+          targetClass.grade_level,
+          decisionNo,
+          academicYearName,
+          reason,
+          actor.sub,
+          actor.full_name,
+          effectiveDate,
+        ]
+      );
+    }
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENTS_PROMOTED_GRADE",
+      targetEntity: "sis_classes",
+      targetId: targetClass.class_id,
+      afterState: {
+        promotedCount: studentsRes.rows.length,
+        fromGrade: sourceGrade,
+        toClassName: targetClass.class_name,
+        toGrade: targetClass.grade_level,
+        academicYearName,
+        decisionNo,
+      },
+      reason,
+    });
+
+    return {
+      promotedCount: studentsRes.rows.length,
+      targetClass,
+      academicYearName,
+      message: `Đã xét lên lớp thành công cho ${studentsRes.rows.length} học sinh sang Lớp ${targetClass.class_name} (Khối ${targetClass.grade_level} · năm học ${academicYearName}).`,
+    };
+  }
+
+  /**
+   * Nghiệp vụ 3: Xét tốt nghiệp cho học sinh cuối cấp (Khối 5 Tiểu học / Khối 9 THCS / Khối 12 THPT)
+   * Hỗ trợ 1 học sinh hoặc hàng loạt cả lớp cuối cấp; lưu Sổ Cựu học sinh & bảo toàn 100% Học bạ số.
+   */
+  async graduateStudents(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    params: {
+      studentIds: string[];
+      graduationYear?: string;
+      graduationRank?: string;
+      decisionNo?: string;
+      effectiveDate?: string;
+      note?: string;
+      allowNonTerminalOverride?: boolean;
+    }
+  ) {
+    this.assertCanManageStudentLifecycle(actor, "xét tốt nghiệp cuối cấp");
+    const studentIds = Array.from(new Set((params.studentIds || []).map((id) => String(id).trim()).filter(Boolean)));
+    if (studentIds.length === 0) {
+      throw new Error("Vui lòng chọn ít nhất 1 học sinh cuối cấp để xét tốt nghiệp.");
+    }
+
+    const schoolRes = await tx.query<{ school_id: string; school_name: string; school_level: string }>(
+      `SELECT school_id, school_name, school_level FROM public.schools WHERE school_id = $1 LIMIT 1`,
+      [actor.school_id]
+    );
+    const school = schoolRes.rows[0];
+    const terminalGrade = this.getTerminalGradeLevel(school?.school_level);
+
+    const studentsRes = await tx.query(
+      `SELECT s.*, c.class_name AS current_class_name, c.grade_level AS current_grade_level,
+              c.homeroom_teacher_id AS current_homeroom_teacher_id
+       FROM public.sis_students s
+       LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+       WHERE s.student_id = ANY($1::uuid[]) AND s.lifecycle_status = 'ACTIVE'`,
+      [studentIds]
+    );
+    if (studentsRes.rows.length === 0) {
+      throw new Error("Không tìm thấy học sinh đang theo học nào hợp lệ để xét tốt nghiệp.");
+    }
+
+    const canOverride =
+      Boolean(params.allowNonTerminalOverride) && ["SCHOOL_ADMIN", "PRINCIPAL"].includes(actor.primary_role);
+
+    for (const s of studentsRes.rows) {
+      if (actor.primary_role === "HOMEROOM_TEACHER" && s.current_homeroom_teacher_id !== actor.sub) {
+        throw new Error(
+          `ABAC_DENIED (M3.1): Giáo viên chủ nhiệm chỉ được xét tốt nghiệp cho học sinh thuộc lớp mình chủ nhiệm.`
+        );
+      }
+      const grade = Number(s.current_grade_level || 0);
+      if (grade < terminalGrade && !canOverride) {
+        throw new Error(
+          `Học sinh ${s.full_name} (Lớp ${s.current_class_name} · Khối ${grade}) chưa phải khối cuối cấp (Khối ${terminalGrade}). Vui lòng dùng chức năng "Lên lớp năm học mới"!`
+        );
+      }
+    }
+
+    const graduationYear = (params.graduationYear || "").trim() || "2025-2026";
+    const validRanks = ["EXCELLENT", "GOOD", "FAIR", "AVERAGE", "PASS"];
+    const graduationRank = validRanks.includes(String(params.graduationRank || "").toUpperCase())
+      ? String(params.graduationRank).toUpperCase()
+      : "GOOD";
+    const decisionNo = (params.decisionNo || "").trim() || `QĐ-TN/${graduationYear.slice(0, 4)}`;
+    const effectiveDate = (params.effectiveDate || "").trim() || new Date().toISOString().slice(0, 10);
+    const note =
+      (params.note || "").trim() ||
+      `Công nhận tốt nghiệp cuối cấp (Khối ${terminalGrade}) niên khóa ${graduationYear}`;
+
+    for (const s of studentsRes.rows) {
+      await tx.query(
+        `UPDATE public.sis_students
+         SET lifecycle_status = 'GRADUATED',
+             current_class_id = NULL,
+             graduation_year = $2,
+             graduation_rank = $3,
+             graduation_decision_no = $4,
+             graduated_at = now(),
+             last_class_name = $5,
+             last_grade_level = $6,
+             lifecycle_note = $7
+         WHERE student_id = $1`,
+        [
+          s.student_id,
+          graduationYear,
+          graduationRank,
+          decisionNo,
+          s.current_class_name,
+          s.current_grade_level,
+          note,
+        ]
+      );
+
+      await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [s.student_id]);
+      if (s.user_id) {
+        await tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [s.user_id]);
+      }
+
+      await tx.query(
+        `INSERT INTO public.sis_student_movements
+          (school_id, student_id, student_name, moet_student_code, movement_type,
+           from_school_id, from_school_name, from_class_id, from_class_name, from_grade_level,
+           decision_no, graduation_rank, academic_year_name,
+           reason, performed_by, performed_by_name, effective_date)
+         VALUES ($1, $2, $3, $4, 'GRADUATE',
+                 $1, $5, $6, $7, $8,
+                 $9, $10, $11,
+                 $12, $13, $14, $15::date)`,
+        [
+          actor.school_id,
+          s.student_id,
+          s.full_name,
+          s.moet_student_code,
+          school?.school_name || null,
+          s.current_class_id,
+          s.current_class_name,
+          s.current_grade_level,
+          decisionNo,
+          graduationRank,
+          graduationYear,
+          note,
+          actor.sub,
+          actor.full_name,
+          effectiveDate,
+        ]
+      );
+    }
+
+    await outboxAndExternalConnectorsService.publishOutboxEvent(tx, {
+      schoolId: actor.school_id,
+      eventType: "StudentsGraduatedEvent",
+      idempotencyKey: `IDEMP-GRAD-${actor.school_id}-${Date.now()}`,
+      partitionKey: actor.school_id,
+      targetConnector: "MOET_CSDL",
+      payload: {
+        graduatedCount: studentsRes.rows.length,
+        graduationYear,
+        graduationRank,
+        decisionNo,
+        studentIds: studentsRes.rows.map((s) => s.student_id),
+      },
+    });
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENTS_GRADUATED",
+      targetEntity: "sis_students",
+      targetId: studentsRes.rows[0].student_id,
+      afterState: {
+        graduatedCount: studentsRes.rows.length,
+        graduationYear,
+        graduationRank,
+        decisionNo,
+      },
+      reason: note,
+    });
+
+    return {
+      graduatedCount: studentsRes.rows.length,
+      graduationYear,
+      graduationRank,
+      decisionNo,
+      message: `Đã công nhận tốt nghiệp cuối cấp cho ${studentsRes.rows.length} học sinh (Năm ${graduationYear} · QĐ ${decisionNo}) và chuyển vào Sổ Cựu học sinh.`,
+    };
+  }
+
+  /**
+   * Khôi phục học sinh đã nghỉ học / chuyển ra ngoài / tốt nghiệp quay lại lớp học (dành cho Admin / Hiệu trưởng / Giáo vụ)
+   */
+  async restoreStudent(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    studentId: string,
+    params: { targetClassId: string; reason?: string }
+  ) {
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED (M3.1): Chỉ Admin, Ban Giám hiệu hoặc Giáo vụ mới có quyền khôi phục học sinh quay lại học.");
+    }
+    const targetClassId = (params.targetClassId || "").trim();
+    if (!targetClassId) {
+      throw new Error("Vui lòng chọn lớp tiếp nhận lại học sinh.");
+    }
+
+    const [stuRes, clsRes, schoolRes] = await Promise.all([
+      tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]),
+      tx.query(`SELECT class_id, class_name, grade_level FROM public.sis_classes WHERE class_id = $1 LIMIT 1`, [
+        targetClassId,
+      ]),
+      tx.query<{ school_name: string }>(`SELECT school_name FROM public.schools WHERE school_id = $1 LIMIT 1`, [
+        actor.school_id,
+      ]),
+    ]);
+    const stu = stuRes.rows[0];
+    const cls = clsRes.rows[0];
+    if (!stu) throw new Error("Không tìm thấy hồ sơ học sinh cần khôi phục.");
+    if (!cls) throw new Error("Không tìm thấy lớp tiếp nhận.");
+
+    const reason = (params.reason || "").trim() || `Khôi phục hồ sơ học sinh quay lại học tại Lớp ${cls.class_name}`;
+
+    await tx.query(
+      `UPDATE public.sis_students
+       SET lifecycle_status = 'ACTIVE',
+           current_class_id = $2,
+           external_destination_school = NULL,
+           lifecycle_note = $3
+       WHERE student_id = $1`,
+      [studentId, cls.class_id, reason]
+    );
+    if (stu.user_id) {
+      await tx.query(`UPDATE public.iam_users SET status = 'ACTIVE' WHERE user_id = $1`, [stu.user_id]);
+    }
+    await tx.query(`UPDATE public.sis_guardian_links SET active = true WHERE student_id = $1`, [studentId]);
+    await this.ensureScoreEntriesForClass(tx, actor.school_id, cls.class_id, studentId);
+
+    await tx.query(
+      `INSERT INTO public.sis_student_movements
+        (school_id, student_id, student_name, moet_student_code, movement_type,
+         to_school_id, to_school_name, to_class_id, to_class_name, to_grade_level,
+         reason, performed_by, performed_by_name, effective_date)
+       VALUES ($1, $2, $3, $4, 'RESTORE_ACTIVE',
+               $1, $5, $6, $7, $8,
+               $9, $10, $11, CURRENT_DATE)`,
+      [
+        actor.school_id,
+        studentId,
+        stu.full_name,
+        stu.moet_student_code,
+        schoolRes.rows[0]?.school_name || null,
+        cls.class_id,
+        cls.class_name,
+        cls.grade_level,
+        reason,
+        actor.sub,
+        actor.full_name,
+      ]
+    );
+
+    await wormAuditService.append(tx, {
+      schoolId: actor.school_id,
+      actorUserId: actor.sub,
+      actorRole: actor.primary_role,
+      actionCode: "SIS_STUDENT_RESTORED_ACTIVE",
+      targetEntity: "sis_students",
+      targetId: studentId,
+      beforeState: { lifecycleStatus: stu.lifecycle_status },
+      afterState: { lifecycleStatus: "ACTIVE", className: cls.class_name },
+      reason,
+    });
+
+    return {
+      studentId,
+      className: cls.class_name,
+      message: `Đã khôi phục học sinh ${stu.full_name} quay lại theo học tại Lớp ${cls.class_name}.`,
+    };
   }
 }
 

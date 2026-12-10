@@ -469,6 +469,61 @@ apiRouter.delete(
   )
 );
 
+// === BIẾN ĐỘNG HỌC SINH: CHUYỂN LỚP · CHUYỂN TRƯỜNG (CÙNG/NGOÀI HỆ THỐNG) · LÊN LỚP · TỐT NGHIỆP ===
+apiRouter.get(
+  "/sis/system-schools-classes",
+  handle(async (req) => {
+    if (!req.auth) throw new Error("UNAUTHORIZED");
+    return coreSisService.listSystemSchoolsAndClasses(req.auth);
+  })
+);
+
+apiRouter.post(
+  "/sis/students/:id/transfer",
+  handle(async (req) => {
+    if (!req.auth) throw new Error("UNAUTHORIZED");
+    const out = await coreSisService.transferStudent(req.auth, String(req.params.id), req.body || {});
+    invalidateSchoolReadCache();
+    invalidateBootstrapCache();
+    return out;
+  })
+);
+
+apiRouter.post(
+  "/sis/students/promote",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.promoteStudents(tx, actor, req.body || {});
+      invalidateSchoolReadCache(actor.school_id);
+      return out;
+    })
+  )
+);
+
+apiRouter.post(
+  "/sis/students/graduate",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.graduateStudents(tx, actor, req.body || {});
+      invalidateSchoolReadCache(actor.school_id);
+      invalidateBootstrapCache();
+      return out;
+    })
+  )
+);
+
+apiRouter.post(
+  "/sis/students/:id/restore",
+  handle(async (req) =>
+    runInRequestTenant(req, async (tx, actor) => {
+      const out = await coreSisService.restoreStudent(tx, actor, String(req.params.id), req.body || {});
+      invalidateSchoolReadCache(actor.school_id);
+      invalidateBootstrapCache();
+      return out;
+    })
+  )
+);
+
 apiRouter.post(
   "/sis/staff",
   handle(async (req) =>

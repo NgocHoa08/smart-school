@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   Bot,
   Building2,
+  Calendar,
   DoorOpen,
   GraduationCap,
   HeartHandshake,
@@ -19,6 +20,7 @@ import {
   PanelLeftOpen,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   UserCheck,
   UserCog,
   Wifi,
@@ -814,9 +816,18 @@ function AuthenticatedWorkspaceShell() {
   const isSimsModern = settings.stylePreset === "SIMS_MODERN";
   const sidebarTone = resolveSidebarTone(profile?.primary_role);
   const isNavySidebar = isSimsModern && sidebarTone === "NAVY_DARK";
-  const isLightSimsSidebar = isSimsModern && sidebarTone === "CLEAN_LIGHT";
   const isStudentOrParentRole = profile?.primary_role === "STUDENT" || profile?.primary_role === "PARENT";
   const isCompact = settings.density === "COMPACT";
+
+  const todayFormattedVi = useMemo(() => {
+    const now = new Date();
+    const weekdayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    const wd = weekdayNames[now.getDay()];
+    const dd = String(now.getDate()).padStart(2, "0");
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy = now.getFullYear();
+    return `${wd}, ${dd}/${mm}/${yyyy}`;
+  }, []);
 
   const avatarInitials = useMemo(() => {
     const parts = String(profile?.full_name || "TH")
@@ -1271,7 +1282,7 @@ function AuthenticatedWorkspaceShell() {
   );
 
   return (
-    <div className={`min-h-screen flex ${isSimsModern ? "bg-[#F4F7FC]" : "bg-[#F4F9FF]"}`}>
+    <div className={`min-h-screen flex ${isSimsModern ? "bg-[#F6F9FF]" : "bg-[#F4F9FF]"}`}>
       <aside className="hidden lg:block shrink-0 sticky top-0 h-screen">{sidebarContent}</aside>
 
       {mobileMenuOpen && (
@@ -1598,6 +1609,40 @@ function AuthenticatedWorkspaceShell() {
         )}
 
         <main className={`max-w-7xl w-full mx-auto px-4 sm:px-6 ${isCompact ? "py-4" : "py-6"} flex-1`}>
+          {/* Thanh Chào người dùng chuẩn giao diện sáng SIMS hiển thị xuyên suốt */}
+          {profile && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                  Xin chào, {profile.full_name}!
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  {profile.primary_role === "STUDENT"
+                    ? `Chúc bạn có một năm học thật tốt tại ${profile.school_name || "nhà trường"}!`
+                    : profile.primary_role === "PARENT"
+                      ? `Đồng hành cùng hành trình học tập của con em tại ${profile.school_name || "nhà trường"}`
+                      : profile.primary_role === "HOMEROOM_TEACHER" && sisData?.classes?.[0]
+                        ? `Chào mừng bạn đến với hệ thống quản lý trường học · Lớp chủ nhiệm ${sisData.classes[0].class_name}`
+                        : `Chào mừng bạn đến với hệ thống quản lý trường học · ${profile.school_name || ""}`}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-700 shadow-2xs">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  {todayFormattedVi}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCustomizerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: palette.primary }} />
+                  <span className="hidden sm:inline">Tùy biến giao diện</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div key={`${location.pathname}:${profile?.sub || ""}`} className="ths-page-enter">
             <Routes>
             <Route index element={<Navigate to="/overview" replace />} />

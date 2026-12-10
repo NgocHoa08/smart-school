@@ -68,11 +68,11 @@ export const ACCENT_PALETTES: Record<AccentThemeKey, AccentPalette> = {
   },
 };
 
-const STORAGE_KEY = "ths_ui_theme_v2";
+const STORAGE_KEY = "ths_ui_theme_v3";
 
 const DEFAULT_SETTINGS: UiThemeSettings = {
   stylePreset: "SIMS_MODERN",
-  sidebarMode: "AUTO_BY_ROLE",
+  sidebarMode: "CLEAN_LIGHT",
   accent: "ROYAL_BLUE",
   density: "COMFORTABLE",
   showQuickActionBar: true,
@@ -98,9 +98,9 @@ function loadStoredSettings(): UiThemeSettings {
     return {
       stylePreset: parsed?.stylePreset === "CLASSIC_COLORFUL" ? "CLASSIC_COLORFUL" : "SIMS_MODERN",
       sidebarMode:
-        parsed?.sidebarMode === "NAVY_DARK" || parsed?.sidebarMode === "CLEAN_LIGHT"
+        parsed?.sidebarMode === "NAVY_DARK" || parsed?.sidebarMode === "AUTO_BY_ROLE"
           ? parsed.sidebarMode
-          : "AUTO_BY_ROLE",
+          : "CLEAN_LIGHT",
       accent: parsed?.accent && parsed.accent in ACCENT_PALETTES ? parsed.accent : "ROYAL_BLUE",
       density: parsed?.density === "COMPACT" ? "COMPACT" : "COMFORTABLE",
       showQuickActionBar: parsed?.showQuickActionBar !== false,
@@ -128,7 +128,7 @@ export function UiThemeProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty("--brand-primary-hover", palette.hover);
     root.style.setProperty("--brand-primary-text", palette.text);
     root.style.setProperty("--brand-primary-soft", palette.soft);
-    root.style.setProperty("--bg-paper", settings.stylePreset === "SIMS_MODERN" ? "#F4F7FC" : "#F4F9FF");
+    root.style.setProperty("--bg-paper", settings.stylePreset === "SIMS_MODERN" ? "#F6F9FF" : "#F4F9FF");
   }, [settings, palette]);
 
   const updateSettings = useCallback((patch: Partial<UiThemeSettings>) => {

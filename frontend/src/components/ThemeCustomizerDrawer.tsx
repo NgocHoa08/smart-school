@@ -50,8 +50,8 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
                 [
                   {
                     id: "SIMS_MODERN" as UiStylePreset,
-                    title: "SIMS Hiện đại (Mới)",
-                    desc: "Sidebar Navy đậm cho Quản trị/GV, Trắng sáng cho HS/PH, thẻ pastel & biểu đồ trực quan.",
+                    title: "SIMS Sáng hiện đại (Mặc định)",
+                    desc: "Giao diện sáng tinh gọn, lời chào tên người dùng, thẻ pastel & biểu đồ trực quan.",
                   },
                   {
                     id: "CLASSIC_COLORFUL" as UiStylePreset,
@@ -97,9 +97,9 @@ export function ThemeCustomizerDrawer({ open, onClose }: { open: boolean; onClos
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
+                  { id: "CLEAN_LIGHT" as SidebarThemeMode, label: "Trắng sáng", icon: Sun },
                   { id: "AUTO_BY_ROLE" as SidebarThemeMode, label: "Theo vai trò", icon: LayoutGrid },
                   { id: "NAVY_DARK" as SidebarThemeMode, label: "Navy đậm", icon: Moon },
-                  { id: "CLEAN_LIGHT" as SidebarThemeMode, label: "Trắng sáng", icon: Sun },
                 ] as const
               ).map((opt) => {
                 const Icon = opt.icon;

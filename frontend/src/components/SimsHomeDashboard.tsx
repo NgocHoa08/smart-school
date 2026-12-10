@@ -13,8 +13,6 @@ import {
   GraduationCap,
   Info,
   Megaphone,
-  Palette,
-  SlidersHorizontal,
   Sparkles,
   Tv,
   Users,
@@ -46,20 +44,6 @@ const DAY_LABELS: Record<number, string> = {
 };
 
 const DONUT_COLORS = ["#2563EB", "#10B981", "#F59E0B", "#7C3AED", "#EC4899", "#0891B2"];
-
-function formatVietnameseToday(): string {
-  try {
-    const now = new Date();
-    const weekdayNames = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
-    const wd = weekdayNames[now.getDay()];
-    const dd = String(now.getDate()).padStart(2, "0");
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const yyyy = now.getFullYear();
-    return `${wd}, ${dd}/${mm}/${yyyy}`;
-  } catch {
-    return "Hôm nay";
-  }
-}
 
 function getInitials(fullName?: string | null): string {
   const parts = String(fullName || "TH")
@@ -128,7 +112,7 @@ export function SimsHomeDashboard({
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
   const [timetableDayFilter, setTimetableDayFilter] = useState<string>("ALL");
 
-  const todayText = useMemo(() => formatVietnameseToday(), []);
+  void onOpenCustomizer;
 
   // ==================== DỮ LIỆU CHUNG TỪ SUPABASE ====================
   const classes: any[] = sisData?.classes || [];
@@ -374,34 +358,6 @@ export function SimsHomeDashboard({
 
     return (
       <div className="space-y-6 ths-page-enter">
-        {/* Greeting Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Xin chào, {profile?.full_name || "Học sinh"}!
-            </h1>
-            <p className="text-sm text-slate-500 mt-0.5">
-              {role === "PARENT"
-                ? `Đồng hành cùng hành trình học tập tại ${profile?.school_name || "nhà trường"}`
-                : "Chúc bạn có một năm học thật tốt!"}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-700 shadow-2xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              {todayText}
-            </span>
-            <button
-              type="button"
-              onClick={onOpenCustomizer}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              <Palette className="w-3.5 h-3.5" style={{ color: palette.primary }} />
-              <span className="hidden sm:inline">Tùy biến giao diện</span>
-            </button>
-          </div>
-        </div>
-
         {/* Row 1: Profile Card + 4 Pastel Portal Action Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {/* Student Profile Card */}
@@ -707,35 +663,6 @@ export function SimsHomeDashboard({
 
   return (
     <div className="space-y-6 ths-page-enter">
-      {/* Greeting Hero Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Xin chào, {profile?.full_name || "Quản trị viên"}!
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {isHomeroomTeacher && classes[0]
-              ? `Không gian quản lý riêng Lớp ${classes[0].class_name} · ${profile?.school_name || ""}`
-              : `Chào mừng bạn đến với hệ thống quản lý trường học · ${profile?.school_name || ""}`}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-700 shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            {todayText}
-          </span>
-          <button
-            type="button"
-            onClick={onOpenCustomizer}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: palette.primary }} />
-            Tùy biến giao diện
-          </button>
-        </div>
-      </div>
-
       {/* 4 Pastel Metric Cards (Chuẩn layout SIMS School Management) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <button

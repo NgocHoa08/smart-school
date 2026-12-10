@@ -13,6 +13,7 @@ const EXAM_AUTHOR_ROLES = [
 ];
 
 const ATTENDANCE_STAFF_ROLES = [
+  "SCHOOL_ADMIN",
   "HOMEROOM_TEACHER",
   "SUBJECT_TEACHER",
   "HEAD_OF_DEPT",
@@ -78,6 +79,7 @@ export class ExamAndSmartClassroomService {
 
   async getExamsAndClassroomState(tx: SqlClient, actor?: AuthTokenPayload) {
     const isStudent = actor?.primary_role === "STUDENT";
+    const isHomeroomTeacher = actor?.primary_role === "HOMEROOM_TEACHER";
 
     const attemptsQuery = isStudent
       ? tx.query(
@@ -89,13 +91,28 @@ export class ExamAndSmartClassroomService {
            ORDER BY a.last_autosaved_at DESC`,
           [actor.sub]
         )
-      : tx.query(
-          `SELECT a.*, s.full_name AS student_name, e.title AS exam_title
-           FROM public.exam_attempts a
-           JOIN public.sis_students s ON s.student_id = a.student_id
-           JOIN public.exam_sessions e ON e.exam_id = a.exam_id
-           ORDER BY a.last_autosaved_at DESC`
-        );
+      : isHomeroomTeacher && actor
+        ? tx.query(
+            `SELECT a.*, s.full_name AS student_name, e.title AS exam_title
+             FROM public.exam_attempts a
+             JOIN public.sis_students s ON s.student_id = a.student_id
+             JOIN public.exam_sessions e ON e.exam_id = a.exam_id
+             JOIN public.sis_classes c ON c.class_id = e.class_id
+             WHERE c.homeroom_teacher_id = $1
+                OR EXISTS (
+                  SELECT 1 FROM public.sis_teaching_assignments ta
+                  WHERE ta.class_id = e.class_id AND ta.subject_code = e.subject_code AND ta.teacher_id = $1 AND ta.active = true
+                )
+             ORDER BY a.last_autosaved_at DESC`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT a.*, s.full_name AS student_name, e.title AS exam_title
+             FROM public.exam_attempts a
+             JOIN public.sis_students s ON s.student_id = a.student_id
+             JOIN public.exam_sessions e ON e.exam_id = a.exam_id
+             ORDER BY a.last_autosaved_at DESC`
+          );
 
     const todayVn = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
@@ -113,17 +130,31 @@ export class ExamAndSmartClassroomService {
            ORDER BY ar.recorded_at DESC LIMIT 100`,
           [actor.sub]
         )
-      : tx.query(
-          `SELECT ar.*,
-                  to_char(ar.session_date, 'YYYY-MM-DD') AS session_date_key,
-                  s.full_name AS student_name,
-                  s.moet_student_code,
-                  c.class_name
-           FROM public.sc_attendance_records ar
-           JOIN public.sis_students s ON s.student_id = ar.student_id
-           JOIN public.sis_classes c ON c.class_id = ar.class_id
-           ORDER BY ar.recorded_at DESC LIMIT 100`
-        );
+      : isHomeroomTeacher && actor
+        ? tx.query(
+            `SELECT ar.*,
+                    to_char(ar.session_date, 'YYYY-MM-DD') AS session_date_key,
+                    s.full_name AS student_name,
+                    s.moet_student_code,
+                    c.class_name
+             FROM public.sc_attendance_records ar
+             JOIN public.sis_students s ON s.student_id = ar.student_id
+             JOIN public.sis_classes c ON c.class_id = ar.class_id
+             WHERE c.homeroom_teacher_id = $1
+             ORDER BY ar.recorded_at DESC LIMIT 100`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT ar.*,
+                    to_char(ar.session_date, 'YYYY-MM-DD') AS session_date_key,
+                    s.full_name AS student_name,
+                    s.moet_student_code,
+                    c.class_name
+             FROM public.sc_attendance_records ar
+             JOIN public.sis_students s ON s.student_id = ar.student_id
+             JOIN public.sis_classes c ON c.class_id = ar.class_id
+             ORDER BY ar.recorded_at DESC LIMIT 100`
+          );
 
     // QUY TẮC QUAN TRỌNG:
     // Học sinh CHỈ THẤY các bài kiểm tra khi Giáo viên đã bấm "Giao bài kiểm tra" (status = 'OPEN'),
@@ -732,6 +763,26 @@ export class ExamAndSmartClassroomService {
       );
     }
 
+    if (actor.primary_role === "HOMEROOM_TEACHER") {
+      const ownCheck = await tx.query<{ class_id: string }>(
+        `SELECT c.class_id
+         FROM public.sis_classes c
+         WHERE c.class_id = $1
+           AND (
+             c.homeroom_teacher_id = $2
+             OR EXISTS (
+               SELECT 1 FROM public.sis_teaching_assignments ta
+               WHERE ta.class_id = c.class_id AND ta.teacher_id = $2 AND ta.active = true
+             )
+           )
+         LIMIT 1`,
+        [params.classId, actor.sub]
+      );
+      if (!ownCheck.rows[0]) {
+        throw new Error("ABAC_DENIED (M4.4): Giáo viên chủ nhiệm chỉ được điểm danh cho lớp mình phụ trách!");
+      }
+    }
+
     const todayVn = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
     const hasExplicitPeriod = params.periodNo !== undefined && params.periodNo !== null;
     const period = params.periodNo || 1;
@@ -806,6 +857,27 @@ export class ExamAndSmartClassroomService {
           reason: `Chặn vai trò ${actor.primary_role} cố tình xóa bản ghi điểm danh lớp học (M4.4)`,
         }
       );
+    }
+
+    if (actor.primary_role === "HOMEROOM_TEACHER") {
+      const ownCheck = await tx.query<{ student_id: string }>(
+        `SELECT s.student_id
+         FROM public.sis_students s
+         JOIN public.sis_classes c ON c.class_id = s.current_class_id
+         WHERE s.student_id = $1
+           AND (
+             c.homeroom_teacher_id = $2
+             OR EXISTS (
+               SELECT 1 FROM public.sis_teaching_assignments ta
+               WHERE ta.class_id = c.class_id AND ta.teacher_id = $2 AND ta.active = true
+             )
+           )
+         LIMIT 1`,
+        [studentId, actor.sub]
+      );
+      if (!ownCheck.rows[0]) {
+        throw new Error("ABAC_DENIED (M4.4): Giáo viên chủ nhiệm chỉ được sửa điểm danh học sinh thuộc lớp mình phụ trách!");
+      }
     }
 
     const todayVn = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());

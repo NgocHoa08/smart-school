@@ -8,8 +8,36 @@ import { wormAuditService } from "../layer7-security-compliance/m7_3_worm_audit.
  * Module M3.1 — Quản trị Hồ sơ Gốc & Học vụ (Core SIS & HR — SSoT)
  */
 export class CoreSisService {
+  /**
+   * ABAC Cô lập phạm vi Giáo viên chủ nhiệm:
+   * - SCHOOL_ADMIN & PRINCIPAL (và BGH / Giáo vụ / Cán bộ tài sản theo nghiệp vụ): toàn quyền trên các lớp của trường.
+   * - HOMEROOM_TEACHER: CHỈ được phép xem & thao tác trên đúng lớp mình làm chủ nhiệm (homeroom_teacher_id = actor.sub).
+   */
+  private async assertHomeroomTeacherOwnsClass(
+    tx: SqlClient,
+    actor: AuthTokenPayload,
+    classId: string | null | undefined,
+    actionLabel: string
+  ) {
+    if (actor.primary_role !== "HOMEROOM_TEACHER") return;
+    if (!classId) {
+      throw new Error(`ABAC_DENIED (M3.1): Giáo viên chủ nhiệm chỉ được ${actionLabel} cho đúng lớp mình chủ nhiệm.`);
+    }
+    const clsRes = await tx.query<{ class_id: string; class_name: string; homeroom_teacher_id: string | null }>(
+      `SELECT class_id, class_name, homeroom_teacher_id FROM public.sis_classes WHERE class_id = $1 LIMIT 1`,
+      [classId]
+    );
+    const cls = clsRes.rows[0];
+    if (!cls || cls.homeroom_teacher_id !== actor.sub) {
+      throw new Error(
+        `ABAC_DENIED (M3.1): Giáo viên chủ nhiệm lớp nào chỉ quản lý lớp đó — bạn không phải GVCN của lớp ${cls?.class_name || "này"} nên không thể ${actionLabel}!`
+      );
+    }
+  }
+
   async getSchoolAcademicStructure(tx: SqlClient, actor?: AuthTokenPayload) {
     const role = actor?.primary_role;
+    const isHomeroomOnly = role === "HOMEROOM_TEACHER" && Boolean(actor);
 
     const studentsPromise =
       role === "STUDENT" && actor
@@ -59,32 +87,61 @@ export class CoreSisService {
                WHERE gl.guardian_user_id = $1 AND gl.active = true`,
               [actor.sub]
             )
-          : tx.query(
-              `SELECT s.*, c.class_name, c.grade_level, c.room_code,
-                      hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
-                      gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
-                      gl_info.guardian_phone, gl_info.guardian_email,
-                      cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
-               FROM public.sis_students s
-               LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
-               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
-               LEFT JOIN LATERAL (
-                 SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
-                        u.phone_masked AS guardian_phone, u.email AS guardian_email
-                 FROM public.sis_guardian_links gl
-                 JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
-                 WHERE gl.student_id = s.student_id AND gl.active = true
-                 LIMIT 1
-               ) gl_info ON true
-               LEFT JOIN LATERAL (
-                 SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
-                 FROM public.gb_conduct_summaries gcs
-                 WHERE gcs.student_id = s.student_id
-                 ORDER BY gcs.semester DESC LIMIT 1
-               ) cs ON true
-               WHERE s.lifecycle_status = 'ACTIVE'
-               ORDER BY s.moet_student_code ASC`
-            );
+          : isHomeroomOnly && actor
+            ? tx.query(
+                `SELECT s.*, c.class_name, c.grade_level, c.room_code,
+                        hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
+                        gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
+                        gl_info.guardian_phone, gl_info.guardian_email,
+                        cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
+                 FROM public.sis_students s
+                 JOIN public.sis_classes c ON c.class_id = s.current_class_id
+                 LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+                 LEFT JOIN LATERAL (
+                   SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
+                          u.phone_masked AS guardian_phone, u.email AS guardian_email
+                   FROM public.sis_guardian_links gl
+                   JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+                   WHERE gl.student_id = s.student_id AND gl.active = true
+                   LIMIT 1
+                 ) gl_info ON true
+                 LEFT JOIN LATERAL (
+                   SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
+                   FROM public.gb_conduct_summaries gcs
+                   WHERE gcs.student_id = s.student_id
+                   ORDER BY gcs.semester DESC LIMIT 1
+                 ) cs ON true
+                 WHERE s.lifecycle_status = 'ACTIVE'
+                   AND c.homeroom_teacher_id = $1
+                 ORDER BY s.moet_student_code ASC`,
+                [actor.sub]
+              )
+            : tx.query(
+                `SELECT s.*, c.class_name, c.grade_level, c.room_code,
+                        hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
+                        gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
+                        gl_info.guardian_phone, gl_info.guardian_email,
+                        cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
+                 FROM public.sis_students s
+                 LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+                 LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+                 LEFT JOIN LATERAL (
+                   SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
+                          u.phone_masked AS guardian_phone, u.email AS guardian_email
+                   FROM public.sis_guardian_links gl
+                   JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+                   WHERE gl.student_id = s.student_id AND gl.active = true
+                   LIMIT 1
+                 ) gl_info ON true
+                 LEFT JOIN LATERAL (
+                   SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
+                   FROM public.gb_conduct_summaries gcs
+                   WHERE gcs.student_id = s.student_id
+                   ORDER BY gcs.semester DESC LIMIT 1
+                 ) cs ON true
+                 WHERE s.lifecycle_status = 'ACTIVE'
+                 ORDER BY s.moet_student_code ASC`
+              );
 
     const isLearnerOrParent = role === "STUDENT" || role === "PARENT";
 
@@ -121,26 +178,91 @@ export class CoreSisService {
                ORDER BY ts.day_of_week, ts.period_no`,
               [actor.sub]
             )
-          : tx.query(
-              `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
-                      hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
-               FROM public.sis_timetable_slots ts
-               JOIN public.sis_classes c ON c.class_id = ts.class_id
-               LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
-               JOIN public.iam_users u ON u.user_id = ts.teacher_id
-               ORDER BY c.class_name, ts.day_of_week, ts.period_no`
-            );
+          : isHomeroomOnly && actor
+            ? tx.query(
+                `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
+                        hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
+                 FROM public.sis_timetable_slots ts
+                 JOIN public.sis_classes c ON c.class_id = ts.class_id
+                 LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+                 JOIN public.iam_users u ON u.user_id = ts.teacher_id
+                 WHERE c.homeroom_teacher_id = $1 OR ts.teacher_id = $1
+                 ORDER BY c.class_name, ts.day_of_week, ts.period_no`,
+                [actor.sub]
+              )
+            : tx.query(
+                `SELECT ts.*, c.class_name, c.room_code AS class_default_room,
+                        hm.full_name AS homeroom_teacher_name, u.full_name AS teacher_name
+                 FROM public.sis_timetable_slots ts
+                 JOIN public.sis_classes c ON c.class_id = ts.class_id
+                 LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+                 JOIN public.iam_users u ON u.user_id = ts.teacher_id
+                 ORDER BY c.class_name, ts.day_of_week, ts.period_no`
+              );
+
+    const classesPromise =
+      isHomeroomOnly && actor
+        ? tx.query(
+            `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
+                    (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
+             FROM public.sis_classes c
+             LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
+             WHERE c.homeroom_teacher_id = $1
+             ORDER BY c.grade_level, c.class_name`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
+                    (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
+             FROM public.sis_classes c
+             LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
+             ORDER BY c.grade_level, c.class_name`
+          );
+
+    const assignmentsPromise =
+      isHomeroomOnly && actor
+        ? tx.query(
+            `SELECT ta.*, c.class_name, u.full_name AS teacher_name
+             FROM public.sis_teaching_assignments ta
+             JOIN public.sis_classes c ON c.class_id = ta.class_id
+             JOIN public.iam_users u ON u.user_id = ta.teacher_id
+             WHERE ta.active = true AND (c.homeroom_teacher_id = $1 OR ta.teacher_id = $1)
+             ORDER BY c.class_name, ta.subject_code`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT ta.*, c.class_name, u.full_name AS teacher_name
+             FROM public.sis_teaching_assignments ta
+             JOIN public.sis_classes c ON c.class_id = ta.class_id
+             JOIN public.iam_users u ON u.user_id = ta.teacher_id
+             WHERE ta.active = true
+             ORDER BY c.class_name, ta.subject_code`
+          );
+
+    const classAssetsPromise = isLearnerOrParent
+      ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
+      : isHomeroomOnly && actor
+        ? tx.query(
+            `SELECT ca.*, c.class_name, u.full_name AS updated_by_name
+             FROM public.sis_class_assets ca
+             JOIN public.sis_classes c ON c.class_id = ca.class_id
+             LEFT JOIN public.iam_users u ON u.user_id = ca.updated_by
+             WHERE c.homeroom_teacher_id = $1
+             ORDER BY c.class_name ASC, ca.asset_category ASC, ca.asset_name ASC`,
+            [actor.sub]
+          )
+        : tx.query(
+            `SELECT ca.*, c.class_name, u.full_name AS updated_by_name
+             FROM public.sis_class_assets ca
+             JOIN public.sis_classes c ON c.class_id = ca.class_id
+             LEFT JOIN public.iam_users u ON u.user_id = ca.updated_by
+             ORDER BY c.class_name ASC, ca.asset_category ASC, ca.asset_name ASC`
+          );
 
     const [school, years, classes, students, staff, assignments, timetable, classAssets] = await Promise.all([
       tx.query(`SELECT * FROM public.schools WHERE school_id = public.current_tenant_school_id()`),
       tx.query(`SELECT * FROM public.sis_academic_years ORDER BY year_name DESC`),
-      tx.query(
-        `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
-                (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
-         FROM public.sis_classes c
-         LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
-         ORDER BY c.grade_level, c.class_name`
-      ),
+      classesPromise,
       studentsPromise,
       isLearnerOrParent
         ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
@@ -181,24 +303,9 @@ export class CoreSisService {
                END,
                u.full_name ASC`
           ),
-      tx.query(
-        `SELECT ta.*, c.class_name, u.full_name AS teacher_name
-         FROM public.sis_teaching_assignments ta
-         JOIN public.sis_classes c ON c.class_id = ta.class_id
-         JOIN public.iam_users u ON u.user_id = ta.teacher_id
-         WHERE ta.active = true
-         ORDER BY c.class_name, ta.subject_code`
-      ),
+      assignmentsPromise,
       timetablePromise,
-      isLearnerOrParent
-        ? Promise.resolve({ rows: [] as any[], rowCount: 0 })
-        : tx.query(
-            `SELECT ca.*, c.class_name, u.full_name AS updated_by_name
-             FROM public.sis_class_assets ca
-             JOIN public.sis_classes c ON c.class_id = ca.class_id
-             LEFT JOIN public.iam_users u ON u.user_id = ca.updated_by
-             ORDER BY c.class_name ASC, ca.asset_category ASC, ca.asset_name ASC`
-          ),
+      classAssetsPromise,
     ]);
 
     return {
@@ -380,9 +487,10 @@ export class CoreSisService {
       familyAddress?: string;
     }
   ) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Học vụ hoặc Ban Giám hiệu mới có quyền ghi SSoT tuyển sinh/nhập học.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Ban Giám hiệu, Học vụ hoặc GVCN lớp đó mới có quyền tiếp nhận học sinh.");
     }
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, params.classId, "thêm học sinh");
 
     const encryptedCitizen = params.citizenId
       ? kmsCryptoService.encryptField(actor.school_id, params.citizenId)
@@ -527,8 +635,8 @@ export class CoreSisService {
       assignSubjectCode?: string;
     }
   ) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền tiếp nhận hồ sơ Giáo viên.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền tiếp nhận hồ sơ Giáo viên.");
     }
     const fullName = (params.fullName || "").trim();
     const email = (params.email || "").trim().toLowerCase();
@@ -607,8 +715,8 @@ export class CoreSisService {
       digitalAiCertStatus?: string;
     }
   ) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền cập nhật hồ sơ Giáo viên.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền cập nhật hồ sơ Giáo viên.");
     }
     const existing = await tx.query(`SELECT * FROM public.iam_users WHERE user_id = $1 LIMIT 1`, [userId]);
     if (!existing.rows[0]) {
@@ -678,8 +786,8 @@ export class CoreSisService {
   }
 
   async deleteStaffTeacher(tx: SqlClient, actor: AuthTokenPayload, userId: string) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền xóa / thôi công tác nhân sự.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Hiệu trưởng, Ban Giám hiệu hoặc Giáo vụ mới có quyền xóa / thôi công tác nhân sự.");
     }
     if (userId === actor.sub) {
       throw new Error("Không thể tự xóa tài khoản đang đăng nhập của chính bạn.");
@@ -735,14 +843,18 @@ export class CoreSisService {
       familyAddress?: string;
     }
   ) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Ban Giám hiệu, Giáo vụ hoặc GVCN mới có quyền chỉnh sửa hồ sơ gốc học sinh.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Ban Giám hiệu, Giáo vụ hoặc GVCN lớp đó mới có quyền chỉnh sửa hồ sơ gốc học sinh.");
     }
     const existing = await tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]);
     if (!existing.rows[0]) {
       throw new Error("Không tìm thấy hồ sơ học sinh cần chỉnh sửa.");
     }
     const cur = existing.rows[0];
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.current_class_id, "chỉnh sửa hồ sơ học sinh");
+    if (params.classId && params.classId !== cur.current_class_id) {
+      await this.assertHomeroomTeacherOwnsClass(tx, actor, params.classId, "chuyển học sinh sang lớp khác");
+    }
     const nextCode = params.moetStudentCode?.trim() || cur.moet_student_code;
     const nextName = params.fullName?.trim() || cur.full_name;
     const nextDob = params.dateOfBirth || cur.date_of_birth;
@@ -855,13 +967,14 @@ export class CoreSisService {
   }
 
   async deleteStudent(tx: SqlClient, actor: AuthTokenPayload, studentId: string) {
-    if (!["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Ban Giám hiệu, Giáo vụ hoặc GVCN mới có quyền xóa / chuyển trường hồ sơ học sinh.");
+    if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, Ban Giám hiệu, Giáo vụ hoặc GVCN lớp đó mới có quyền xóa / chuyển trường hồ sơ học sinh.");
     }
     const existing = await tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]);
     if (!existing.rows[0]) {
       throw new Error("Không tìm thấy hồ sơ học sinh cần xóa.");
     }
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, existing.rows[0].current_class_id, "xóa/chuyển trường học sinh");
 
     await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [studentId]);
     await tx.query(`UPDATE public.sis_students SET lifecycle_status = 'TRANSFERRED_OUT' WHERE student_id = $1`, [
@@ -888,6 +1001,7 @@ export class CoreSisService {
    */
   private assertCanEditTimetable(actor: AuthTokenPayload) {
     const ALLOWED_TIMETABLE_ROLES = [
+      "SCHOOL_ADMIN",
       "PRINCIPAL",
       "VICE_PRINCIPAL",
       "REGISTRAR",
@@ -897,7 +1011,7 @@ export class CoreSisService {
     ];
     if (!ALLOWED_TIMETABLE_ROLES.includes(actor.primary_role)) {
       throw new Error(
-        "RBAC_DENIED (M3.1): Chỉ Giáo viên, Tổ trưởng chuyên môn, Giáo vụ hoặc Ban Giám hiệu mới có quyền chỉnh sửa lịch học."
+        "RBAC_DENIED (M3.1): Chỉ Admin, Ban Giám hiệu, Giáo vụ hoặc Giáo viên mới có quyền chỉnh sửa lịch học."
       );
     }
   }
@@ -940,6 +1054,9 @@ export class CoreSisService {
     );
     if (!clsCheck.rows[0]) {
       throw new Error("Không tìm thấy lớp học cần xếp lịch.");
+    }
+    if (actor.primary_role === "HOMEROOM_TEACHER" && teacherId !== actor.sub) {
+      await this.assertHomeroomTeacherOwnsClass(tx, actor, classId, "xếp thời khóa biểu");
     }
     const targetClass = clsCheck.rows[0];
     const roomCode = (params.roomCode || "").trim() || targetClass.room_code || "P.201-SMART";
@@ -1042,6 +1159,9 @@ export class CoreSisService {
     const cur = existingRes.rows[0];
     if (!cur) {
       throw new Error("Không tìm thấy tiết học trong thời khóa biểu để cập nhật.");
+    }
+    if (actor.primary_role === "HOMEROOM_TEACHER" && cur.teacher_id !== actor.sub) {
+      await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.class_id, "sửa thời khóa biểu");
     }
 
     const nextClassId = params.classId?.trim() || cur.class_id;
@@ -1166,6 +1286,9 @@ export class CoreSisService {
       throw new Error("Không tìm thấy tiết học cần xóa trong thời khóa biểu.");
     }
     const cur = existing.rows[0];
+    if (actor.primary_role === "HOMEROOM_TEACHER" && cur.teacher_id !== actor.sub) {
+      await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.class_id, "xóa tiết thời khóa biểu");
+    }
 
     await tx.query(`DELETE FROM public.sis_timetable_slots WHERE slot_id = $1`, [slotId]);
 
@@ -1281,6 +1404,7 @@ export class CoreSisService {
     );
     const cls = clsRes.rows[0];
     if (!cls) throw new Error("Không tìm thấy lớp học cần thêm tài sản.");
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, cls.class_id, "thêm tài sản lớp học");
 
     const validCategories = ["TV_DISPLAY", "FAN_AC", "DESK_CHAIR", "BOARD_PROJECTOR", "LIGHTING_ELECTRICAL", "OTHER"];
     const category =
@@ -1361,6 +1485,7 @@ export class CoreSisService {
     );
     const cur = existing.rows[0];
     if (!cur) throw new Error("Không tìm thấy tài sản lớp học cần cập nhật.");
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.class_id, "cập nhật tài sản lớp học");
 
     const validCategories = ["TV_DISPLAY", "FAN_AC", "DESK_CHAIR", "BOARD_PROJECTOR", "LIGHTING_ELECTRICAL", "OTHER"];
     const nextName = params.assetName !== undefined ? String(params.assetName).trim() || cur.asset_name : cur.asset_name;
@@ -1441,6 +1566,7 @@ export class CoreSisService {
     );
     const cur = existing.rows[0];
     if (!cur) throw new Error("Không tìm thấy tài sản lớp học cần xóa.");
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.class_id, "xóa tài sản lớp học");
 
     await tx.query(`DELETE FROM public.sis_class_assets WHERE asset_item_id = $1`, [assetItemId]);
 

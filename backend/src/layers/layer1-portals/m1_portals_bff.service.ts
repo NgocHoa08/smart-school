@@ -17,6 +17,7 @@ export class RolePortalsBffService {
       "REGISTRAR",
       "PRINCIPAL",
       "VICE_PRINCIPAL",
+      "SCHOOL_ADMIN",
     ];
     if (!ALLOWED_PARENT_PORTAL_ROLES.includes(actor.primary_role)) {
       throw new Error("RBAC_DENIED (M1.4): Vai trò hiện tại không có quyền truy cập Cổng Phụ huynh & Đơn từ học sinh.");
@@ -192,8 +193,8 @@ export class RolePortalsBffService {
   }
 
   async reviewParentRequest(tx: SqlClient, actor: AuthTokenPayload, requestId: string, status: "APPROVED" | "REJECTED", note: string) {
-    if (!["HOMEROOM_TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ GVCN, Học vụ hoặc BGH được duyệt đơn từ trực tuyến.");
+    if (!["SCHOOL_ADMIN", "HOMEROOM_TEACHER", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Admin, GVCN lớp đó, Học vụ hoặc BGH được duyệt đơn từ trực tuyến.");
     }
     if (!["APPROVED", "REJECTED"].includes(status)) {
       throw new Error("Trạng thái xử lý đơn không hợp lệ.");

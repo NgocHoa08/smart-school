@@ -81,6 +81,68 @@ export class ElectronicGradebookService {
       };
     }
 
+    if (actor.primary_role === "HOMEROOM_TEACHER") {
+      const [entries, proposals, unlockRequests] = await Promise.all([
+        tx.query(
+          `SELECT g.*, s.full_name AS student_name, s.moet_student_code, c.class_name
+           FROM public.gb_score_entries g
+           JOIN public.sis_students s ON s.student_id = g.student_id
+           JOIN public.sis_classes c ON c.class_id = g.class_id
+           WHERE s.lifecycle_status = 'ACTIVE'
+             AND (
+               c.homeroom_teacher_id = $1
+               OR EXISTS (
+                 SELECT 1 FROM public.sis_teaching_assignments ta
+                 WHERE ta.class_id = g.class_id
+                   AND ta.subject_code = g.subject_code
+                   AND ta.teacher_id = $1
+                   AND ta.active = true
+               )
+             )
+             AND ($2::uuid IS NULL OR g.class_id = $2)
+             AND ($3::varchar IS NULL OR g.subject_code = $3)
+           ORDER BY s.moet_student_code, g.subject_code`,
+          [actor.sub, classId || null, subjectCode || null]
+        ),
+        tx.query(
+          `SELECT p.*, s.full_name AS student_name, s.moet_student_code,
+                  COALESCE(e.title, la.title, 'Bài đánh giá trực tuyến') AS exam_title
+           FROM public.gb_proposed_scores p
+           JOIN public.sis_students s ON s.student_id = p.student_id
+           JOIN public.sis_classes c ON c.class_id = p.class_id
+           LEFT JOIN public.exam_sessions e ON e.exam_id = p.exam_id
+           LEFT JOIN public.lms_assignments la ON la.assignment_id = p.exam_id
+           WHERE c.homeroom_teacher_id = $1
+              OR EXISTS (
+                SELECT 1 FROM public.sis_teaching_assignments ta
+                WHERE ta.class_id = p.class_id
+                  AND ta.subject_code = p.subject_code
+                  AND ta.teacher_id = $1
+                  AND ta.active = true
+              )
+           ORDER BY p.submitted_at DESC`,
+          [actor.sub]
+        ),
+        tx.query(
+          `SELECT u.*, s.full_name AS student_name, g.subject_code, g.class_id, c.class_name, usr.full_name AS requester_name
+           FROM public.gb_unlock_requests u
+           JOIN public.gb_score_entries g ON g.entry_id = u.entry_id
+           JOIN public.sis_students s ON s.student_id = g.student_id
+           JOIN public.sis_classes c ON c.class_id = g.class_id
+           JOIN public.iam_users usr ON usr.user_id = u.requested_by
+           WHERE c.homeroom_teacher_id = $1 OR u.requested_by = $1
+           ORDER BY u.created_at DESC`,
+          [actor.sub]
+        ),
+      ]);
+
+      return {
+        entries: entries.rows,
+        proposedScores: proposals.rows,
+        unlockRequests: unlockRequests.rows,
+      };
+    }
+
     const [entries, proposals, unlockRequests] = await Promise.all([
       tx.query(
         `SELECT g.*, s.full_name AS student_name, s.moet_student_code, c.class_name

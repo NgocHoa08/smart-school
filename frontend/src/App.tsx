@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   Bot,
   Building2,
+  DoorOpen,
   GraduationCap,
   HeartHandshake,
   LayoutDashboard,
@@ -30,7 +31,8 @@ import { EducationSmartClassroomPanel, GovernedAiAndEarlyWarningPanel } from "./
 import { AdminArchitectureAndSecurityPanel, ParentFinanceHealthPanel } from "./components/ParentAndAdminSecurityView";
 import { GmailFeedbackPortalPanel } from "./components/GmailFeedbackView";
 import { PeopleDirectoryAdminPanel } from "./components/PeopleDirectoryAdminPanel";
-import { formatRoleName } from "./components/ui/SharedUi";
+import { ClassManagementPanel } from "./components/ClassManagementPanel";
+import { formatRoleName, PageHeader } from "./components/ui/SharedUi";
 
 interface PortalRouteDef {
   path: string;
@@ -132,9 +134,32 @@ const PORTAL_ROUTES: PortalRouteDef[] = [
     icon: ShieldCheck,
     allowedRoles: ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"],
   },
+  {
+    path: "/class-management",
+    title: "Quản lý lớp học & Tài sản",
+    subtitle: "Lớp học, hồ sơ HS & tivi, quạt, bàn ghế",
+    group: "ACADEMIC",
+    icon: DoorOpen,
+    allowedRoles: [
+      "SCHOOL_ADMIN",
+      "PRINCIPAL",
+      "VICE_PRINCIPAL",
+      "HOMEROOM_TEACHER",
+      "REGISTRAR",
+      "ASSET_MANAGER",
+    ],
+  },
 ];
 
 function getRoleSpecificNavCopy(path: string, role?: string, fallbackTitle = "", fallbackSub = "") {
+  if (path === "/class-management") {
+    if (role === "HOMEROOM_TEACHER") {
+      return { title: "Lớp chủ nhiệm của tôi", subtitle: "Học sinh lớp & tài sản (tivi, quạt, bàn ghế)" };
+    }
+    if (role === "SCHOOL_ADMIN" || role === "PRINCIPAL") {
+      return { title: "Quản lý lớp học & Tài sản", subtitle: "Toàn quyền tất cả lớp, HS & tài sản lớp" };
+    }
+  }
   if (path === "/sis-transcript" && role === "CLERK_SEAL") {
     return { title: "Đóng dấu Học bạ số", subtitle: "Kiểm tra chữ ký & đóng dấu trường" };
   }
@@ -297,6 +322,7 @@ function AuthenticatedWorkspaceShell() {
   const getSlicesForPath = useCallback((targetPath: string, role: string): SliceKey[] => {
     const canViewBi = ["PRINCIPAL", "VICE_PRINCIPAL", "HEAD_OF_DEPT"].includes(role);
     const canViewSis = [
+      "SCHOOL_ADMIN",
       "PRINCIPAL",
       "VICE_PRINCIPAL",
       "REGISTRAR",
@@ -361,6 +387,8 @@ function AuthenticatedWorkspaceShell() {
     let raw: SliceKey[] = [];
     if (targetPath.startsWith("/executive")) {
       raw = ["bi", "sis", "lms", "gb", "tr", "mail"];
+    } else if (targetPath.startsWith("/class-management")) {
+      raw = ["sis", "gb"];
     } else if (targetPath.startsWith("/sis-transcript")) {
       raw = ["sis", "gb", "tr"];
     } else if (targetPath.startsWith("/lms-smartclass")) {
@@ -740,6 +768,14 @@ function AuthenticatedWorkspaceShell() {
       activeBtn: "bg-[#1D4ED8] border-[#1E40AF] text-white shadow-sm",
       activeIcon: "bg-white text-[#1D4ED8]",
       activeSub: "text-[#DBEAFE]",
+    },
+    "/class-management": {
+      inactiveBtn: "bg-[#ECFEFF] border-[#67E8F9] text-slate-900 hover:bg-[#CFFAFE] hover:border-[#22D3EE]",
+      inactiveIcon: "bg-[#0891B2] text-white",
+      inactiveSub: "text-[#0E7490]",
+      activeBtn: "bg-[#0891B2] border-[#0E7490] text-white shadow-sm",
+      activeIcon: "bg-white text-[#0891B2]",
+      activeSub: "text-[#CFFAFE]",
     },
     "/account": {
       inactiveBtn: "bg-[#E8F5FE] border-[#93C5FD]/80 text-slate-900 hover:bg-[#D8EEFE] hover:border-[#38BDF8]",
@@ -1211,6 +1247,37 @@ function AuthenticatedWorkspaceShell() {
                     onDirectoryChanged={forceRefreshBootstrap}
                     notify={notify}
                   />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="class-management"
+              element={
+                <ProtectedRoute
+                  allowedRoles={PORTAL_ROUTES[8].allowedRoles}
+                  routeLabel={PORTAL_ROUTES[8].title}
+                >
+                  <div>
+                    <PageHeader
+                      title={
+                        profile?.primary_role === "HOMEROOM_TEACHER"
+                          ? "Lớp chủ nhiệm của tôi · Học sinh & Tài sản phòng học"
+                          : "Quản lý Lớp học, Học sinh & Tài sản phòng học"
+                      }
+                      description={
+                        profile?.primary_role === "HOMEROOM_TEACHER"
+                          ? "Phạm vi quản lý độc lập theo đúng lớp bạn làm chủ nhiệm: theo dõi danh sách học sinh, hồ sơ chi tiết và tài sản phòng học (Tivi, Quạt, Điều hòa, Bàn ghế...)."
+                          : "Toàn quyền quản lý danh sách lớp học, xem hồ sơ chi tiết học sinh theo từng lớp và kiểm kê tài sản phòng học (Tivi, Quạt, Điều hòa, Bàn ghế...)."
+                      }
+                    />
+                    <ClassManagementPanel
+                      sisData={sisData}
+                      gradebookData={gradebookData}
+                      onRefresh={refreshAllWorkspaceData}
+                      notify={notify}
+                    />
+                  </div>
                 </ProtectedRoute>
               }
             />

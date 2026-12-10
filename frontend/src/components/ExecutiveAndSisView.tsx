@@ -3288,9 +3288,9 @@ export function SisGradebookTranscriptPanel({
   const userId = profile?.sub || "";
 
   const isClerkOnly = role === "CLERK_SEAL";
-  const canEnrollStudent = ["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(role);
-  const canViewStaffDirectory = ["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HEAD_OF_DEPT"].includes(role);
-  const canManageStaff = ["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(role);
+  const canEnrollStudent = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(role);
+  const canViewStaffDirectory = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HEAD_OF_DEPT"].includes(role);
+  const canManageStaff = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR"].includes(role);
   const canGenerateTranscripts = ["PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(role);
   const canLockTerm = ["PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
   const canSignStep3 = ["PRINCIPAL", "VICE_PRINCIPAL"].includes(role);

@@ -98,7 +98,7 @@ function getHomePrefetchSlicesForRole(role?: string | null): string[] {
     case "ASSET_MANAGER":
       return ["res", "sis"];
     case "SCHOOL_ADMIN":
-      return ["arch", "obx", "ops", "worm", "people"];
+      return ["arch", "obx", "ops", "worm", "people", "sis"];
     default:
       return [];
   }

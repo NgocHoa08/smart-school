@@ -43,13 +43,27 @@ export class DigitalTranscriptService {
                ORDER BY s.moet_student_code ASC, t.version_no DESC`,
               [actor.sub]
             )
-          : tx.query(
-              `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
-               FROM public.transcript_packages t
-               JOIN public.sis_students s ON s.student_id = t.student_id
-               JOIN public.sis_classes c ON c.class_id = t.class_id
-               ORDER BY s.moet_student_code ASC, t.version_no DESC`
-            );
+          : actor?.primary_role === "HOMEROOM_TEACHER"
+            ? tx.query(
+                `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
+                 FROM public.transcript_packages t
+                 JOIN public.sis_students s ON s.student_id = t.student_id
+                 JOIN public.sis_classes c ON c.class_id = t.class_id
+                 WHERE c.homeroom_teacher_id = $1
+                    OR EXISTS (
+                      SELECT 1 FROM public.sis_teaching_assignments ta
+                      WHERE ta.class_id = t.class_id AND ta.teacher_id = $1 AND ta.active = true
+                    )
+                 ORDER BY s.moet_student_code ASC, t.version_no DESC`,
+                [actor.sub]
+              )
+            : tx.query(
+                `SELECT t.*, s.full_name AS student_name, s.moet_student_code, c.class_name
+                 FROM public.transcript_packages t
+                 JOIN public.sis_students s ON s.student_id = t.student_id
+                 JOIN public.sis_classes c ON c.class_id = t.class_id
+                 ORDER BY s.moet_student_code ASC, t.version_no DESC`
+              );
 
     const [pkgRes, sigRes] = await Promise.all([
       pkgPromise,

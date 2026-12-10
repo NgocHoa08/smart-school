@@ -250,7 +250,7 @@ apiRouter.get(
         "SUBJECT_TEACHER",
         "STUDENT",
       ].includes(role);
-      const canPar = ["PARENT", "HOMEROOM_TEACHER", "REGISTRAR", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
+      const canPar = ["PARENT", "HOMEROOM_TEACHER", "REGISTRAR", "PRINCIPAL", "VICE_PRINCIPAL", "SCHOOL_ADMIN"].includes(role);
       const canRes = [
         "PARENT",
         "SCHOOL_NURSE",
@@ -259,6 +259,7 @@ apiRouter.get(
         "HOMEROOM_TEACHER",
         "PRINCIPAL",
         "VICE_PRINCIPAL",
+        "SCHOOL_ADMIN",
       ].includes(role);
       const canAdminSec = ["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL"].includes(role);
       const canWormAudit = role === "SCHOOL_ADMIN";

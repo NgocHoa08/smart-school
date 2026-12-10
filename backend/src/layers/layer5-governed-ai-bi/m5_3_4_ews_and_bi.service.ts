@@ -37,6 +37,20 @@ export class EarlyWarningAndBiService {
       return res.rows;
     }
 
+    if (actor?.primary_role === "HOMEROOM_TEACHER") {
+      const res = await tx.query(
+        `SELECT e.*, s.full_name AS student_name, s.moet_student_code, c.class_name, u.full_name AS reviewer_name
+         FROM public.ews_alerts e
+         JOIN public.sis_students s ON s.student_id = e.student_id
+         JOIN public.sis_classes c ON c.class_id = e.class_id
+         LEFT JOIN public.iam_users u ON u.user_id = e.teacher_reviewer_id
+         WHERE c.homeroom_teacher_id = $1
+         ORDER BY e.created_at DESC`,
+        [actor.sub]
+      );
+      return res.rows;
+    }
+
     const res = await tx.query(
       `SELECT e.*, s.full_name AS student_name, s.moet_student_code, c.class_name, u.full_name AS reviewer_name
        FROM public.ews_alerts e
@@ -59,11 +73,24 @@ export class EarlyWarningAndBiService {
     decision: "CONFIRMED_SUPPORTING" | "DISMISSED_FALSE_POSITIVE",
     pedagogicalAction: string
   ) {
-    if (!["HOMEROOM_TEACHER", "SUBJECT_TEACHER", "HEAD_OF_DEPT", "PRINCIPAL", "VICE_PRINCIPAL"].includes(actor.primary_role)) {
-      throw new Error("RBAC_DENIED: Chỉ Giáo viên hoặc Ban Giám hiệu mới có quyền xác nhận và chốt biện pháp sư phạm cho Cảnh báo sớm.");
+    if (!["SCHOOL_ADMIN", "HOMEROOM_TEACHER", "SUBJECT_TEACHER", "HEAD_OF_DEPT", "PRINCIPAL", "VICE_PRINCIPAL"].includes(actor.primary_role)) {
+      throw new Error("RBAC_DENIED: Chỉ Giáo viên, Admin hoặc Ban Giám hiệu mới có quyền xác nhận và chốt biện pháp sư phạm cho Cảnh báo sớm.");
     }
     if (!["CONFIRMED_SUPPORTING", "DISMISSED_FALSE_POSITIVE"].includes(decision)) {
       throw new Error("Trạng thái quyết định sư phạm không hợp lệ.");
+    }
+    if (actor.primary_role === "HOMEROOM_TEACHER") {
+      const alertScope = await tx.query<{ homeroom_teacher_id: string | null }>(
+        `SELECT c.homeroom_teacher_id
+         FROM public.ews_alerts e
+         JOIN public.sis_classes c ON c.class_id = e.class_id
+         WHERE e.alert_id = $1
+         LIMIT 1`,
+        [alertId]
+      );
+      if (alertScope.rows[0] && alertScope.rows[0].homeroom_teacher_id !== actor.sub) {
+        throw new Error("ABAC_DENIED (M5.3): Giáo viên chủ nhiệm chỉ được xử lý cảnh báo sớm của học sinh lớp mình chủ nhiệm!");
+      }
     }
 
     const res = await tx.query(

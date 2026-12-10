@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Armchair,
@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   Presentation,
+  ShieldCheck,
   Trash2,
   Tv,
   Users,
@@ -183,7 +184,9 @@ export function ClassManagementPanel({
 }) {
   const { profile } = useAuth();
   const role = profile?.primary_role || "";
-  const canManageAssets = [
+  const isHomeroomScoped = role === "HOMEROOM_TEACHER";
+  const isFullSchoolAuthority = role === "SCHOOL_ADMIN" || role === "PRINCIPAL";
+  const canManageAssetsRole = [
     "PRINCIPAL",
     "VICE_PRINCIPAL",
     "REGISTRAR",
@@ -239,8 +242,23 @@ export function ClassManagementPanel({
   const [optimisticAssetEdits, setOptimisticAssetEdits] = useState<Record<string, any>>({});
   const [optimisticDeletedAssetIds, setOptimisticDeletedAssetIds] = useState<Record<string, boolean>>({});
 
-  const classes: any[] = sisData?.classes || [];
-  const allStudents: any[] = sisData?.students || [];
+  const rawClasses: any[] = sisData?.classes || [];
+  const classes = useMemo(() => {
+    if (isHomeroomScoped && profile?.sub) {
+      return rawClasses.filter((c) => c.homeroom_teacher_id === profile.sub);
+    }
+    return rawClasses;
+  }, [rawClasses, isHomeroomScoped, profile?.sub]);
+
+  const allowedClassIdSet = useMemo(() => new Set(classes.map((c) => c.class_id)), [classes]);
+
+  const allStudents = useMemo(() => {
+    const base: any[] = sisData?.students || [];
+    if (isHomeroomScoped) {
+      return base.filter((s) => s.current_class_id && allowedClassIdSet.has(s.current_class_id));
+    }
+    return base;
+  }, [sisData?.students, isHomeroomScoped, allowedClassIdSet]);
 
   const allClassAssets = useMemo(() => {
     const base: any[] = sisData?.classAssets || [];
@@ -248,8 +266,29 @@ export function ClassManagementPanel({
     const pending = optimisticCreatedAssets.filter((a) => !existingIds.has(a.asset_item_id));
     return [...pending, ...base]
       .filter((a) => !optimisticDeletedAssetIds[a.asset_item_id])
+      .filter((a) => (!isHomeroomScoped ? true : Boolean(a.class_id && allowedClassIdSet.has(a.class_id))))
       .map((a) => (optimisticAssetEdits[a.asset_item_id] ? { ...a, ...optimisticAssetEdits[a.asset_item_id] } : a));
-  }, [sisData?.classAssets, optimisticCreatedAssets, optimisticAssetEdits, optimisticDeletedAssetIds]);
+  }, [
+    sisData?.classAssets,
+    optimisticCreatedAssets,
+    optimisticAssetEdits,
+    optimisticDeletedAssetIds,
+    isHomeroomScoped,
+    allowedClassIdSet,
+  ]);
+
+  // Nếu GVCN chỉ phụ trách đúng 1 lớp chủ nhiệm -> tự động mở thẳng lớp của mình, tránh lẫn lộn
+  useEffect(() => {
+    if (isHomeroomScoped) {
+      if (classes.length === 1 && selectedClassId !== classes[0].class_id) {
+        setSelectedClassId(classes[0].class_id);
+      } else if (selectedClassId && !allowedClassIdSet.has(selectedClassId)) {
+        setSelectedClassId(classes[0]?.class_id || "");
+      }
+    } else if (selectedClassId && classes.length > 0 && !allowedClassIdSet.has(selectedClassId)) {
+      setSelectedClassId("");
+    }
+  }, [isHomeroomScoped, classes, selectedClassId, allowedClassIdSet]);
 
   const studentsByClass = useMemo(() => {
     const map = new Map<string, any[]>();
@@ -325,6 +364,10 @@ export function ClassManagementPanel({
     () => (selectedClassId ? classes.find((c) => c.class_id === selectedClassId) || null : null),
     [classes, selectedClassId]
   );
+
+  const canManageAssets =
+    canManageAssetsRole &&
+    (!isHomeroomScoped || Boolean(selectedClass && selectedClass.homeroom_teacher_id === profile?.sub));
 
   const selectedClassStudents = useMemo(() => {
     if (!selectedClass) return [];
@@ -682,10 +725,27 @@ export function ClassManagementPanel({
           </div>
 
           <SectionCard
-            title="Quản lý Lớp học, Học sinh & Tài sản phòng học"
-            subtitle="Bấm trực tiếp vào bất kỳ lớp học nào bên dưới để xem danh sách học sinh, hồ sơ chi tiết học sinh và kiểm kê tài sản lớp (Tivi, Quạt, Điều hòa, Bàn ghế, Bảng, Đèn...)"
-            moduleTag="M3.1 · M3.4"
+            title={
+              isHomeroomScoped
+                ? "Lớp chủ nhiệm của bạn · Học sinh & Tài sản phòng học"
+                : "Quản lý Lớp học, Học sinh & Tài sản phòng học"
+            }
+            subtitle={
+              isHomeroomScoped
+                ? "Bạn chỉ nhìn thấy và quản lý đúng lớp mình làm chủ nhiệm (học sinh & tài sản lớp đó), không lẫn lộn với các lớp khác."
+                : "Bấm trực tiếp vào bất kỳ lớp học nào bên dưới để xem danh sách học sinh, hồ sơ chi tiết học sinh và kiểm kê tài sản lớp (Tivi, Quạt, Điều hòa, Bàn ghế, Bảng, Đèn...)"
+            }
+            moduleTag={isFullSchoolAuthority ? "Toàn quyền Admin / Hiệu trưởng" : isHomeroomScoped ? "Phạm vi GVCN" : "M3.1 · M3.4"}
           >
+            {isFullSchoolAuthority && (
+              <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>
+                  <strong>Toàn quyền Quản trị &amp; Hiệu trưởng:</strong> Bạn có quyền xem và quản lý toàn bộ{" "}
+                  <strong>{classes.length} lớp học</strong>, toàn bộ hồ sơ học sinh và tài sản phòng học trong trường.
+                </span>
+              </div>
+            )}
             <FilterBar
               searchValue={classSearch}
               onSearchChange={setClassSearch}
@@ -724,7 +784,9 @@ export function ClassManagementPanel({
 
             {filteredClasses.length === 0 ? (
               <div className="py-10 text-center text-sm text-slate-500">
-                Không tìm thấy lớp học nào khớp điều kiện lọc hiện tại.
+                {isHomeroomScoped && classes.length === 0
+                  ? "Tài khoản của bạn hiện chưa được phân công chủ nhiệm lớp học nào. Vui lòng liên hệ Ban Giám hiệu hoặc Admin trường."
+                  : "Không tìm thấy lớp học nào khớp điều kiện lọc hiện tại."}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -853,17 +915,19 @@ export function ClassManagementPanel({
               {/* Thanh điều hướng quay lại danh sách lớp + chuyển nhanh sang lớp khác */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#EEF7FF] border border-[#93C5FD]">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedClassId("");
-                      setViewingStudentId(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    Quay lại danh sách lớp học ({classes.length})
-                  </button>
+                  {(!isHomeroomScoped || classes.length > 1) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedClassId("");
+                        setViewingStudentId(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-[#E0F2FE] border border-[#3898EC] text-[#0369A1] text-xs font-bold cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      Quay lại danh sách lớp học ({classes.length})
+                    </button>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="px-2.5 py-1 rounded-lg bg-[#0369A1] text-white font-bold">
@@ -875,26 +939,40 @@ export function ClassManagementPanel({
                     <span className="text-slate-700 font-medium">
                       GVCN: <strong className="text-slate-900">{selectedClass.homeroom_teacher_name || "Chưa phân công"}</strong>
                     </span>
+                    {isHomeroomScoped && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[11px] font-bold">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Lớp bạn chủ nhiệm (quản lý độc lập)
+                      </span>
+                    )}
+                    {isFullSchoolAuthority && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EEF2FF] border border-[#C7D2FE] text-[#3730A3] text-[11px] font-bold">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Toàn quyền Admin / Hiệu trưởng
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label htmlFor="class-quick-switch" className="text-xs font-bold text-[#0369A1]">
-                    Chuyển lớp:
-                  </label>
-                  <select
-                    id="class-quick-switch"
-                    value={selectedClass.class_id}
-                    onChange={(e) => openClassDetail(e.target.value, detailTab)}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-xs font-bold text-slate-900 cursor-pointer"
-                  >
-                    {classes.map((c) => (
-                      <option key={c.class_id} value={c.class_id}>
-                        Lớp {c.class_name} ({(studentsByClass.get(c.class_id) || []).length} HS)
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {(!isHomeroomScoped || classes.length > 1) && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="class-quick-switch" className="text-xs font-bold text-[#0369A1]">
+                      Chuyển lớp:
+                    </label>
+                    <select
+                      id="class-quick-switch"
+                      value={selectedClass.class_id}
+                      onChange={(e) => openClassDetail(e.target.value, detailTab)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#7DD3FC] bg-white text-xs font-bold text-slate-900 cursor-pointer"
+                    >
+                      {classes.map((c) => (
+                        <option key={c.class_id} value={c.class_id}>
+                          Lớp {c.class_name} ({(studentsByClass.get(c.class_id) || []).length} HS)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <SegmentedTabs<ClassDetailSubTab>

@@ -5,8 +5,11 @@ import {
   BarChart3,
   BookOpen,
   Calendar,
+  Download,
+  FileText,
   ImagePlus,
   Loader2,
+  Paperclip,
   Pencil,
   Play,
   Plus,
@@ -17,9 +20,18 @@ import {
   Trash2,
   Trophy,
   Tv,
+  Upload,
+  X,
   Zap,
 } from "lucide-react";
 import { api } from "../api/client";
+import {
+  downloadDataUrlFile,
+  formatFileSize,
+  parseTeacherLessonDocument,
+  type ParsedTeacherLessonDocument,
+  type UploadedFileAttachment,
+} from "../utils/examHomeworkFileParser";
 import { EmptyState, StatCard } from "./ui/EnterpriseUi";
 import { SectionCard } from "./ui/SharedUi";
 import { SmartLessonPresenterModal } from "./SmartLessonPresenterModal";
@@ -92,6 +104,12 @@ export function SmartLessonStudioPanel({
   const [aiQuizCount, setAiQuizCount] = useState(4);
   const [aiDifficulty, setAiDifficulty] = useState<"BASIC" | "ADVANCED" | "REVIEW">("BASIC");
   const [generatingAi, setGeneratingAi] = useState(false);
+
+  // Tài liệu tự soạn của giáo viên (.docx, .pptx, .pdf, .txt, .md, ảnh)
+  const [uploadedDoc, setUploadedDoc] = useState<ParsedTeacherLessonDocument | null>(null);
+  const [parsingDoc, setParsingDoc] = useState(false);
+  const [editorAttachment, setEditorAttachment] = useState<UploadedFileAttachment | null>(null);
+  const [editorSourceExcerpt, setEditorSourceExcerpt] = useState<string | null>(null);
 
   // Khối 2: Editor 2 cột
   const [editingDeckId, setEditingDeckId] = useState<string | null>(null);
@@ -167,6 +185,122 @@ export function SmartLessonStudioPanel({
     [timetable, editorClassId]
   );
 
+  const handleTeacherDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setParsingDoc(true);
+    try {
+      const parsed = await parseTeacherLessonDocument(file);
+      setUploadedDoc(parsed);
+      setEditorAttachment(parsed.attachment);
+      setEditorSourceExcerpt(parsed.extractedText ? parsed.extractedText.slice(0, 3500) : null);
+      if (!aiTitle.trim() && parsed.suggestedTitle) {
+        setAiTitle(parsed.suggestedTitle);
+      }
+      const extraMsg = parsed.pptxSlides.length > 0
+        ? ` (đã đọc ${parsed.pptxSlides.length} slide PowerPoint)`
+        : parsed.extractedText
+          ? ` (đã trích xuất ${parsed.extractedText.length.toLocaleString("vi-VN")} ký tự nội dung)`
+          : " (đã đính kèm tệp gốc vào bài giảng)";
+      notify(`Đã tải lên tài liệu "${file.name}"${extraMsg}.`);
+    } catch (err: any) {
+      notify(err?.message || "Không thể đọc tệp tài liệu tải lên.", true);
+    } finally {
+      setParsingDoc(false);
+    }
+  };
+
+  const handleBuildDirectFromDocument = () => {
+    if (!uploadedDoc) return;
+    const baseTitle = aiTitle.trim() || uploadedDoc.suggestedTitle || uploadedDoc.attachment.name;
+    let builtSlides: SmartSlide[] = [];
+
+    if (uploadedDoc.pptxSlides.length > 0) {
+      builtSlides = uploadedDoc.pptxSlides.map((ps, idx) => ({
+        slideId: `doc-slide-${Date.now()}-${idx + 1}`,
+        orderIndex: idx,
+        type: "CONTENT",
+        title: ps.title || `Slide ${idx + 1}`,
+        subtitle: `Trích từ ${uploadedDoc.attachment.name}`,
+        bulletPoints: ps.bullets.length > 0 ? ps.bullets : ["Nội dung trình bày theo giáo án PowerPoint của giáo viên."],
+        exampleBox: "",
+        teacherNotes: `Trình chiếu trực tiếp từ tài liệu "${uploadedDoc.attachment.name}".`,
+        imageDataUrl: null,
+      }));
+    } else if (uploadedDoc.isImage && uploadedDoc.attachment.dataUrl) {
+      builtSlides = [
+        {
+          slideId: `doc-img-${Date.now()}`,
+          orderIndex: 0,
+          type: "CONTENT",
+          title: baseTitle,
+          subtitle: `Tài liệu hình ảnh giáo viên: ${uploadedDoc.attachment.name}`,
+          bulletPoints: [
+            aiObjectives.trim() || "Quan sát hình ảnh bài giảng trên màn hình TV / Điện thoại và ghi chú các ý trọng tâm.",
+          ],
+          exampleBox: "",
+          teacherNotes: `Ảnh bài giảng đính kèm từ "${uploadedDoc.attachment.name}".`,
+          imageDataUrl: uploadedDoc.attachment.dataUrl,
+        },
+      ];
+    } else if (uploadedDoc.extractedText) {
+      const lines = uploadedDoc.extractedText
+        .split(/\r?\n+/)
+        .map((l) => l.trim())
+        .filter((l) => l.length >= 6);
+      const chunkSize = 4;
+      for (let i = 0; i < lines.length && builtSlides.length < 12; i += chunkSize) {
+        const chunk = lines.slice(i, i + chunkSize);
+        builtSlides.push({
+          slideId: `doc-txt-${Date.now()}-${builtSlides.length + 1}`,
+          orderIndex: builtSlides.length,
+          type: "CONTENT",
+          title: builtSlides.length === 0 ? baseTitle : `${builtSlides.length}. ${chunk[0].slice(0, 72)}`,
+          subtitle: `Từ tài liệu tự soạn: ${uploadedDoc.attachment.name}`,
+          bulletPoints: chunk.map((c) => (c.length > 240 ? `${c.slice(0, 237)}...` : c)),
+          exampleBox: "",
+          teacherNotes: `Trích từ tài liệu gốc "${uploadedDoc.attachment.name}".`,
+          imageDataUrl: null,
+        });
+      }
+    }
+
+    if (builtSlides.length === 0) {
+      builtSlides = [
+        {
+          slideId: `doc-file-${Date.now()}`,
+          orderIndex: 0,
+          type: "CONTENT",
+          title: baseTitle,
+          subtitle: `Tài liệu đính kèm của giáo viên: ${uploadedDoc.attachment.name} (${formatFileSize(uploadedDoc.attachment.sizeBytes)})`,
+          bulletPoints: [
+            aiObjectives.trim() || "Học sinh xem hoặc tải xuống tài liệu bài giảng đính kèm ở thanh trên cùng.",
+            "Thầy/cô có thể bổ sung thêm Slide nội dung hoặc bấm '+ Quiz A/B/C/D' để chèn câu hỏi Mini-game tương tác.",
+          ],
+          exampleBox: `Tệp gốc đính kèm: ${uploadedDoc.attachment.name}`,
+          teacherNotes: `Mở trực tiếp tài liệu đính kèm "${uploadedDoc.attachment.name}" trong lúc trình chiếu.`,
+          imageDataUrl: null,
+        },
+      ];
+    }
+
+    setEditingDeckId(null);
+    setEditorTitle(baseTitle);
+    setEditorTopic(baseTitle);
+    setEditorObjectives(aiObjectives.trim());
+    setEditorClassId(aiClassId || classes[0]?.class_id || "");
+    setEditorSubjectCode(aiSubjectCode);
+    setEditorSlotId(aiSlotId);
+    setEditorAiGenerated(false);
+    setEditorAiModel(null);
+    setEditorAttachment(uploadedDoc.attachment);
+    setEditorSourceExcerpt(uploadedDoc.extractedText ? uploadedDoc.extractedText.slice(0, 3500) : null);
+    setSlides(builtSlides);
+    setActiveSlideIdx(0);
+    notify(`Đã mở ${builtSlides.length} slide từ tài liệu "${uploadedDoc.attachment.name}". Bạn có thể thêm câu hỏi Quizizz rồi Lưu / Chiếu TV!`);
+  };
+
   const handleGenerateWithAi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!aiTitle.trim()) {
@@ -186,6 +320,8 @@ export function SmartLessonStudioPanel({
           slideCount: aiSlideCount,
           quizCount: aiQuizCount,
           difficulty: aiDifficulty,
+          sourceDocumentName: uploadedDoc?.attachment.name || undefined,
+          sourceDocumentText: uploadedDoc?.extractedText || undefined,
         }),
       });
       setEditingDeckId(null);
@@ -197,9 +333,15 @@ export function SmartLessonStudioPanel({
       setEditorSlotId(aiSlotId);
       setEditorAiGenerated(true);
       setEditorAiModel(res.aiModelUsed || null);
+      setEditorAttachment(uploadedDoc?.attachment || null);
+      setEditorSourceExcerpt(uploadedDoc?.extractedText ? uploadedDoc.extractedText.slice(0, 3500) : null);
       setSlides(res.slides || []);
       setActiveSlideIdx(0);
-      notify(`AI đã soạn xong ${(res.slides || []).length} slide bài giảng & Mini-game (${res.aiModelUsed}). Bạn có thể chỉnh sửa và bấm Lưu / Chiếu TV ngay!`);
+      notify(
+        `AI đã soạn xong ${(res.slides || []).length} slide bài giảng & Mini-game${
+          uploadedDoc ? ` bám sát tài liệu "${uploadedDoc.attachment.name}"` : ""
+        } (${res.aiModelUsed}).`
+      );
     } catch (err: any) {
       notify(err?.message || "Không thể gọi AI soạn bài giảng.", true);
     } finally {
@@ -217,6 +359,19 @@ export function SmartLessonStudioPanel({
     setEditorSlotId(deck.timetable_slot_id || "");
     setEditorAiGenerated(Boolean(deck.ai_generated));
     setEditorAiModel(deck.ai_model_used || null);
+    setEditorAttachment(
+      deck.attachment_name
+        ? {
+            name: deck.attachment_name,
+            mime: deck.attachment_mime || "application/octet-stream",
+            sizeBytes: Number(deck.attachment_size_bytes || 0),
+            dataUrl: deck.attachment_data_url || null,
+            headerHexSample: "",
+            oversizedForInlineStorage: !deck.attachment_data_url,
+          }
+        : null
+    );
+    setEditorSourceExcerpt(deck.source_document_excerpt || null);
     setSlides(Array.isArray(deck.slides_json) ? deck.slides_json : []);
     setActiveSlideIdx(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -244,6 +399,11 @@ export function SmartLessonStudioPanel({
         aiModelUsed: editorAiModel,
         slides: slides.map((s, idx) => ({ ...s, orderIndex: idx })),
         status: "READY",
+        attachmentName: editorAttachment?.name || null,
+        attachmentMime: editorAttachment?.mime || null,
+        attachmentSizeBytes: editorAttachment?.sizeBytes || null,
+        attachmentDataUrl: editorAttachment?.dataUrl || null,
+        sourceDocumentExcerpt: editorSourceExcerpt || null,
       };
       const saved = editingDeckId
         ? await api.request(`/lms/smart-lessons/decks/${editingDeckId}`, {
@@ -539,6 +699,84 @@ export function SmartLessonStudioPanel({
             </div>
           </div>
 
+          {/* Khung Tải lên Tài liệu tự soạn của Giáo viên (Word / PowerPoint / PDF / TXT / Ảnh) */}
+          <div className="p-3.5 rounded-xl border border-dashed border-[#C8E0F8] bg-[#F8FAFD] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs">
+                <Paperclip className="w-4 h-4 text-[#1677D2] shrink-0" />
+                <div>
+                  <span className="font-bold text-[#16365C]">Tải lên tài liệu tự soạn của giáo viên</span>
+                  <span className="text-slate-500 ml-1.5">
+                    (Hỗ trợ Word <code className="font-mono">.docx</code>, PowerPoint <code className="font-mono">.pptx</code>,{" "}
+                    <code className="font-mono">.pdf</code>, <code className="font-mono">.txt/.md</code>, Ảnh — tối đa 2.8MB)
+                  </span>
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#1677D2] bg-white hover:bg-[#EDF5FD] text-[#1677D2] text-xs font-bold cursor-pointer">
+                {parsingDoc ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                {parsingDoc ? "Đang đọc tệp..." : uploadedDoc ? "Đổi tài liệu khác" : "Chọn tệp tài liệu"}
+                <input
+                  type="file"
+                  accept=".docx,.pptx,.pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
+                  onChange={handleTeacherDocumentUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {uploadedDoc && (
+              <div className="p-2.5 rounded-[10px] bg-white border border-[#E5EAF1] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-[#1677D2] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#16365C] truncate">{uploadedDoc.attachment.name}</div>
+                    <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
+                      <span>{formatFileSize(uploadedDoc.attachment.sizeBytes)}</span>
+                      {uploadedDoc.pptxSlides.length > 0 && (
+                        <span className="text-[#059669] font-semibold">
+                          · Đã trích xuất {uploadedDoc.pptxSlides.length} slide PowerPoint
+                        </span>
+                      )}
+                      {uploadedDoc.pptxSlides.length === 0 && uploadedDoc.extractedText && (
+                        <span className="text-[#059669] font-semibold">
+                          · Đã trích xuất {uploadedDoc.extractedText.length.toLocaleString("vi-VN")} ký tự cho AI đọc
+                        </span>
+                      )}
+                      {uploadedDoc.attachment.oversizedForInlineStorage && (
+                        <span className="text-amber-700 font-semibold">
+                          · Tệp &gt; 2.8MB: chỉ trích xuất nội dung chữ, không lưu nhúng file gốc
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleBuildDirectFromDocument}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[#A7F3D0] bg-[#ECFDF5] hover:bg-[#059669] hover:text-white text-[#065F46] text-[11px] font-bold cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Mở Slide từ tài liệu (Không cần AI)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadedDoc(null);
+                      setEditorAttachment(null);
+                      setEditorSourceExcerpt(null);
+                    }}
+                    className="p-1.5 rounded-lg border border-[#E5EAF1] hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer !shadow-none"
+                    title="Gỡ tài liệu"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-3">
               <div>
@@ -628,6 +866,41 @@ export function SmartLessonStudioPanel({
             </div>
           }
         >
+          {/* Tài liệu đính kèm trong Trình biên tập */}
+          {editorAttachment && (
+            <div className="mb-4 p-3 rounded-[10px] bg-[#EDF5FD]/70 border border-[#C8E0F8] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#16365C] min-w-0">
+                <Paperclip className="w-4 h-4 text-[#1677D2] shrink-0" />
+                <span className="font-bold truncate">Tài liệu đính kèm: {editorAttachment.name}</span>
+                {editorAttachment.sizeBytes > 0 && (
+                  <span className="text-slate-500 font-mono">({formatFileSize(editorAttachment.sizeBytes)})</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {editorAttachment.dataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => downloadDataUrlFile(editorAttachment.dataUrl!, editorAttachment.name)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#C8E0F8] bg-white hover:bg-[#1677D2] hover:text-white text-[#1677D2] text-[11px] font-bold cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    Tải xuống
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditorAttachment(null);
+                    setEditorSourceExcerpt(null);
+                  }}
+                  className="px-2 py-1 rounded-lg border border-[#E5EAF1] bg-white hover:bg-rose-50 text-rose-600 text-[11px] font-semibold cursor-pointer"
+                >
+                  Gỡ tệp
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Metadata thanh trên */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 pb-4 border-b border-[#E5EAF1]">
             <div>
@@ -982,6 +1255,12 @@ export function SmartLessonStudioPanel({
                           {d.ai_generated && (
                             <span className="px-2 py-0.5 rounded-full bg-[#EDF5FD] border border-[#C8E0F8] text-[#1677D2] text-[10px] font-bold">
                               AI Generated
+                            </span>
+                          )}
+                          {d.attachment_name && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[10px] font-bold">
+                              <Paperclip className="w-2.5 h-2.5" />
+                              Có tài liệu GV
                             </span>
                           )}
                           {d.active_session_id && (

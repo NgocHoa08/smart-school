@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Eye,
   Flame,
   Loader2,
@@ -22,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "../api/client";
+import { downloadDataUrlFile } from "../utils/examHomeworkFileParser";
 import { StatCard } from "./ui/EnterpriseUi";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"];
@@ -231,6 +233,18 @@ export function SmartLessonPresenterModal({
             </span>
           </div>
 
+          {sess?.attachment_name && sess?.attachment_data_url && (
+            <button
+              type="button"
+              onClick={() => downloadDataUrlFile(sess.attachment_data_url, sess.attachment_name)}
+              title={`Tải tài liệu bài giảng: ${sess.attachment_name}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-emerald-500/20 border border-emerald-400/40 hover:bg-emerald-500/35 text-emerald-100 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="max-w-[140px] truncate">{sess.attachment_name}</span>
+            </button>
+          )}
+
           {!isEnded && (
             <button
               type="button"
@@ -243,6 +257,18 @@ export function SmartLessonPresenterModal({
             >
               <BookOpen className="w-3.5 h-3.5" />
               Giáo trình GV
+            </button>
+          )}
+
+          {sess?.attachment_name && sess?.attachment_data_url && (
+            <button
+              type="button"
+              onClick={() => downloadDataUrlFile(sess.attachment_data_url, sess.attachment_name)}
+              title={`Tải tài liệu bài giảng: ${sess.attachment_name}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-emerald-500/20 border border-emerald-400/40 hover:bg-emerald-500/35 text-emerald-100 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="max-w-[140px] truncate">{sess.attachment_name}</span>
             </button>
           )}
 

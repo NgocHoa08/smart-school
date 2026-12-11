@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Flame,
   Loader2,
   Radio,
@@ -15,6 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "../api/client";
+import { downloadDataUrlFile } from "../utils/examHomeworkFileParser";
 import { EmptyState } from "./ui/EnterpriseUi";
 import { SectionCard } from "./ui/SharedUi";
 
@@ -224,16 +226,28 @@ export function SmartLessonStudentLiveView({
                   : `Slide ${Number(sess.current_slide_index) + 1}/${sess.total_slides}`}
               </span>
             </div>
-            {mySummary && (
-              <div className="inline-flex items-center gap-2 text-xs">
-                <span className="px-2 py-0.5 rounded-full bg-[#EDF5FD] border border-[#C8E0F8] text-[#1677D2] font-bold font-mono">
-                  {mySummary.totalPoints} điểm
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] font-bold">
-                  Hạng #{mySummary.rank}
-                </span>
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {sess.attachment_name && sess.attachment_data_url && (
+                <button
+                  type="button"
+                  onClick={() => downloadDataUrlFile(sess.attachment_data_url, sess.attachment_name)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[11px] font-bold hover:bg-[#059669] hover:text-white transition-colors cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  Tài liệu: {sess.attachment_name}
+                </button>
+              )}
+              {mySummary && (
+                <div className="inline-flex items-center gap-2 text-xs">
+                  <span className="px-2 py-0.5 rounded-full bg-[#EDF5FD] border border-[#C8E0F8] text-[#1677D2] font-bold font-mono">
+                    {mySummary.totalPoints} điểm
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] font-bold">
+                    Hạng #{mySummary.rank}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
           {sess.status === "ENDED" ? (

@@ -58,6 +58,10 @@ function inferMimeType(file: File): string {
   if (lower.endsWith(".docx")) {
     return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   }
+  if (lower.endsWith(".pptx")) {
+    return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  }
+  if (lower.endsWith(".ppt")) return "application/vnd.ms-powerpoint";
   if (lower.endsWith(".doc")) return "application/msword";
   if (lower.endsWith(".pdf")) return "application/pdf";
   if (lower.endsWith(".csv")) return "text/csv";
@@ -925,4 +929,144 @@ export function downloadSampleExamTemplate(subjectLabel = "Toán học") {
   ].join("\n");
 
   triggerTextFileDownload("Mau_de_kiem_tra_trac_nghiem.txt", sample);
+}
+
+export interface ParsedTeacherLessonDocument {
+  attachment: UploadedFileAttachment;
+  suggestedTitle: string;
+  extractedText: string;
+  pptxSlides: Array<{ title: string; bullets: string[] }>;
+  isImage: boolean;
+}
+
+/**
+ * Đọc nhanh nội dung từng slide (ppt/slides/slideN.xml) từ tệp PowerPoint .pptx ngay trên trình duyệt.
+ */
+async function extractSlidesFromPptx(file: File): Promise<Array<{ title: string; bullets: string[] }>> {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  const view = new DataView(buf);
+
+  let eocdOffset = -1;
+  const minEocdSearch = Math.max(0, bytes.length - 65558);
+  for (let i = bytes.length - 22; i >= minEocdSearch; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return [];
+
+  const cdSize = view.getUint32(eocdOffset + 12, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  const dec = new TextDecoder("utf-8");
+
+  const slideEntries: Array<{ num: number; xml: string }> = [];
+  let cursor = cdOffset;
+  const cdEnd = cdOffset + cdSize;
+
+  while (cursor + 46 <= cdEnd && cursor + 46 <= bytes.length) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) break;
+    const compMethod = view.getUint16(cursor + 10, true);
+    const compSize = view.getUint32(cursor + 20, true);
+    const nameLen = view.getUint16(cursor + 28, true);
+    const extraLen = view.getUint16(cursor + 30, true);
+    const commentLen = view.getUint16(cursor + 32, true);
+    const localHeaderOffset = view.getUint32(cursor + 42, true);
+    const entryName = dec.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
+    cursor += 46 + nameLen + extraLen + commentLen;
+
+    const m = /^ppt\/slides\/slide(\d+)\.xml$/i.exec(entryName);
+    if (!m) continue;
+
+    if (localHeaderOffset + 30 > bytes.length) continue;
+    const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
+
+    let xml = "";
+    try {
+      if (compMethod === 0) {
+        xml = dec.decode(rawSlice);
+      } else if (compMethod === 8 && typeof DecompressionStream !== "undefined") {
+        const ds = new DecompressionStream("deflate-raw");
+        const writer = ds.writable.getWriter();
+        void writer.write(new Uint8Array(rawSlice));
+        void writer.close();
+        const outBuf = await new Response(ds.readable).arrayBuffer();
+        xml = dec.decode(new Uint8Array(outBuf));
+      }
+    } catch {
+      continue;
+    }
+
+    if (xml) {
+      slideEntries.push({ num: Number(m[1]), xml });
+    }
+  }
+
+  slideEntries.sort((a, b) => a.num - b.num);
+  return slideEntries
+    .map((entry) => {
+      const paragraphs: string[] = [];
+      const pMatches = entry.xml.match(/<a:p\b[\s\S]*?<\/a:p>/g) || [];
+      for (const pXml of pMatches) {
+        const texts = Array.from(pXml.matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g))
+          .map((x) =>
+            x[1]
+              .replace(/&amp;/g, "&")
+              .replace(/&lt;/g, "<")
+              .replace(/&gt;/g, ">")
+              .replace(/&quot;/g, '"')
+              .replace(/&apos;/g, "'")
+          )
+          .join("")
+          .trim();
+        if (texts) paragraphs.push(texts);
+      }
+      if (paragraphs.length === 0) return null;
+      return {
+        title: paragraphs[0].slice(0, 120),
+        bullets: paragraphs.slice(1, 7),
+      };
+    })
+    .filter((x): x is { title: string; bullets: string[] } => Boolean(x));
+}
+
+/**
+ * Đọc & đóng gói tài liệu giáo viên tự soạn (.docx, .pptx, .pdf, .txt, .md, ảnh) cho Bài giảng Thông minh AI.
+ */
+export async function parseTeacherLessonDocument(file: File): Promise<ParsedTeacherLessonDocument> {
+  const attachment = await buildAttachmentPayload(file);
+  const suggestedTitle = cleanTitleFromFilename(file.name);
+  const lower = file.name.toLowerCase();
+  const isImage =
+    attachment.mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(lower);
+
+  let extractedText = "";
+  let pptxSlides: Array<{ title: string; bullets: string[] }> = [];
+
+  try {
+    if (lower.endsWith(".docx")) {
+      extractedText = await extractTextFromDocx(file);
+    } else if (lower.endsWith(".pptx")) {
+      pptxSlides = await extractSlidesFromPptx(file);
+      extractedText = pptxSlides
+        .map((s, idx) => `Slide ${idx + 1}: ${s.title}\n${s.bullets.map((b) => `- ${b}`).join("\n")}`)
+        .join("\n\n");
+    } else if (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv")) {
+      extractedText = await file.text();
+    }
+  } catch {
+    extractedText = "";
+  }
+
+  return {
+    attachment,
+    suggestedTitle,
+    extractedText: extractedText.trim().slice(0, 14000),
+    pptxSlides,
+    isImage,
+  };
 }

@@ -77,6 +77,8 @@ function buildFallbackSmartLessonSlides(params: {
   slideCount: number;
   quizCount: number;
   difficulty: string;
+  sourceDocumentName?: string;
+  sourceDocumentText?: string;
 }): SmartLessonSlide[] {
   const subjectLabel = SUBJECT_LABELS_VI[params.subjectCode] || params.subjectCode;
   const topic = (params.topicGdpt2018 || params.title).trim();
@@ -85,6 +87,47 @@ function buildFallbackSmartLessonSlides(params: {
     `Hiểu rõ khái niệm trọng tâm, vận dụng giải quyết tình huống thực tiễn môn ${subjectLabel} theo GDPT 2018.`;
   const diffLabel =
     params.difficulty === "ADVANCED" ? "Nâng cao" : params.difficulty === "REVIEW" ? "Ôn tập tổng hợp" : "Cơ bản";
+
+  // Nếu giáo viên tải lên tài liệu tự soạn có văn bản trích xuất -> tách các đoạn trọng tâm đưa trực tiếp vào slide!
+  const docLines = (params.sourceDocumentText || "")
+    .split(/\r?\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 12)
+    .slice(0, 30);
+
+  const docDerivedTemplates: Array<{
+    title: string;
+    subtitle: string;
+    bulletPoints: string[];
+    exampleBox: string;
+    teacherNotes: string;
+  }> = [];
+
+  if (docLines.length >= 2) {
+    const chunkSize = Math.max(2, Math.min(4, Math.ceil(docLines.length / Math.max(2, (params.slideCount || 5) - 1))));
+    docDerivedTemplates.push({
+      title: `${params.title}`,
+      subtitle: `Từ tài liệu giáo viên: ${params.sourceDocumentName || "Giáo án tự soạn"} · Môn ${subjectLabel}`,
+      bulletPoints: [
+        `Chủ đề trọng tâm: ${topic}`,
+        `Mục tiêu bài học: ${objText}`,
+        `Tài liệu nguồn đính kèm: ${params.sourceDocumentName || "Tài liệu giáo viên tự soạn"} (${docLines.length} ý chính đã trích xuất).`,
+      ],
+      exampleBox: `Gợi ý khởi động: Học sinh theo dõi tài liệu đính kèm và chuẩn bị tham gia Mini-game kiểm tra nhanh.`,
+      teacherNotes: `Giới thiệu mục tiêu tiết học bám sát tài liệu "${params.sourceDocumentName || params.title}" của giáo viên.`,
+    });
+    for (let i = 0; i < docLines.length; i += chunkSize) {
+      const slice = docLines.slice(i, i + chunkSize);
+      const partNo = docDerivedTemplates.length;
+      docDerivedTemplates.push({
+        title: `${partNo}. ${slice[0].slice(0, 72)}${slice[0].length > 72 ? "..." : ""}`,
+        subtitle: `Trích từ tài liệu "${params.sourceDocumentName || params.title}"`,
+        bulletPoints: slice.map((line) => (line.length > 220 ? `${line.slice(0, 217)}...` : line)),
+        exampleBox: `Thảo luận nhanh: Liên hệ nội dung phần ${partNo} với ví dụ thực tế môn ${subjectLabel}.`,
+        teacherNotes: `Giảng sâu theo giáo án gốc của giáo viên ở mục ${partNo}; có thể mở tệp đính kèm gốc nếu cần chiếu hình/bảng chi tiết.`,
+      });
+    }
+  }
 
   const contentTemplates: Array<{
     title: string;
@@ -254,11 +297,12 @@ function buildFallbackSmartLessonSlides(params: {
   const desiredContent = Math.max(2, Math.min(10, params.slideCount || 5));
   const desiredQuiz = Math.max(1, Math.min(8, params.quizCount || 4));
 
+  const effectiveTemplates = docDerivedTemplates.length >= 2 ? docDerivedTemplates : contentTemplates;
   const pickedContents = Array.from({ length: desiredContent }, (_, i) => {
-    const tpl = contentTemplates[i % contentTemplates.length];
+    const tpl = effectiveTemplates[i % effectiveTemplates.length];
     return {
       ...tpl,
-      title: i < contentTemplates.length ? tpl.title : `${i + 1}. Mở rộng chuyên sâu — ${topic}`,
+      title: i < effectiveTemplates.length ? tpl.title : `${i + 1}. Mở rộng chuyên sâu — ${topic}`,
     };
   });
   const pickedQuizzes = Array.from({ length: desiredQuiz }, (_, i) => quizTemplates[i % quizTemplates.length]);
@@ -928,6 +972,8 @@ export class GovernedAiService {
       slideCount?: number;
       quizCount?: number;
       difficulty?: "BASIC" | "ADVANCED" | "REVIEW";
+      sourceDocumentName?: string;
+      sourceDocumentText?: string;
     }
   ): Promise<{
     title: string;
@@ -956,7 +1002,9 @@ export class GovernedAiService {
     const studentsRes = await tx.query<{ full_name: string }>(`SELECT full_name FROM public.sis_students`);
     const studentNames = studentsRes.rows.map((r) => r.full_name);
 
-    const rawCombined = `${rawTitle}\n${params.topicGdpt2018 || ""}\n${params.objectives || ""}`;
+    const rawSourceDocText = (params.sourceDocumentText || "").trim().slice(0, 12000);
+    const sourceDocName = (params.sourceDocumentName || "").trim().slice(0, 200);
+    const rawCombined = `${rawTitle}\n${params.topicGdpt2018 || ""}\n${params.objectives || ""}\n${rawSourceDocText.slice(0, 4000)}`;
     const piiCheck = childPrivacyPiiGateway.redactForExternalAi(rawCombined, studentNames);
     const cleanTitle = childPrivacyPiiGateway.redactForExternalAi(rawTitle, studentNames).sanitizedText;
     const cleanTopic = childPrivacyPiiGateway.redactForExternalAi(
@@ -967,6 +1015,9 @@ export class GovernedAiService {
       (params.objectives || "").trim(),
       studentNames
     ).sanitizedText;
+    const cleanSourceDocText = rawSourceDocText
+      ? childPrivacyPiiGateway.redactForExternalAi(rawSourceDocText, studentNames).sanitizedText
+      : "";
 
     let slides: SmartLessonSlide[] = [];
     let aiModelUsed = "THS Smart Lesson AI Engine (GDPT 2018 Built-in)";
@@ -989,7 +1040,12 @@ export class GovernedAiService {
           `Chủ đề GDPT 2018: ${cleanTopic}`,
           `Mục tiêu / Yêu cầu cần đạt: ${cleanObjectives || "Theo chuẩn kiến thức kỹ năng GDPT 2018"}`,
           `Mức độ: ${difficulty === "ADVANCED" ? "Nâng cao" : difficulty === "REVIEW" ? "Ôn tập" : "Cơ bản"}`,
-        ].join("\n");
+          cleanSourceDocText
+            ? `Tài liệu tự soạn của giáo viên (${sourceDocName || "Giáo án đính kèm"}) — HÃY BÁM SÁT NỘI DUNG NÀY ĐỂ TẠO SLIDE VÀ CÂU HỎI MINI-GAME:\n${cleanSourceDocText.slice(0, 6500)}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n");
 
         const out =
           freeKey.provider === "GEMINI_FREE"
@@ -1049,6 +1105,8 @@ export class GovernedAiService {
         slideCount,
         quizCount,
         difficulty,
+        sourceDocumentName: sourceDocName || undefined,
+        sourceDocumentText: cleanSourceDocText || undefined,
       });
     }
 

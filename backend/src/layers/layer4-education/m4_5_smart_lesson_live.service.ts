@@ -274,6 +274,11 @@ export class SmartLessonLiveService {
       aiModelUsed?: string | null;
       slides: SmartLessonSlide[];
       status?: "DRAFT" | "READY";
+      attachmentName?: string | null;
+      attachmentMime?: string | null;
+      attachmentSizeBytes?: number | null;
+      attachmentDataUrl?: string | null;
+      sourceDocumentExcerpt?: string | null;
     }
   ) {
     this.assertTeacherCanManage(actor, "soạn bài giảng thông minh");
@@ -290,8 +295,9 @@ export class SmartLessonLiveService {
     const inserted = await tx.query(
       `INSERT INTO public.smart_lesson_decks
         (school_id, class_id, subject_code, timetable_slot_id, author_id, title, topic_gdpt2018, objectives,
-         ai_generated, ai_model_used, slides_json, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ai_generated, ai_model_used, slides_json, status,
+         attachment_name, attachment_mime, attachment_size_bytes, attachment_data_url, source_document_excerpt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING *`,
       [
         actor.school_id,
@@ -306,6 +312,11 @@ export class SmartLessonLiveService {
         params.aiModelUsed || null,
         JSON.stringify(slides),
         params.status === "DRAFT" ? "DRAFT" : "READY",
+        params.attachmentName ? String(params.attachmentName).trim().slice(0, 240) : null,
+        params.attachmentMime ? String(params.attachmentMime).trim().slice(0, 120) : null,
+        params.attachmentSizeBytes ? Math.max(0, Number(params.attachmentSizeBytes) || 0) : null,
+        params.attachmentDataUrl && typeof params.attachmentDataUrl === "string" ? params.attachmentDataUrl : null,
+        params.sourceDocumentExcerpt ? String(params.sourceDocumentExcerpt).trim().slice(0, 4000) : null,
       ]
     );
     const deck = inserted.rows[0];
@@ -344,6 +355,11 @@ export class SmartLessonLiveService {
       objectives?: string;
       slides?: SmartLessonSlide[];
       status?: "DRAFT" | "READY" | "ARCHIVED";
+      attachmentName?: string | null;
+      attachmentMime?: string | null;
+      attachmentSizeBytes?: number | null;
+      attachmentDataUrl?: string | null;
+      sourceDocumentExcerpt?: string | null;
     }
   ) {
     this.assertTeacherCanManage(actor, "chỉnh sửa bài giảng thông minh");
@@ -357,6 +373,37 @@ export class SmartLessonLiveService {
     }
 
     const nextSlides = params.slides !== undefined ? normalizeSlides(params.slides) : parseSlidesJson(cur.slides_json);
+    const nextAttachmentName =
+      params.attachmentName !== undefined
+        ? params.attachmentName
+          ? String(params.attachmentName).trim().slice(0, 240)
+          : null
+        : cur.attachment_name;
+    const nextAttachmentMime =
+      params.attachmentMime !== undefined
+        ? params.attachmentMime
+          ? String(params.attachmentMime).trim().slice(0, 120)
+          : null
+        : cur.attachment_mime;
+    const nextAttachmentSize =
+      params.attachmentSizeBytes !== undefined
+        ? params.attachmentSizeBytes
+          ? Math.max(0, Number(params.attachmentSizeBytes) || 0)
+          : null
+        : cur.attachment_size_bytes;
+    const nextAttachmentDataUrl =
+      params.attachmentDataUrl !== undefined
+        ? params.attachmentDataUrl && typeof params.attachmentDataUrl === "string"
+          ? params.attachmentDataUrl
+          : null
+        : cur.attachment_data_url;
+    const nextSourceExcerpt =
+      params.sourceDocumentExcerpt !== undefined
+        ? params.sourceDocumentExcerpt
+          ? String(params.sourceDocumentExcerpt).trim().slice(0, 4000)
+          : null
+        : cur.source_document_excerpt;
+
     const updated = await tx.query(
       `UPDATE public.smart_lesson_decks
        SET class_id = COALESCE(NULLIF($2, '')::uuid, class_id),
@@ -367,6 +414,11 @@ export class SmartLessonLiveService {
            objectives = COALESCE($7, objectives),
            slides_json = $8,
            status = COALESCE(NULLIF($9, ''), status),
+           attachment_name = $10,
+           attachment_mime = $11,
+           attachment_size_bytes = $12,
+           attachment_data_url = $13,
+           source_document_excerpt = $14,
            updated_at = now()
        WHERE deck_id = $1
        RETURNING *`,
@@ -384,6 +436,11 @@ export class SmartLessonLiveService {
         params.objectives !== undefined ? String(params.objectives).trim() : cur.objectives,
         JSON.stringify(nextSlides),
         params.status || cur.status,
+        nextAttachmentName,
+        nextAttachmentMime,
+        nextAttachmentSize,
+        nextAttachmentDataUrl,
+        nextSourceExcerpt,
       ]
     );
 
@@ -543,6 +600,7 @@ export class SmartLessonLiveService {
   async getLiveSessionState(tx: SqlClient, actor: AuthTokenPayload, sessionId: string) {
     const sessRes = await tx.query(
       `SELECT s.*, d.title AS deck_title, d.subject_code, d.topic_gdpt2018, d.objectives, d.slides_json,
+              d.attachment_name, d.attachment_mime, d.attachment_size_bytes, d.attachment_data_url,
               c.class_name, c.grade_level, c.room_code,
               u.full_name AS teacher_name,
               ts.day_of_week, ts.period_no
@@ -806,6 +864,10 @@ export class SmartLessonLiveService {
         question_opened_at: sess.question_opened_at,
         started_at: sess.started_at,
         ended_at: sess.ended_at,
+        attachment_name: sess.attachment_name || null,
+        attachment_mime: sess.attachment_mime || null,
+        attachment_size_bytes: sess.attachment_size_bytes || null,
+        attachment_data_url: sess.attachment_data_url || null,
       },
       serverNowMs,
       remainingSeconds,

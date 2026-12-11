@@ -603,7 +603,37 @@ function AuthenticatedWorkspaceShell() {
     [profile, getSlicesForPath, applyBundledSlices]
   );
 
-  const refreshAllWorkspaceData = useCallback(() => refreshRouteData(undefined, true), [refreshRouteData]);
+  const refreshAllWorkspaceData = useCallback(async () => {
+    if (!profile) return;
+    // Xóa toàn bộ dấu cache liên trang để mọi màn hình (Quản lý lớp học, Danh sách HS, Sổ điểm, Quản lý mọi người, Tổng quan)
+    // luôn nhận dữ liệu mới nhất đồng bộ 100% sau bất kỳ thao tác thêm/sửa/xóa/chuyển lớp/lên lớp/tốt nghiệp nào.
+    const previouslyLoaded = Object.keys(sliceFetchedAtRef.current) as SliceKey[];
+    sliceFetchedAtRef.current = {};
+
+    const currentNeeded = getSlicesForPath(pathnameRef.current, profile.primary_role);
+    const syncedSet = new Set<SliceKey>(currentNeeded);
+    // Luôn đồng bộ thêm sis/gb/people nếu vai trò có quyền và từng tải để không bao giờ lệch giữa GV quản lý & List HS
+    for (const coreSlice of ["sis", "gb", "people"] as SliceKey[]) {
+      if (previouslyLoaded.includes(coreSlice)) {
+        syncedSet.add(coreSlice);
+      }
+    }
+    const targetSlices = Array.from(syncedSet);
+    if (targetSlices.length === 0) return;
+
+    try {
+      const res = await api.request<{ slices?: Record<string, any> }>(
+        `/portals/workspace-bundle?slices=${targetSlices.join(",")}`
+      );
+      if (res?.slices) {
+        applyBundledSlices(res.slices);
+        return;
+      }
+    } catch {
+      // Fallback sang refreshRouteData nếu bundle lỗi tạm thời
+    }
+    await refreshRouteData(undefined, true);
+  }, [profile, getSlicesForPath, applyBundledSlices, refreshRouteData]);
 
   const refreshBootstrap = useCallback(async (force = false) => {
     try {

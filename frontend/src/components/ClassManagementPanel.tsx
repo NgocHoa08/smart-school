@@ -232,6 +232,14 @@ export function ClassManagementPanel({
   const [stuSearch, setStuSearch] = useState("");
   const [stuGenderFilter, setStuGenderFilter] = useState("ALL");
   const [stuExemptFilter, setStuExemptFilter] = useState("ALL");
+  const [showAddStudentInClass, setShowAddStudentInClass] = useState(false);
+  const [addingStudentBusy, setAddingStudentBusy] = useState(false);
+  const [newClassStuName, setNewClassStuName] = useState("");
+  const [newClassStuCode, setNewClassStuCode] = useState(() => `MOET-HS-${Math.floor(261100 + Math.random() * 880)}`);
+  const [newClassStuDob, setNewClassStuDob] = useState("2010-08-15");
+  const [newClassStuGender, setNewClassStuGender] = useState<"Nam" | "Nữ">("Nam");
+  const [newClassStuParentName, setNewClassStuParentName] = useState("");
+  const [newClassStuParentPhone, setNewClassStuParentPhone] = useState("");
 
   // Bộ lọc & CRUD tài sản bên trong lớp đang mở (0ms Optimistic UI)
   const [assetSearch, setAssetSearch] = useState("");
@@ -671,12 +679,50 @@ export function ClassManagementPanel({
     setSelectedClassId(classId);
     setDetailTab(initialSubTab);
     setShowAddAssetForm(false);
+    setShowAddStudentInClass(false);
     setEditingAssetId(null);
     setConfirmDeleteAssetId(null);
     setStuSearch("");
     setAssetSearch("");
     setAssetCatFilter("ALL");
     setAssetStatusFilter("ALL");
+  };
+
+  const handleAddStudentToSelectedClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedClass || addingStudentBusy) return;
+    const fullName = newClassStuName.trim();
+    const code = newClassStuCode.trim();
+    if (!fullName || !code) {
+      notify("Vui lòng nhập đầy đủ Họ tên học sinh và Mã Bộ GDĐT.", true);
+      return;
+    }
+    setAddingStudentBusy(true);
+    try {
+      await api.request("/sis/students", {
+        method: "POST",
+        body: JSON.stringify({
+          moetStudentCode: code,
+          fullName,
+          dateOfBirth: newClassStuDob,
+          gender: newClassStuGender,
+          classId: selectedClass.class_id,
+          guardianName: newClassStuParentName.trim() || undefined,
+          guardianPhone: newClassStuParentPhone.trim() || undefined,
+        }),
+      });
+      notify(`Đã thêm học sinh "${fullName}" vào Lớp ${selectedClass.class_name} và đồng bộ toàn hệ thống (Danh sách HS · Sổ điểm).`);
+      setNewClassStuName("");
+      setNewClassStuCode(`MOET-HS-${Math.floor(261100 + Math.random() * 880)}`);
+      setNewClassStuParentName("");
+      setNewClassStuParentPhone("");
+      setShowAddStudentInClass(false);
+      await onRefresh();
+    } catch (err: any) {
+      notify(err?.message || "Không thể thêm học sinh vào lớp.", true);
+    } finally {
+      setAddingStudentBusy(false);
+    }
   };
 
   return (
@@ -1098,10 +1144,96 @@ export function ClassManagementPanel({
               {detailTab === "STUDENTS" && (
                 <SectionCard
                   title={`Danh sách Học sinh Lớp ${selectedClass.class_name} (${selectedClassStudents.length} học sinh)`}
-                  subtitle="Bấm trực tiếp vào bất kỳ học sinh nào để mở Hồ sơ chi tiết (thông tin cá nhân, Bố · Mẹ, địa chỉ gia đình và bảng điểm các môn)"
+                  subtitle="Đồng bộ trực tiếp với Danh sách Học sinh toàn trường & Sổ điểm · Bấm vào học sinh để xem hồ sơ hoặc Chuyển / Lên lớp"
                   moduleTag="M3.1 · SIS"
                   noPadding
+                  headerRight={
+                    canManageLifecycle ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddStudentInClass((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        {showAddStudentInClass ? "Đóng biểu mẫu" : `Thêm HS vào Lớp ${selectedClass.class_name}`}
+                      </button>
+                    ) : undefined
+                  }
                 >
+                  {canManageLifecycle && showAddStudentInClass && (
+                    <form
+                      onSubmit={handleAddStudentToSelectedClass}
+                      className="p-4 bg-[#F8FAFD] border-b border-[#E5EAF1] space-y-3"
+                    >
+                      <div className="text-xs font-bold text-[#16365C]">
+                        Tiếp nhận học sinh mới trực tiếp vào Lớp {selectedClass.class_name} (Tự đồng bộ Danh sách HS &amp; Sổ điểm)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        <input
+                          type="text"
+                          required
+                          value={newClassStuName}
+                          onChange={(e) => setNewClassStuName(e.target.value)}
+                          placeholder="Họ và tên học sinh *"
+                          className="px-3 py-2 text-xs bg-white border border-[#E5EAF1] rounded-[10px]"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={newClassStuCode}
+                          onChange={(e) => setNewClassStuCode(e.target.value)}
+                          placeholder="Mã HS Bộ GDĐT *"
+                          className="px-3 py-2 text-xs font-mono bg-white border border-[#E5EAF1] rounded-[10px]"
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="date"
+                            value={newClassStuDob}
+                            onChange={(e) => setNewClassStuDob(e.target.value)}
+                            className="flex-1 px-2.5 py-2 text-xs bg-white border border-[#E5EAF1] rounded-[10px]"
+                          />
+                          <select
+                            value={newClassStuGender}
+                            onChange={(e) => setNewClassStuGender(e.target.value as "Nam" | "Nữ")}
+                            className="px-2.5 py-2 text-xs bg-white border border-[#E5EAF1] rounded-[10px]"
+                          >
+                            <option value="Nam">Nam</option>
+                            <option value="Nữ">Nữ</option>
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          value={newClassStuParentName}
+                          onChange={(e) => setNewClassStuParentName(e.target.value)}
+                          placeholder="Họ tên phụ huynh (tùy chọn)"
+                          className="px-3 py-2 text-xs bg-white border border-[#E5EAF1] rounded-[10px]"
+                        />
+                        <input
+                          type="text"
+                          value={newClassStuParentPhone}
+                          onChange={(e) => setNewClassStuParentPhone(e.target.value)}
+                          placeholder="SĐT phụ huynh (tùy chọn)"
+                          className="px-3 py-2 text-xs font-mono bg-white border border-[#E5EAF1] rounded-[10px]"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowAddStudentInClass(false)}
+                            className="px-3 py-2 rounded-[10px] border border-[#E5EAF1] bg-white text-xs font-semibold text-slate-600 cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={addingStudentBusy}
+                            className="px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            {addingStudentBusy ? "Đang lưu..." : "Lưu & Đồng bộ"}
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  )}
                   <div className="p-4 border-b border-slate-100">
                     <FilterBar
                       className=""

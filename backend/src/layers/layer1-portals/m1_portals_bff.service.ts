@@ -42,7 +42,8 @@ export class RolePortalsBffService {
         FROM public.sis_students s
         JOIN public.sis_classes c ON c.class_id = s.current_class_id
         LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
-        WHERE c.homeroom_teacher_id = $1
+        WHERE s.lifecycle_status = 'ACTIVE'
+          AND c.homeroom_teacher_id = $1
         ORDER BY s.moet_student_code ASC
       `;
       params = [actor.sub];
@@ -53,7 +54,8 @@ export class RolePortalsBffService {
         FROM public.sis_students s
         LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
         LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
-        ORDER BY s.moet_student_code ASC LIMIT 25
+        WHERE s.lifecycle_status = 'ACTIVE'
+        ORDER BY s.moet_student_code ASC
       `;
       params = [];
     }

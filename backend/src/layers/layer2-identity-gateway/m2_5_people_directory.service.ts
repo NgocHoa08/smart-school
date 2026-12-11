@@ -22,7 +22,7 @@ export const VALID_IAM_ROLES = [
 ] as const;
 
 export const VALID_ACCOUNT_STATUSES = ["ACTIVE", "LOCKED", "INACTIVE"] as const;
-export const VALID_STUDENT_LIFECYCLE = ["ACTIVE", "RESERVED", "TRANSFERRED_OUT", "GRADUATED"] as const;
+export const VALID_STUDENT_LIFECYCLE = ["ACTIVE", "RESERVED", "TRANSFERRED_OUT", "DROPPED_OUT", "GRADUATED"] as const;
 
 const STAFF_ROLES = new Set<string>([
   "PRINCIPAL",
@@ -799,6 +799,10 @@ export class PeopleDirectoryAdminService {
           `UPDATE public.gb_score_entries SET class_id = $2 WHERE student_id = $1 AND lock_status = 'OPEN'`,
           [stu.student_id, nextClassId]
         );
+      }
+      if (nextLifecycle !== "ACTIVE") {
+        await tx.query(`UPDATE public.sis_students SET current_class_id = NULL WHERE student_id = $1`, [stu.student_id]);
+        await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [stu.student_id]);
       }
     }
 

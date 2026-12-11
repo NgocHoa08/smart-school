@@ -58,6 +58,7 @@ export class CoreSisService {
   async getSchoolAcademicStructure(tx: SqlClient, actor?: AuthTokenPayload) {
     const role = actor?.primary_role;
     const isHomeroomOnly = role === "HOMEROOM_TEACHER" && Boolean(actor);
+    const isSubjectTeacherOnly = role === "SUBJECT_TEACHER" && Boolean(actor);
 
     const studentsPromise =
       role === "STUDENT" && actor
@@ -136,7 +137,42 @@ export class CoreSisService {
                  ORDER BY s.moet_student_code ASC`,
                 [actor.sub]
               )
-            : tx.query(
+            : isSubjectTeacherOnly && actor
+              ? tx.query(
+                  `SELECT s.*, c.class_name, c.grade_level, c.room_code,
+                          hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
+                          gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
+                          gl_info.guardian_phone, gl_info.guardian_email,
+                          cs.conduct_rating, cs.academic_rating, cs.unexcused_absences, cs.excused_absences
+                   FROM public.sis_students s
+                   JOIN public.sis_classes c ON c.class_id = s.current_class_id
+                   LEFT JOIN public.iam_users hm ON hm.user_id = c.homeroom_teacher_id
+                   LEFT JOIN LATERAL (
+                     SELECT u.user_id AS guardian_user_id, u.full_name AS guardian_name, gl.relationship,
+                            u.phone_masked AS guardian_phone, u.email AS guardian_email
+                     FROM public.sis_guardian_links gl
+                     JOIN public.iam_users u ON u.user_id = gl.guardian_user_id
+                     WHERE gl.student_id = s.student_id AND gl.active = true
+                     LIMIT 1
+                   ) gl_info ON true
+                   LEFT JOIN LATERAL (
+                     SELECT conduct_rating, academic_rating, unexcused_absences, excused_absences
+                     FROM public.gb_conduct_summaries gcs
+                     WHERE gcs.student_id = s.student_id
+                     ORDER BY gcs.semester DESC LIMIT 1
+                   ) cs ON true
+                   WHERE s.lifecycle_status = 'ACTIVE'
+                     AND (
+                       c.homeroom_teacher_id = $1
+                       OR EXISTS (
+                         SELECT 1 FROM public.sis_teaching_assignments ta
+                         WHERE ta.class_id = c.class_id AND ta.teacher_id = $1 AND ta.active = true
+                       )
+                     )
+                   ORDER BY s.moet_student_code ASC`,
+                  [actor.sub]
+                )
+              : tx.query(
                 `SELECT s.*, c.class_name, c.grade_level, c.room_code,
                         hm.full_name AS homeroom_teacher_name, hm.email AS homeroom_teacher_email,
                         gl_info.guardian_user_id, gl_info.guardian_name, gl_info.relationship AS guardian_relationship,
@@ -231,7 +267,21 @@ export class CoreSisService {
              ORDER BY c.grade_level, c.class_name`,
             [actor.sub]
           )
-        : tx.query(
+        : isSubjectTeacherOnly && actor
+          ? tx.query(
+              `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
+                      (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
+               FROM public.sis_classes c
+               LEFT JOIN public.iam_users u ON u.user_id = c.homeroom_teacher_id
+               WHERE c.homeroom_teacher_id = $1
+                  OR EXISTS (
+                    SELECT 1 FROM public.sis_teaching_assignments ta
+                    WHERE ta.class_id = c.class_id AND ta.teacher_id = $1 AND ta.active = true
+                  )
+               ORDER BY c.grade_level, c.class_name`,
+              [actor.sub]
+            )
+          : tx.query(
             `SELECT c.*, u.full_name AS homeroom_teacher_name, u.email AS homeroom_teacher_email, u.phone_masked AS homeroom_teacher_phone,
                     (SELECT count(*)::int FROM public.sis_students s WHERE s.current_class_id = c.class_id AND s.lifecycle_status = 'ACTIVE') AS student_count
              FROM public.sis_classes c
@@ -1032,6 +1082,9 @@ export class CoreSisService {
             [studentId, nextClassId]
           )
         : Promise.resolve(null),
+      cur.user_id && nextName !== cur.full_name
+        ? tx.query(`UPDATE public.iam_users SET full_name = $2 WHERE user_id = $1`, [cur.user_id, nextName])
+        : Promise.resolve(null),
       wormAuditService.append(tx, {
         schoolId: actor.school_id,
         actorUserId: actor.sub,
@@ -1050,6 +1103,10 @@ export class CoreSisService {
       }),
     ]);
 
+    if (nextClassId && nextClassId !== cur.current_class_id) {
+      await this.ensureScoreEntriesForClass(tx, actor.school_id, nextClassId, studentId);
+    }
+
     return { ...updated.rows[0], ...(guardianInfo || {}) };
   }
 
@@ -1057,16 +1114,32 @@ export class CoreSisService {
     if (!["SCHOOL_ADMIN", "PRINCIPAL", "VICE_PRINCIPAL", "REGISTRAR", "HOMEROOM_TEACHER"].includes(actor.primary_role)) {
       throw new Error("RBAC_DENIED: Chỉ Admin, Ban Giám hiệu, Giáo vụ hoặc GVCN lớp đó mới có quyền xóa / chuyển trường hồ sơ học sinh.");
     }
-    const existing = await tx.query(`SELECT * FROM public.sis_students WHERE student_id = $1 LIMIT 1`, [studentId]);
+    const existing = await tx.query(
+      `SELECT s.*, c.class_name AS current_class_name, c.grade_level AS current_grade_level
+       FROM public.sis_students s
+       LEFT JOIN public.sis_classes c ON c.class_id = s.current_class_id
+       WHERE s.student_id = $1 LIMIT 1`,
+      [studentId]
+    );
     if (!existing.rows[0]) {
       throw new Error("Không tìm thấy hồ sơ học sinh cần xóa.");
     }
-    await this.assertHomeroomTeacherOwnsClass(tx, actor, existing.rows[0].current_class_id, "xóa/chuyển trường học sinh");
+    const cur = existing.rows[0];
+    await this.assertHomeroomTeacherOwnsClass(tx, actor, cur.current_class_id, "xóa/chuyển trường học sinh");
 
     await tx.query(`UPDATE public.sis_guardian_links SET active = false WHERE student_id = $1`, [studentId]);
-    await tx.query(`UPDATE public.sis_students SET lifecycle_status = 'TRANSFERRED_OUT' WHERE student_id = $1`, [
-      studentId,
-    ]);
+    await tx.query(
+      `UPDATE public.sis_students
+       SET lifecycle_status = 'TRANSFERRED_OUT',
+           current_class_id = NULL,
+           last_class_name = COALESCE($2, last_class_name),
+           last_grade_level = COALESCE($3, last_grade_level)
+       WHERE student_id = $1`,
+      [studentId, cur.current_class_name || null, cur.current_grade_level ?? null]
+    );
+    if (cur.user_id) {
+      await tx.query(`UPDATE public.iam_users SET status = 'INACTIVE' WHERE user_id = $1`, [cur.user_id]);
+    }
 
     await wormAuditService.append(tx, {
       schoolId: actor.school_id,
@@ -2340,6 +2413,10 @@ export class CoreSisService {
         [s.student_id, targetClass.class_id, s.current_class_name, s.current_grade_level, reason]
       );
 
+      await tx.query(
+        `UPDATE public.gb_score_entries SET class_id = $2 WHERE student_id = $1 AND lock_status = 'OPEN'`,
+        [s.student_id, targetClass.class_id]
+      );
       await this.ensureScoreEntriesForClass(tx, actor.school_id, targetClass.class_id, s.student_id);
 
       await tx.query(

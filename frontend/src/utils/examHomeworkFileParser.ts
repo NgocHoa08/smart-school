@@ -931,12 +931,341 @@ export function downloadSampleExamTemplate(subjectLabel = "Toán học") {
   triggerTextFileDownload("Mau_de_kiem_tra_trac_nghiem.txt", sample);
 }
 
+export interface StructuredDocumentSlide {
+  slideId: string;
+  orderIndex: number;
+  type: "CONTENT" | "QUIZ_MCQ" | "QUIZ_TRUE_FALSE" | "POLL";
+  title: string;
+  subtitle?: string;
+  bulletPoints?: string[];
+  exampleBox?: string;
+  teacherNotes?: string;
+  imageDataUrl?: string | null;
+  questionPrompt?: string;
+  options?: string[];
+  correctOptionIndex?: number | null;
+  explanation?: string;
+  timeLimitSeconds?: number;
+  basePoints?: number;
+}
+
 export interface ParsedTeacherLessonDocument {
   attachment: UploadedFileAttachment;
   suggestedTitle: string;
   extractedText: string;
   pptxSlides: Array<{ title: string; bullets: string[] }>;
+  structuredSlides: StructuredDocumentSlide[];
   isImage: boolean;
+}
+
+const ADMIN_NOISE_PATTERNS = [
+  /^sở\s+giáo\s+dục/i,
+  /^phòng\s+giáo\s+dục/i,
+  /^cộng\s+hòa\s+xã\s+hội/i,
+  /^độc\s+lập\s*[-–]/i,
+  /^trường\s+(thpt|thcs|tiểu\s+học)/i,
+  /^tổ\s+chuyên\s+môn/i,
+  /^họ\s+và\s+tên\s+học\s+sinh/i,
+  /^mã\s+hs\s*\/\s*điểm/i,
+  /^\.{4,}/,
+  /^\(lưu\s+ý\s+dành\s+cho\s+giáo\s+viên/i,
+  /^lớp\s+áp\s+dụng$/i,
+  /^chủ\s+đề\s+bài\s+học$/i,
+  /^hạng\s+mục$/i,
+  /^tiêu\s+chí\s+chấm\s+điểm/i,
+  /^điểm\s+tối\s+đa$/i,
+];
+
+function isAdminNoiseLine(line: string): boolean {
+  const t = line.trim();
+  if (!t || t.length < 2) return true;
+  if (/^[._\-=\s]+$/.test(t)) return true;
+  return ADMIN_NOISE_PATTERNS.some((re) => re.test(t));
+}
+
+/**
+ * Bộ phân tách ngữ nghĩa tài liệu giáo viên:
+ * - Mỗi "Bài 1 / Bài 2 / Mục I / Hoạt động 1..." -> 1 Slide bài tập / kiến thức riêng biệt (không cắt ngang đề)
+ * - Mỗi "Câu 1 / Câu 2..." có phương án A. B. C. D. -> 1 Slide Mini-game Quizizz riêng biệt (tự bắt đáp án đúng *A.)
+ * - Phần Rubric / Tiêu chí chấm -> 1 Slide tổng kết cuối
+ */
+export function buildStructuredSlidesFromText(
+  rawText: string,
+  docTitle: string,
+  fileName: string
+): StructuredDocumentSlide[] {
+  const rawLines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter((l) => l.length > 0);
+
+  const slides: StructuredDocumentSlide[] = [];
+  let introTitle = docTitle;
+  const introBullets: string[] = [];
+
+  // 1. Tách riêng các câu trắc nghiệm (Câu N ... + A. B. C. D.) và các khối Bài N / Phần / Mục
+  const isExerciseHeader = (line: string) =>
+    /^(bài\s+\d+|bài\s+tập\s+\d+|hoạt\s+động\s+\d+|mục\s+\d+|chủ\s+đề\s+\d+|vấn\s+đề\s+\d+)\b/i.test(line);
+  const isSectionHeader = (line: string) =>
+    /^(phần\s+[ivx\d]+|[ivx]+\.\s+)/i.test(line);
+  const isRubricHeader = (line: string) =>
+    /rubric|tiêu\s+chí\s+chấm|hướng\s+dẫn\s+chấm|thang\s+điểm/i.test(line);
+  const isQuestionHeader = (line: string) =>
+    /^(câu\s+\d+|question\s+\d+)\s*(\[[^\]]+\])?\s*[:.)\-]/i.test(line);
+  const optionMatch = (line: string) =>
+    /^(\*)?\s*([A-D])\s*[.):\-]\s*(.+)$/i.exec(line);
+
+  let currentSectionLabel = "";
+  let i = 0;
+
+  // Thu thập phần giới thiệu đầu tài liệu trước khi gặp Phần / Bài / Câu đầu tiên
+  while (
+    i < rawLines.length &&
+    !isExerciseHeader(rawLines[i]) &&
+    !isQuestionHeader(rawLines[i]) &&
+    !isSectionHeader(rawLines[i])
+  ) {
+    const line = rawLines[i];
+    if (!isAdminNoiseLine(line)) {
+      if (
+        /^(bài\s+tập\s+chuyên\s+đề|chuyên\s+đề|phiếu\s+bài\s+tập|giáo\s+án)/i.test(line) &&
+        line.length <= 120
+      ) {
+        introTitle = line;
+      } else if (introBullets.length < 4 && line.length >= 10) {
+        introBullets.push(line);
+      }
+    }
+    i++;
+  }
+
+  slides.push({
+    slideId: `doc-intro-${Date.now()}`,
+    orderIndex: 0,
+    type: "CONTENT",
+    title: introTitle || docTitle,
+    subtitle: `Tài liệu giáo viên: ${fileName}`,
+    bulletPoints:
+      introBullets.length > 0
+        ? introBullets
+        : [
+            `Bài giảng & Phiếu bài tập trích xuất tự động từ tệp "${fileName}".`,
+            `Mỗi bài tập và mỗi câu hỏi trắc nghiệm đã được tách riêng thành từng slide rõ ràng.`,
+          ],
+    exampleBox: `Tệp gốc đính kèm: ${fileName} — học sinh có thể tải về xem song song trong buổi học.`,
+    teacherNotes: `Slide bìa giới thiệu mục tiêu và cấu trúc bài học từ tài liệu "${fileName}".`,
+    imageDataUrl: null,
+  });
+
+  const rubricLines: string[] = [];
+  let inRubricSection = false;
+
+  while (i < rawLines.length) {
+    const line = rawLines[i];
+
+    if (isAdminNoiseLine(line)) {
+      i++;
+      continue;
+    }
+
+    // Kiểm tra mục Rubric / Hướng dẫn chấm
+    if (isSectionHeader(line) && isRubricHeader(line)) {
+      inRubricSection = true;
+      currentSectionLabel = line;
+      i++;
+      continue;
+    }
+    if (inRubricSection) {
+      rubricLines.push(line);
+      i++;
+      continue;
+    }
+
+    // Tiêu đề Phần (PHẦN I..., PHẦN II...) -> lưu làm nhãn phụ cho các slide bên trong
+    if (isSectionHeader(line)) {
+      currentSectionLabel = line;
+      i++;
+      continue;
+    }
+
+    // 1) MỖI CÂU TRẮC NGHIỆM (Câu 1... + A. B. C. D.) -> 1 SLIDE MINI-GAME QUIZIZZ RIÊNG BIỆT!
+    if (isQuestionHeader(line)) {
+      const promptParts: string[] = [line.replace(/^(câu\s+\d+|question\s+\d+)\s*/i, (m) => m.trim() + " ")];
+      const opts: string[] = [];
+      let correctIdx = 0;
+      let hasExplicitCorrect = false;
+      i++;
+
+      while (i < rawLines.length) {
+        const nextLine = rawLines[i];
+        if (isQuestionHeader(nextLine) || isExerciseHeader(nextLine) || isSectionHeader(nextLine)) {
+          break;
+        }
+        if (isAdminNoiseLine(nextLine)) {
+          i++;
+          continue;
+        }
+        // Xử lý cả trường hợp nhiều đáp án trên 1 dòng hoặc mỗi đáp án 1 dòng
+        const om = optionMatch(nextLine);
+        if (om) {
+          const isStar = Boolean(om[1]);
+          const optText = om[3].trim();
+          const idx = opts.length;
+          if (idx < 4) {
+            opts.push(optText);
+            if (isStar) {
+              correctIdx = idx;
+              hasExplicitCorrect = true;
+            }
+          }
+        } else if (/^đáp\s+án\s*(đúng)?\s*[:\-]\s*([A-D])/i.test(nextLine)) {
+          const ansM = /^đáp\s+án\s*(đúng)?\s*[:\-]\s*([A-D])/i.exec(nextLine);
+          if (ansM) {
+            const letterIdx = "ABCD".indexOf(ansM[2].toUpperCase());
+            if (letterIdx >= 0) {
+              correctIdx = letterIdx;
+              hasExplicitCorrect = true;
+            }
+          }
+        } else if (opts.length === 0) {
+          promptParts.push(nextLine);
+        }
+        i++;
+      }
+
+      const fullPrompt = promptParts.join(" ").trim();
+      if (opts.length >= 2) {
+        slides.push({
+          slideId: `doc-quiz-${Date.now()}-${slides.length + 1}`,
+          orderIndex: slides.length,
+          type: opts.length === 2 ? "QUIZ_TRUE_FALSE" : "QUIZ_MCQ",
+          title: fullPrompt.slice(0, 68),
+          questionPrompt: fullPrompt,
+          options: opts,
+          correctOptionIndex: Math.min(correctIdx, opts.length - 1),
+          explanation: hasExplicitCorrect
+            ? `Đáp án đúng đã được tự động nhận diện từ tài liệu gốc (${["A", "B", "C", "D"][Math.min(correctIdx, opts.length - 1)]}).`
+            : "Giáo viên kiểm tra và tích chọn đáp án đúng trong trình biên tập.",
+          timeLimitSeconds: 20,
+          basePoints: 1000,
+          teacherNotes: `Câu hỏi tách tự động từ "${fileName}".`,
+        });
+      } else {
+        // Câu hỏi tự luận ngắn (không có A/B/C/D) -> 1 Slide kiến thức riêng
+        slides.push({
+          slideId: `doc-qtxt-${Date.now()}-${slides.length + 1}`,
+          orderIndex: slides.length,
+          type: "CONTENT",
+          title: fullPrompt.slice(0, 90),
+          subtitle: currentSectionLabel || `Tài liệu: ${fileName}`,
+          bulletPoints: [fullPrompt],
+          exampleBox: "",
+          teacherNotes: `Trích từ "${fileName}".`,
+          imageDataUrl: null,
+        });
+      }
+      continue;
+    }
+
+    // 2) MỖI BÀI TẬP / HOẠT ĐỘNG (Bài 1..., Bài 2...) -> ĐÚNG 1 SLIDE RIÊNG BIỆT!
+    if (isExerciseHeader(line)) {
+      const exerciseTitle = line;
+      const bodyLines: string[] = [];
+      i++;
+      while (i < rawLines.length) {
+        const nextLine = rawLines[i];
+        if (isExerciseHeader(nextLine) || isQuestionHeader(nextLine) || isSectionHeader(nextLine)) {
+          break;
+        }
+        if (!isAdminNoiseLine(nextLine)) {
+          bodyLines.push(nextLine);
+        }
+        i++;
+      }
+
+      // Tách đề dẫn & các ý con a), b), c) rõ ràng
+      const subQuestions = bodyLines.filter((l) => /^[a-z]\)|^\d+\./i.test(l));
+      const stemLines = bodyLines.filter((l) => !/^[a-z]\)|^\d+\./i.test(l));
+
+      slides.push({
+        slideId: `doc-ex-${Date.now()}-${slides.length + 1}`,
+        orderIndex: slides.length,
+        type: "CONTENT",
+        title: exerciseTitle,
+        subtitle: currentSectionLabel || `Tài liệu: ${fileName}`,
+        bulletPoints:
+          subQuestions.length > 0
+            ? [...stemLines, ...subQuestions]
+            : bodyLines.length > 0
+              ? bodyLines
+              : ["Nội dung trình bày theo đề bài trong tài liệu đính kèm."],
+        exampleBox:
+          stemLines.length > 0 && subQuestions.length > 0
+            ? `Đề bài trọng tâm: ${stemLines.join(" ")}`
+            : "",
+        teacherNotes: `Slide riêng cho "${exerciseTitle}" — tách trọn vẹn từ tệp "${fileName}".`,
+        imageDataUrl: null,
+      });
+      continue;
+    }
+
+    // 3) Đoạn văn bản kiến thức thông thường (không gắn nhãn Bài/Câu) -> gom thành 1 slide hợp lý (tối đa 4 ý)
+    const paraBlock: string[] = [line];
+    i++;
+    while (
+      i < rawLines.length &&
+      paraBlock.length < 4 &&
+      !isExerciseHeader(rawLines[i]) &&
+      !isQuestionHeader(rawLines[i]) &&
+      !isSectionHeader(rawLines[i])
+    ) {
+      if (!isAdminNoiseLine(rawLines[i])) {
+        paraBlock.push(rawLines[i]);
+      }
+      i++;
+    }
+    slides.push({
+      slideId: `doc-sec-${Date.now()}-${slides.length + 1}`,
+      orderIndex: slides.length,
+      type: "CONTENT",
+      title: paraBlock[0].slice(0, 90),
+      subtitle: currentSectionLabel || `Tài liệu: ${fileName}`,
+      bulletPoints: paraBlock.length > 1 ? paraBlock.slice(1) : paraBlock,
+      exampleBox: "",
+      teacherNotes: `Trích từ tài liệu "${fileName}".`,
+      imageDataUrl: null,
+    });
+  }
+
+  // Thêm Slide Rubric cuối nếu có
+  if (rubricLines.length > 0) {
+    // Gom bảng Rubric (mỗi dòng gọn gàng)
+    const compactRubric: string[] = [];
+    for (let r = 0; r < rubricLines.length; r++) {
+      const cur = rubricLines[r];
+      if (/^(bài\s+\d+|phần\s+[ivx\d]+)$/i.test(cur) && r + 1 < rubricLines.length) {
+        const desc = rubricLines[r + 1];
+        const pts = r + 2 < rubricLines.length && /điểm/i.test(rubricLines[r + 2]) ? rubricLines[r + 2] : "";
+        compactRubric.push(`${cur}${pts ? ` (${pts})` : ""}: ${desc}`);
+        r += pts ? 2 : 1;
+      } else {
+        compactRubric.push(cur);
+      }
+    }
+    slides.push({
+      slideId: `doc-rubric-${Date.now()}`,
+      orderIndex: slides.length,
+      type: "CONTENT",
+      title: "Tiêu chí chấm điểm (Rubric) & Hướng dẫn nộp bài",
+      subtitle: `Tổng kết · ${fileName}`,
+      bulletPoints: compactRubric.slice(0, 6),
+      exampleBox: "Học sinh xem kỹ thang điểm để hoàn thành đầy đủ các ý yêu cầu.",
+      teacherNotes: "Slide hướng dẫn chấm điểm và dặn dò nộp bài trên cổng LMS.",
+      imageDataUrl: null,
+    });
+  }
+
+  return slides.map((s, idx) => ({ ...s, orderIndex: idx }));
 }
 
 /**
@@ -1062,11 +1391,29 @@ export async function parseTeacherLessonDocument(file: File): Promise<ParsedTeac
     extractedText = "";
   }
 
+  let structuredSlides: StructuredDocumentSlide[] = [];
+  if (pptxSlides.length > 0) {
+    structuredSlides = pptxSlides.map((ps, idx) => ({
+      slideId: `pptx-${Date.now()}-${idx + 1}`,
+      orderIndex: idx,
+      type: "CONTENT",
+      title: ps.title || `Slide ${idx + 1}`,
+      subtitle: `PowerPoint: ${file.name}`,
+      bulletPoints: ps.bullets.length > 0 ? ps.bullets : ["Nội dung trình bày theo slide PowerPoint gốc."],
+      exampleBox: "",
+      teacherNotes: `Trình chiếu từ slide ${idx + 1} của tệp "${file.name}".`,
+      imageDataUrl: null,
+    }));
+  } else if (extractedText.trim()) {
+    structuredSlides = buildStructuredSlidesFromText(extractedText.trim(), suggestedTitle || file.name, file.name);
+  }
+
   return {
     attachment,
     suggestedTitle,
     extractedText: extractedText.trim().slice(0, 14000),
     pptxSlides,
+    structuredSlides,
     isImage,
   };
 }

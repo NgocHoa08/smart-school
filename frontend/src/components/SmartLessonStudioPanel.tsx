@@ -198,10 +198,11 @@ export function SmartLessonStudioPanel({
       if (!aiTitle.trim() && parsed.suggestedTitle) {
         setAiTitle(parsed.suggestedTitle);
       }
-      const extraMsg = parsed.pptxSlides.length > 0
-        ? ` (đã đọc ${parsed.pptxSlides.length} slide PowerPoint)`
-        : parsed.extractedText
-          ? ` (đã trích xuất ${parsed.extractedText.length.toLocaleString("vi-VN")} ký tự nội dung)`
+      const contentCnt = parsed.structuredSlides.filter((s) => s.type === "CONTENT").length;
+      const quizCnt = parsed.structuredSlides.filter((s) => s.type !== "CONTENT").length;
+      const extraMsg =
+        parsed.structuredSlides.length > 0
+          ? ` — Đã tách chuẩn: ${contentCnt} Slide bài tập/lý thuyết${quizCnt > 0 ? ` + ${quizCnt} Câu Mini-game Quizizz` : ""}`
           : " (đã đính kèm tệp gốc vào bài giảng)";
       notify(`Đã tải lên tài liệu "${file.name}"${extraMsg}.`);
     } catch (err: any) {
@@ -216,17 +217,10 @@ export function SmartLessonStudioPanel({
     const baseTitle = aiTitle.trim() || uploadedDoc.suggestedTitle || uploadedDoc.attachment.name;
     let builtSlides: SmartSlide[] = [];
 
-    if (uploadedDoc.pptxSlides.length > 0) {
-      builtSlides = uploadedDoc.pptxSlides.map((ps, idx) => ({
-        slideId: `doc-slide-${Date.now()}-${idx + 1}`,
+    if (uploadedDoc.structuredSlides && uploadedDoc.structuredSlides.length > 0) {
+      builtSlides = uploadedDoc.structuredSlides.map((s, idx) => ({
+        ...s,
         orderIndex: idx,
-        type: "CONTENT",
-        title: ps.title || `Slide ${idx + 1}`,
-        subtitle: `Trích từ ${uploadedDoc.attachment.name}`,
-        bulletPoints: ps.bullets.length > 0 ? ps.bullets : ["Nội dung trình bày theo giáo án PowerPoint của giáo viên."],
-        exampleBox: "",
-        teacherNotes: `Trình chiếu trực tiếp từ tài liệu "${uploadedDoc.attachment.name}".`,
-        imageDataUrl: null,
       }));
     } else if (uploadedDoc.isImage && uploadedDoc.attachment.dataUrl) {
       builtSlides = [
@@ -244,26 +238,6 @@ export function SmartLessonStudioPanel({
           imageDataUrl: uploadedDoc.attachment.dataUrl,
         },
       ];
-    } else if (uploadedDoc.extractedText) {
-      const lines = uploadedDoc.extractedText
-        .split(/\r?\n+/)
-        .map((l) => l.trim())
-        .filter((l) => l.length >= 6);
-      const chunkSize = 4;
-      for (let i = 0; i < lines.length && builtSlides.length < 12; i += chunkSize) {
-        const chunk = lines.slice(i, i + chunkSize);
-        builtSlides.push({
-          slideId: `doc-txt-${Date.now()}-${builtSlides.length + 1}`,
-          orderIndex: builtSlides.length,
-          type: "CONTENT",
-          title: builtSlides.length === 0 ? baseTitle : `${builtSlides.length}. ${chunk[0].slice(0, 72)}`,
-          subtitle: `Từ tài liệu tự soạn: ${uploadedDoc.attachment.name}`,
-          bulletPoints: chunk.map((c) => (c.length > 240 ? `${c.slice(0, 237)}...` : c)),
-          exampleBox: "",
-          teacherNotes: `Trích từ tài liệu gốc "${uploadedDoc.attachment.name}".`,
-          imageDataUrl: null,
-        });
-      }
     }
 
     if (builtSlides.length === 0) {
@@ -285,6 +259,9 @@ export function SmartLessonStudioPanel({
       ];
     }
 
+    const contentCnt = builtSlides.filter((s) => s.type === "CONTENT").length;
+    const quizCnt = builtSlides.filter((s) => s.type !== "CONTENT").length;
+
     setEditingDeckId(null);
     setEditorTitle(baseTitle);
     setEditorTopic(baseTitle);
@@ -298,7 +275,11 @@ export function SmartLessonStudioPanel({
     setEditorSourceExcerpt(uploadedDoc.extractedText ? uploadedDoc.extractedText.slice(0, 3500) : null);
     setSlides(builtSlides);
     setActiveSlideIdx(0);
-    notify(`Đã mở ${builtSlides.length} slide từ tài liệu "${uploadedDoc.attachment.name}". Bạn có thể thêm câu hỏi Quizizz rồi Lưu / Chiếu TV!`);
+    notify(
+      `Đã tách chuẩn từ "${uploadedDoc.attachment.name}": ${contentCnt} Slide bài tập/lý thuyết${
+        quizCnt > 0 ? ` + ${quizCnt} Slide Mini-game Quizizz` : ""
+      }!`
+    );
   };
 
   const handleGenerateWithAi = async (e: React.FormEvent) => {
@@ -733,14 +714,12 @@ export function SmartLessonStudioPanel({
                     <div className="font-bold text-[#16365C] truncate">{uploadedDoc.attachment.name}</div>
                     <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
                       <span>{formatFileSize(uploadedDoc.attachment.sizeBytes)}</span>
-                      {uploadedDoc.pptxSlides.length > 0 && (
+                      {uploadedDoc.structuredSlides.length > 0 && (
                         <span className="text-[#059669] font-semibold">
-                          · Đã trích xuất {uploadedDoc.pptxSlides.length} slide PowerPoint
-                        </span>
-                      )}
-                      {uploadedDoc.pptxSlides.length === 0 && uploadedDoc.extractedText && (
-                        <span className="text-[#059669] font-semibold">
-                          · Đã trích xuất {uploadedDoc.extractedText.length.toLocaleString("vi-VN")} ký tự cho AI đọc
+                          · Tách chuẩn {uploadedDoc.structuredSlides.filter((s) => s.type === "CONTENT").length} Slide bài tập/lý thuyết
+                          {uploadedDoc.structuredSlides.filter((s) => s.type !== "CONTENT").length > 0
+                            ? ` + ${uploadedDoc.structuredSlides.filter((s) => s.type !== "CONTENT").length} Câu Mini-game Quizizz`
+                            : ""}
                         </span>
                       )}
                       {uploadedDoc.attachment.oversizedForInlineStorage && (

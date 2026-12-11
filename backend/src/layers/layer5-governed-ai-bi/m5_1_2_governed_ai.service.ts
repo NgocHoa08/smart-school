@@ -88,12 +88,127 @@ function buildFallbackSmartLessonSlides(params: {
   const diffLabel =
     params.difficulty === "ADVANCED" ? "Nâng cao" : params.difficulty === "REVIEW" ? "Ôn tập tổng hợp" : "Cơ bản";
 
-  // Nếu giáo viên tải lên tài liệu tự soạn có văn bản trích xuất -> tách các đoạn trọng tâm đưa trực tiếp vào slide!
-  const docLines = (params.sourceDocumentText || "")
-    .split(/\r?\n+/)
-    .map((l) => l.trim())
-    .filter((l) => l.length >= 12)
-    .slice(0, 30);
+  // Nếu giáo viên tải lên tài liệu tự soạn -> tách theo ngữ nghĩa từng Bài 1/2/3 và từng Câu trắc nghiệm A/B/C/D!
+  if (params.sourceDocumentText && params.sourceDocumentText.trim().length >= 30) {
+    const noiseRes = [
+      /^sở\s+giáo\s+dục/i,
+      /^phòng\s+giáo\s+dục/i,
+      /^trường\s+(thpt|thcs|tiểu\s+học)/i,
+      /^tổ\s+chuyên\s+môn/i,
+      /^họ\s+và\s+tên\s+học\s+sinh/i,
+      /^mã\s+hs\s*\/\s*điểm/i,
+      /^\.{4,}/,
+      /^\(lưu\s+ý\s+dành\s+cho\s+giáo\s+viên/i,
+      /^hạng\s+mục$/i,
+      /^tiêu\s+chí\s+chấm\s+điểm/i,
+      /^điểm\s+tối\s+đa$/i,
+    ];
+    const isNoise = (l: string) => !l || l.length < 2 || /^[._\-=\s]+$/.test(l) || noiseRes.some((r) => r.test(l));
+    const isEx = (l: string) => /^(bài\s+\d+|bài\s+tập\s+\d+|hoạt\s+động\s+\d+|mục\s+\d+|chủ\s+đề\s+\d+)\b/i.test(l);
+    const isSec = (l: string) => /^(phần\s+[ivx\d]+|[ivx]+\.\s+)/i.test(l);
+    const isQ = (l: string) => /^(câu\s+\d+|question\s+\d+)\s*(\[[^\]]+\])?\s*[:.)\-]/i.test(l);
+    const optRe = /^(\*)?\s*([A-D])\s*[.):\-]\s*(.+)$/i;
+
+    const rawLines = params.sourceDocumentText
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
+    const parsedSlides: SmartLessonSlide[] = [];
+    let curSec = "";
+    let idx = 0;
+
+    parsedSlides.push({
+      slideId: `slide-1`,
+      orderIndex: 0,
+      type: "CONTENT",
+      title: params.title,
+      subtitle: `Biên soạn từ tài liệu: ${params.sourceDocumentName || "Giáo án tự soạn"} · Môn ${subjectLabel}`,
+      bulletPoints: [
+        `Chủ đề trọng tâm: ${topic}`,
+        `Mục tiêu cần đạt: ${objText}`,
+        `Mỗi bài tập và câu hỏi trắc nghiệm được tách riêng thành từng slide rõ ràng.`,
+      ],
+      exampleBox: `Tài liệu nguồn: ${params.sourceDocumentName || params.title}`,
+      teacherNotes: `Giới thiệu tổng quan bài học bám sát tài liệu của giáo viên.`,
+      imageDataUrl: null,
+    });
+
+    while (idx < rawLines.length) {
+      const line = rawLines[idx];
+      if (isNoise(line)) {
+        idx++;
+        continue;
+      }
+      if (isSec(line)) {
+        curSec = line;
+        idx++;
+        continue;
+      }
+      if (isQ(line)) {
+        const promptParts = [line];
+        const opts: string[] = [];
+        let correctIdx = 0;
+        idx++;
+        while (idx < rawLines.length && !isQ(rawLines[idx]) && !isEx(rawLines[idx]) && !isSec(rawLines[idx])) {
+          const nl = rawLines[idx];
+          if (!isNoise(nl)) {
+            const m = optRe.exec(nl);
+            if (m && opts.length < 4) {
+              if (m[1]) correctIdx = opts.length;
+              opts.push(m[3].trim());
+            } else if (opts.length === 0) {
+              promptParts.push(nl);
+            }
+          }
+          idx++;
+        }
+        if (opts.length >= 2) {
+          const prompt = promptParts.join(" ").trim();
+          parsedSlides.push({
+            slideId: `slide-${parsedSlides.length + 1}`,
+            orderIndex: parsedSlides.length,
+            type: opts.length === 2 ? "QUIZ_TRUE_FALSE" : "QUIZ_MCQ",
+            title: prompt.slice(0, 68),
+            questionPrompt: prompt,
+            options: opts,
+            correctOptionIndex: Math.min(correctIdx, opts.length - 1),
+            explanation: `Đáp án đúng: ${["A", "B", "C", "D"][Math.min(correctIdx, opts.length - 1)]}.`,
+            timeLimitSeconds: 20,
+            basePoints: 1000,
+            teacherNotes: `Câu trắc nghiệm tách từ tài liệu "${params.sourceDocumentName || params.title}".`,
+          });
+        }
+        continue;
+      }
+      if (isEx(line)) {
+        const exTitle = line;
+        const body: string[] = [];
+        idx++;
+        while (idx < rawLines.length && !isEx(rawLines[idx]) && !isQ(rawLines[idx]) && !isSec(rawLines[idx])) {
+          if (!isNoise(rawLines[idx])) body.push(rawLines[idx]);
+          idx++;
+        }
+        parsedSlides.push({
+          slideId: `slide-${parsedSlides.length + 1}`,
+          orderIndex: parsedSlides.length,
+          type: "CONTENT",
+          title: exTitle,
+          subtitle: curSec || `Tài liệu: ${params.sourceDocumentName || params.title}`,
+          bulletPoints: body.length > 0 ? body : ["Trình bày theo yêu cầu đề bài."],
+          exampleBox: "",
+          teacherNotes: `Slide riêng cho ${exTitle}.`,
+          imageDataUrl: null,
+        });
+        continue;
+      }
+      idx++;
+    }
+
+    if (parsedSlides.length >= 2) {
+      return parsedSlides.map((s, i) => ({ ...s, orderIndex: i }));
+    }
+  }
 
   const docDerivedTemplates: Array<{
     title: string;
@@ -102,32 +217,6 @@ function buildFallbackSmartLessonSlides(params: {
     exampleBox: string;
     teacherNotes: string;
   }> = [];
-
-  if (docLines.length >= 2) {
-    const chunkSize = Math.max(2, Math.min(4, Math.ceil(docLines.length / Math.max(2, (params.slideCount || 5) - 1))));
-    docDerivedTemplates.push({
-      title: `${params.title}`,
-      subtitle: `Từ tài liệu giáo viên: ${params.sourceDocumentName || "Giáo án tự soạn"} · Môn ${subjectLabel}`,
-      bulletPoints: [
-        `Chủ đề trọng tâm: ${topic}`,
-        `Mục tiêu bài học: ${objText}`,
-        `Tài liệu nguồn đính kèm: ${params.sourceDocumentName || "Tài liệu giáo viên tự soạn"} (${docLines.length} ý chính đã trích xuất).`,
-      ],
-      exampleBox: `Gợi ý khởi động: Học sinh theo dõi tài liệu đính kèm và chuẩn bị tham gia Mini-game kiểm tra nhanh.`,
-      teacherNotes: `Giới thiệu mục tiêu tiết học bám sát tài liệu "${params.sourceDocumentName || params.title}" của giáo viên.`,
-    });
-    for (let i = 0; i < docLines.length; i += chunkSize) {
-      const slice = docLines.slice(i, i + chunkSize);
-      const partNo = docDerivedTemplates.length;
-      docDerivedTemplates.push({
-        title: `${partNo}. ${slice[0].slice(0, 72)}${slice[0].length > 72 ? "..." : ""}`,
-        subtitle: `Trích từ tài liệu "${params.sourceDocumentName || params.title}"`,
-        bulletPoints: slice.map((line) => (line.length > 220 ? `${line.slice(0, 217)}...` : line)),
-        exampleBox: `Thảo luận nhanh: Liên hệ nội dung phần ${partNo} với ví dụ thực tế môn ${subjectLabel}.`,
-        teacherNotes: `Giảng sâu theo giáo án gốc của giáo viên ở mục ${partNo}; có thể mở tệp đính kèm gốc nếu cần chiếu hình/bảng chi tiết.`,
-      });
-    }
-  }
 
   const contentTemplates: Array<{
     title: string;

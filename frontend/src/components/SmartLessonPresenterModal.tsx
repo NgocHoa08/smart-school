@@ -46,9 +46,11 @@ export function SmartLessonPresenterModal({
   notify: (msg: string, isError?: boolean) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const controlSeqRef = useRef(0);
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [showLeaderboardDrawer, setShowLeaderboardDrawer] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -57,14 +59,17 @@ export function SmartLessonPresenterModal({
 
   const fetchState = useCallback(async () => {
     if (!sessionId) return;
+    const seqBefore = controlSeqRef.current;
     try {
       const data = await api.request(`/lms/smart-lessons/sessions/${sessionId}/state`);
+      // Bỏ qua kết quả poll cũ nếu giáo viên vừa bấm chuyển slide trong lúc poll đang chạy
+      if (controlSeqRef.current !== seqBefore) return;
       setState(data);
       setDisplaySeconds(Number(data?.remainingSeconds || 0));
     } catch (err: any) {
-      notify(err?.message || "Không tải được trạng thái phiên trình chiếu.", true);
+      setInlineError(err?.message || "Không tải được trạng thái phiên trình chiếu.");
     }
-  }, [sessionId, notify]);
+  }, [sessionId]);
 
   useEffect(() => {
     if (!open || !sessionId) {
@@ -96,7 +101,9 @@ export function SmartLessonPresenterModal({
   const sendControl = useCallback(
     async (action: "SET_SLIDE" | "OPEN_QUESTION" | "REVEAL_ANSWER" | "END_SESSION", slideIndex?: number) => {
       if (!sessionId || busyAction) return;
+      controlSeqRef.current += 1;
       setBusyAction(true);
+      setInlineError(null);
       try {
         const next = await api.request(`/lms/smart-lessons/sessions/${sessionId}/control`, {
           method: "POST",
@@ -108,7 +115,9 @@ export function SmartLessonPresenterModal({
           notify("Đã kết thúc phiên trình chiếu và tổng hợp bảng xếp hạng Mini-game.");
         }
       } catch (err: any) {
-        notify(err?.message || "Không thể điều khiển phiên trình chiếu.", true);
+        const msg = err?.message || "Không thể điều khiển phiên trình chiếu.";
+        setInlineError(msg);
+        notify(msg, true);
       } finally {
         setBusyAction(false);
       }
@@ -308,6 +317,18 @@ export function SmartLessonPresenterModal({
       </div>
 
       {/* Main Presentation Stage */}
+      {inlineError && (
+        <div className="px-6 py-2 bg-rose-600 text-white text-xs font-bold flex items-center justify-between gap-2 shrink-0">
+          <span>Lỗi điều khiển trình chiếu: {inlineError}</span>
+          <button
+            type="button"
+            onClick={() => setInlineError(null)}
+            className="underline cursor-pointer !shadow-none"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col">
         {loading || !state ? (
           <div className="flex-1 flex items-center justify-center gap-3 text-slate-200">

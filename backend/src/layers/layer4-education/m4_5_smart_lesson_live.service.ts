@@ -552,11 +552,11 @@ export class SmartLessonLiveService {
       const autoOpen = isQuizSlide(nextSlide);
       await tx.query(
         `UPDATE public.smart_lesson_sessions
-         SET current_slide_index = $2,
-             question_state = $3,
-             question_opened_at = CASE WHEN $3 = 'OPEN' THEN now() ELSE NULL END
+         SET current_slide_index = $2::int,
+             question_state = $3::varchar,
+             question_opened_at = CASE WHEN $4::boolean THEN now() ELSE NULL END
          WHERE session_id = $1`,
-        [sessionId, nextIdx, autoOpen ? "OPEN" : "IDLE"]
+        [sessionId, nextIdx, autoOpen ? "OPEN" : "IDLE", autoOpen]
       );
     } else if (params.action === "OPEN_QUESTION") {
       const curSlide = slides[sess.current_slide_index];

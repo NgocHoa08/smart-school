@@ -491,13 +491,15 @@ export class SmartLessonLiveService {
 
     if (params.action === "SET_SLIDE") {
       const nextIdx = Math.max(0, Math.min(maxIdx, Number(params.slideIndex ?? 0) || 0));
+      const nextSlide = slides[nextIdx];
+      const autoOpen = isQuizSlide(nextSlide);
       await tx.query(
         `UPDATE public.smart_lesson_sessions
          SET current_slide_index = $2,
-             question_state = 'IDLE',
-             question_opened_at = NULL
+             question_state = $3,
+             question_opened_at = CASE WHEN $3 = 'OPEN' THEN now() ELSE NULL END
          WHERE session_id = $1`,
-        [sessionId, nextIdx]
+        [sessionId, nextIdx, autoOpen ? "OPEN" : "IDLE"]
       );
     } else if (params.action === "OPEN_QUESTION") {
       const curSlide = slides[sess.current_slide_index];
@@ -624,6 +626,15 @@ export class SmartLessonLiveService {
       ? currentSlideResponses.find((r) => r.student_id === currentStudentId) || null
       : null;
 
+    const myResponsesBySlideId: Record<string, any> = {};
+    if (currentStudentId) {
+      for (const r of allResponses) {
+        if (r.student_id === currentStudentId) {
+          myResponsesBySlideId[r.slide_id] = r;
+        }
+      }
+    }
+
     // 2. Bảng xếp hạng trực tiếp + Thống kê chi tiết từng học sinh
     const quizSlides = rawSlides.filter((s) => s.type === "QUIZ_MCQ" || s.type === "QUIZ_TRUE_FALSE");
     const totalQuizQuestions = quizSlides.length;
@@ -740,21 +751,30 @@ export class SmartLessonLiveService {
         ? [...gradedQuestions].sort((a, b) => a.correctPct - b.correctPct || b.wrongCount - a.wrongCount)[0]
         : null;
 
-    // 5. Ẩn đáp án đúng & giải thích với Học sinh khi câu hỏi CHƯA REVEALED (Chống gian lận!)
+    // 5. Ẩn đáp án đúng & giải thích với Học sinh khi câu hỏi CHƯA REVEALED và học sinh CHƯA nộp câu đó (Chống gian lận!)
     const shouldHideAnswer = isStudent && sess.status === "LIVE" && sess.question_state !== "REVEALED";
     const sanitizeSlideForClient = (slide: SmartLessonSlide | null): SmartLessonSlide | null => {
       if (!slide) return null;
       if (!isStudent) return slide;
+      const alreadyAnswered = Boolean(myResponsesBySlideId[slide.slideId]);
+      const isCurrentRevealed =
+        sess.status === "ENDED" ||
+        (sess.question_state === "REVEALED" && currentSlideRaw && slide.slideId === currentSlideRaw.slideId);
       const cloned: SmartLessonSlide = {
         ...slide,
         teacherNotes: undefined, // Học sinh không xem giáo trình riêng của giáo viên
       };
-      if (shouldHideAnswer && isQuizSlide(cloned)) {
+      if (isQuizSlide(cloned) && !alreadyAnswered && !isCurrentRevealed) {
         cloned.correctOptionIndex = null;
         cloned.explanation = undefined;
       }
       return cloned;
     };
+
+    const sanitizedQuizSlides = rawSlides
+      .filter((s) => isQuizSlide(s))
+      .map((s) => sanitizeSlideForClient(s))
+      .filter(Boolean);
 
     const serverNowMs = Date.now();
     const openedAtMs = sess.question_opened_at ? new Date(sess.question_opened_at).getTime() : null;
@@ -790,6 +810,7 @@ export class SmartLessonLiveService {
       serverNowMs,
       remainingSeconds,
       currentSlide: sanitizeSlideForClient(currentSlideRaw),
+      quizSlides: sanitizedQuizSlides,
       slidesOutline: rawSlides.map((s) => ({
         slideId: s.slideId,
         orderIndex: s.orderIndex,
@@ -804,6 +825,7 @@ export class SmartLessonLiveService {
           isStudent && shouldHideAnswer ? [] : optionDistribution,
       },
       myCurrentResponse,
+      myResponsesBySlideId,
       mySummary: currentStudentId ? leaderboard.find((l) => l.studentId === currentStudentId) || null : null,
       leaderboard,
       summary: {
@@ -825,7 +847,7 @@ export class SmartLessonLiveService {
     tx: SqlClient,
     actor: AuthTokenPayload,
     sessionId: string,
-    params: { slideId?: string; selectedOptionIndex: number }
+    params: { slideId?: string; selectedOptionIndex: number; clientElapsedMs?: number }
   ) {
     if (actor.primary_role !== "STUDENT") {
       throw new Error("RBAC_DENIED (M4.5): Chỉ tài khoản Học sinh mới có thể gửi câu trả lời Mini-game.");
@@ -855,21 +877,24 @@ export class SmartLessonLiveService {
     if (sess.status !== "LIVE") {
       throw new Error("Phiên bài giảng đã kết thúc — không thể gửi thêm câu trả lời.");
     }
-    if (sess.question_state !== "OPEN") {
-      throw new Error("Câu hỏi hiện chưa mở hoặc giáo viên đã khóa câu trả lời.");
-    }
 
     const slides: SmartLessonSlide[] = parseSlidesJson(sess.slides_json);
     const currentSlide = slides[Number(sess.current_slide_index) || 0];
-    if (!currentSlide || !isQuizSlide(currentSlide)) {
-      throw new Error("Slide hiện tại không phải là câu hỏi Mini-game.");
+    const targetSlide = params.slideId
+      ? slides.find((s) => s.slideId === params.slideId)
+      : currentSlide;
+
+    if (!targetSlide || !isQuizSlide(targetSlide)) {
+      throw new Error("Slide được chọn không phải là câu hỏi Mini-game.");
     }
-    if (params.slideId && params.slideId !== currentSlide.slideId) {
-      throw new Error("Giáo viên đã chuyển sang câu hỏi khác — vui lòng trả lời câu hiện tại.");
+
+    const isOnCurrentTeacherQuiz = currentSlide && targetSlide.slideId === currentSlide.slideId;
+    if (isOnCurrentTeacherQuiz && sess.question_state === "REVEALED") {
+      throw new Error("Giáo viên đã khóa và công bố đáp án cho câu hỏi này.");
     }
 
     const selectedIdx = Number(params.selectedOptionIndex);
-    const maxOptIdx = (currentSlide.options?.length || 4) - 1;
+    const maxOptIdx = (targetSlide.options?.length || 4) - 1;
     if (!Number.isInteger(selectedIdx) || selectedIdx < 0 || selectedIdx > maxOptIdx) {
       throw new Error("Đáp án chọn không hợp lệ.");
     }
@@ -878,16 +903,22 @@ export class SmartLessonLiveService {
     const dupCheck = await tx.query(
       `SELECT response_id FROM public.smart_lesson_responses
        WHERE session_id = $1 AND slide_id = $2 AND student_id = $3 LIMIT 1`,
-      [sessionId, currentSlide.slideId, stu.student_id]
+      [sessionId, targetSlide.slideId, stu.student_id]
     );
     if (dupCheck.rows[0]) {
       throw new Error("Bạn đã gửi đáp án cho câu hỏi này rồi.");
     }
 
-    const openedAtMs = sess.question_opened_at ? new Date(sess.question_opened_at).getTime() : Date.now();
-    const timeLimitMs = Math.max(10, Number(currentSlide.timeLimitSeconds || 20)) * 1000;
-    const responseTimeMs = Math.max(150, Date.now() - openedAtMs);
-    const withinTime = responseTimeMs <= timeLimitMs + 2500; // cộng 2.5s bù trễ mạng thực tế
+    const timeLimitMs = Math.max(10, Number(targetSlide.timeLimitSeconds || 20)) * 1000;
+    let responseTimeMs = 1500;
+    if (isOnCurrentTeacherQuiz && sess.question_state === "OPEN" && sess.question_opened_at) {
+      const openedAtMs = new Date(sess.question_opened_at).getTime();
+      responseTimeMs = Math.max(150, Date.now() - openedAtMs);
+    } else if (params.clientElapsedMs !== undefined && Number.isFinite(Number(params.clientElapsedMs))) {
+      responseTimeMs = Math.max(400, Math.min(timeLimitMs, Math.round(Number(params.clientElapsedMs))));
+    }
+    const withinTime =
+      !(isOnCurrentTeacherQuiz && sess.question_state === "OPEN") || responseTimeMs <= timeLimitMs + 2500;
 
     // Tính streak hiện tại của học sinh trong phiên này
     const prevRes = await tx.query<{ is_correct: boolean; streak_count: number }>(
@@ -904,12 +935,12 @@ export class SmartLessonLiveService {
     let streakCount = 0;
     let pointsEarned = 0;
 
-    if (currentSlide.type === "POLL") {
+    if (targetSlide.type === "POLL") {
       isCorrect = true;
       streakCount = prevStreak;
       pointsEarned = 500;
     } else {
-      isCorrect = withinTime && selectedIdx === Number(currentSlide.correctOptionIndex);
+      isCorrect = withinTime && selectedIdx === Number(targetSlide.correctOptionIndex);
       if (isCorrect) {
         streakCount = prevStreak + 1;
         const speedRatio = Math.max(0, Math.min(1, 1 - responseTimeMs / timeLimitMs));
@@ -931,7 +962,7 @@ export class SmartLessonLiveService {
       [
         actor.school_id,
         sessionId,
-        currentSlide.slideId,
+        targetSlide.slideId,
         stu.student_id,
         selectedIdx,
         isCorrect,
@@ -943,8 +974,10 @@ export class SmartLessonLiveService {
 
     return {
       response: saved.rows[0],
+      correctOptionIndex: targetSlide.type === "POLL" ? null : targetSlide.correctOptionIndex,
+      explanation: targetSlide.explanation || "",
       feedback:
-        currentSlide.type === "POLL"
+        targetSlide.type === "POLL"
           ? `Đã ghi nhận ý kiến bình chọn! +${pointsEarned} điểm tham gia`
           : isCorrect
             ? `Chính xác! +${pointsEarned} điểm · ${(responseTimeMs / 1000).toFixed(1)}s${streakCount >= 2 ? ` · Chuỗi x${streakCount}` : ""}`

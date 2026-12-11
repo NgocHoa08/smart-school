@@ -1,12 +1,16 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Flame,
   Loader2,
   Radio,
   Sparkles,
   Trophy,
+  Tv,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -35,9 +39,12 @@ export function SmartLessonStudentLiveView({
   const [loading, setLoading] = useState(true);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [liveState, setLiveState] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<"FOLLOW_TV" | "QUIZ_MODE">("FOLLOW_TV");
+  const [quizIndex, setQuizIndex] = useState(0);
   const [submittingAnswer, setSubmittingAnswer] = useState(false);
-  const [localFeedback, setLocalFeedback] = useState<string | null>(null);
+  const [feedbackBySlideId, setFeedbackBySlideId] = useState<Record<string, string>>({});
   const [displaySeconds, setDisplaySeconds] = useState(0);
+  const quizQuestionStartedAtRef = useRef<number>(Date.now());
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -93,24 +100,33 @@ export function SmartLessonStudentLiveView({
     return () => window.clearInterval(tick);
   }, [liveState?.session?.question_state]);
 
-  // Xóa phản hồi cục bộ khi giáo viên chuyển slide mới
-  const currentSlideId = liveState?.currentSlide?.slideId || "";
-  useEffect(() => {
-    setLocalFeedback(null);
-  }, [currentSlideId]);
+  // Nếu giáo viên chuyển sang slide câu hỏi trên TV -> tự động đồng bộ hiển thị ngay
+  const teacherSlide = liveState?.currentSlide;
+  const teacherSlideIsQuiz = Boolean(teacherSlide && teacherSlide.type !== "CONTENT");
+  const quizSlides: any[] = liveState?.quizSlides || [];
+  const myResponsesBySlideId: Record<string, any> = liveState?.myResponsesBySlideId || {};
 
-  const handleSubmitOption = async (optionIdx: number) => {
-    if (!activeSessionId || !currentSlideId || submittingAnswer) return;
+  useEffect(() => {
+    quizQuestionStartedAtRef.current = Date.now();
+  }, [quizIndex, teacherSlide?.slideId, viewMode]);
+
+  const handleSubmitOption = async (targetSlide: any, optionIdx: number) => {
+    if (!activeSessionId || !targetSlide?.slideId || submittingAnswer) return;
     setSubmittingAnswer(true);
     try {
+      const elapsedMs = Math.max(400, Date.now() - quizQuestionStartedAtRef.current);
       const res = await api.request(`/lms/smart-lessons/sessions/${activeSessionId}/answer`, {
         method: "POST",
         body: JSON.stringify({
-          slideId: currentSlideId,
+          slideId: targetSlide.slideId,
           selectedOptionIndex: optionIdx,
+          clientElapsedMs: elapsedMs,
         }),
       });
-      setLocalFeedback(res?.feedback || "Đã gửi câu trả lời!");
+      setFeedbackBySlideId((prev) => ({
+        ...prev,
+        [targetSlide.slideId]: res?.feedback || "Đã gửi câu trả lời!",
+      }));
       await loadSessionState();
     } catch (err: any) {
       notify(err?.message || "Không thể gửi câu trả lời.", true);
@@ -131,14 +147,17 @@ export function SmartLessonStudentLiveView({
   const activeSessions = workspace?.activeSessions || [];
   const recentSessions = workspace?.recentSessions || [];
   const sess = liveState?.session;
-  const slide = liveState?.currentSlide;
-  const myResponse = liveState?.myCurrentResponse;
   const mySummary = liveState?.mySummary;
-  const isQuiz = slide && slide.type !== "CONTENT";
+  const answeredQuizCount = Object.keys(myResponsesBySlideId).length;
+
+  // Slide hiển thị: nếu ở QUIZ_MODE thì hiển thị câu hỏi Mini-game đang chọn; nếu ở FOLLOW_TV thì theo đúng TV giáo viên
+  const activeQuizSlide = quizSlides[Math.min(quizIndex, Math.max(0, quizSlides.length - 1))] || null;
+  const showingQuizSlide = viewMode === "QUIZ_MODE" ? activeQuizSlide : teacherSlideIsQuiz ? teacherSlide : null;
+  const showingResponse = showingQuizSlide ? myResponsesBySlideId[showingQuizSlide.slideId] || null : null;
 
   return (
     <div className="space-y-4 ths-view-enter">
-      {/* Thanh chọn phiên LIVE nếu lớp đang phát */}
+      {/* Thanh phiên LIVE */}
       {activeSessions.length > 0 && (
         <div className="p-4 rounded-xl bg-[#16365C] text-white border border-[#16365C] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -153,26 +172,56 @@ export function SmartLessonStudentLiveView({
               </div>
             </div>
           </div>
-          {activeSessionId !== activeSessions[0].session_id && (
-            <button
-              type="button"
-              onClick={() => setActiveSessionId(activeSessions[0].session_id)}
-              className="px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
-            >
-              Vào lớp học ngay
-            </button>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {activeSessionId === activeSessions[0].session_id && quizSlides.length > 0 && sess?.status === "LIVE" && (
+              <div className="inline-flex rounded-[10px] bg-white/10 p-1 border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("FOLLOW_TV")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    viewMode === "FOLLOW_TV" ? "bg-white text-[#16365C]" : "text-slate-200 hover:text-white"
+                  }`}
+                >
+                  <Tv className="w-3.5 h-3.5" />
+                  Theo TV giáo viên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("QUIZ_MODE")}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    viewMode === "QUIZ_MODE" ? "bg-[#1677D2] text-white" : "text-amber-300 hover:text-white"
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  Chọn đáp án Mini-game ({answeredQuizCount}/{quizSlides.length})
+                </button>
+              </div>
+            )}
+
+            {activeSessionId !== activeSessions[0].session_id && (
+              <button
+                type="button"
+                onClick={() => setActiveSessionId(activeSessions[0].session_id)}
+                className="px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+              >
+                Vào lớp học ngay
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* Khung xem đồng bộ Slide / Mini-game trên Điện thoại & Tablet */}
-      {sess && slide ? (
+      {sess && teacherSlide ? (
         <div className="bg-white rounded-xl border border-[#E5EAF1] overflow-hidden shadow-[0_2px_10px_-2px_rgba(22,54,92,0.06)]">
           <div className="px-4 py-3 bg-[#F8FAFD] border-b border-[#E5EAF1] flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-[#16365C]">
               {sess.deck_title} ·{" "}
               <span className="text-[#1677D2] font-mono">
-                Slide {Number(sess.current_slide_index) + 1}/{sess.total_slides}
+                {viewMode === "QUIZ_MODE" && quizSlides.length > 0
+                  ? `Mini-game Câu ${quizIndex + 1}/${quizSlides.length}`
+                  : `Slide ${Number(sess.current_slide_index) + 1}/${sess.total_slides}`}
               </span>
             </div>
             {mySummary && (
@@ -238,24 +287,24 @@ export function SmartLessonStudentLiveView({
                 </div>
               )}
             </div>
-          ) : !isQuiz ? (
-            /* ĐỒNG BỘ SLIDE KIẾN THỨC */
+          ) : !showingQuizSlide ? (
+            /* ĐỒNG BỘ SLIDE KIẾN THỨC + NÚT CHUYỂN NHANH SANG CHỌN ĐÁP ÁN MINI-GAME */
             <div className="p-5 sm:p-6 space-y-4">
               <div>
-                <h2 className="text-lg sm:text-2xl font-extrabold text-[#16365C]">{slide.title}</h2>
-                {slide.subtitle && <p className="text-xs sm:text-sm text-slate-500 mt-1">{slide.subtitle}</p>}
+                <h2 className="text-lg sm:text-2xl font-extrabold text-[#16365C]">{teacherSlide.title}</h2>
+                {teacherSlide.subtitle && <p className="text-xs sm:text-sm text-slate-500 mt-1">{teacherSlide.subtitle}</p>}
               </div>
 
-              {slide.imageDataUrl && (
+              {teacherSlide.imageDataUrl && (
                 <img
-                  src={slide.imageDataUrl}
-                  alt={slide.title}
+                  src={teacherSlide.imageDataUrl}
+                  alt={teacherSlide.title}
                   className="w-full max-h-60 object-contain rounded-xl border border-[#E5EAF1] bg-[#F8FAFD] p-2"
                 />
               )}
 
               <div className="space-y-2.5">
-                {(slide.bulletPoints || []).map((pt: string, idx: number) => (
+                {(teacherSlide.bulletPoints || []).map((pt: string, idx: number) => (
                   <div
                     key={idx}
                     className="flex items-start gap-2.5 p-3 rounded-[10px] bg-[#F8FAFD] border border-[#E5EAF1] text-sm text-[#16365C]"
@@ -268,60 +317,128 @@ export function SmartLessonStudentLiveView({
                 ))}
               </div>
 
-              {slide.exampleBox && (
+              {teacherSlide.exampleBox && (
                 <div className="p-3.5 rounded-xl bg-[#EDF5FD] border border-[#C8E0F8] text-xs sm:text-sm text-[#16365C]">
                   <div className="font-bold text-[#1677D2] mb-1">Ví dụ minh họa / Trọng tâm:</div>
-                  <div>{slide.exampleBox}</div>
+                  <div>{teacherSlide.exampleBox}</div>
                 </div>
               )}
 
-              <div className="text-[11px] text-slate-500 text-center pt-1">
-                Màn hình đang tự động đồng bộ theo bài giảng trên TV/Máy chiếu của giáo viên.
-              </div>
+              {quizSlides.length > 0 && (
+                <div className="p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs text-[#92400E]">
+                    <Zap className="w-5 h-5 text-[#D97706] shrink-0" />
+                    <div>
+                      <div className="font-bold">
+                        Bài giảng này có {quizSlides.length} câu hỏi Mini-game Quizizz ({answeredQuizCount}/{quizSlides.length} đã trả lời)
+                      </div>
+                      <div className="text-[11px] opacity-90 mt-0.5">
+                        Đang chiếu slide lý thuyết trên TV — em có thể đợi thầy/cô chuyển slide hoặc bấm vào làm Mini-game ngay!
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("QUIZ_MODE")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-extrabold cursor-pointer"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    Mở câu hỏi &amp; Chọn đáp án
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
-            /* MINI-GAME QUIZIZZ TRÊN ĐIỆN THOẠI / TABLET */
+            /* MINI-GAME QUIZIZZ TRÊN ĐIỆN THOẠI / TABLET — 4 NÚT ĐÁP ÁN LỚN CHỌN NGAY */
             <div className="p-4 sm:p-6 space-y-4">
+              {/* Thanh chọn từng câu hỏi khi ở QUIZ_MODE */}
+              {viewMode === "QUIZ_MODE" && quizSlides.length > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5EAF1]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {quizSlides.map((q, idx) => {
+                      const done = Boolean(myResponsesBySlideId[q.slideId]);
+                      const isCorrectDone = myResponsesBySlideId[q.slideId]?.is_correct;
+                      const active = idx === quizIndex;
+                      return (
+                        <button
+                          key={q.slideId}
+                          type="button"
+                          onClick={() => setQuizIndex(idx)}
+                          className={`px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                            active
+                              ? "bg-[#1677D2] border-[#1677D2] text-white"
+                              : done
+                                ? isCorrectDone
+                                  ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
+                                  : "bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]"
+                                : "bg-[#F8FAFD] border-[#E5EAF1] text-[#16365C] hover:bg-[#EDF5FD]"
+                          }`}
+                        >
+                          Câu {idx + 1} {done ? (isCorrectDone ? "✓" : "✗") : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={quizIndex <= 0}
+                      onClick={() => setQuizIndex((i) => Math.max(0, i - 1))}
+                      className="p-1.5 rounded-lg border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#16365C] disabled:opacity-40 cursor-pointer"
+                      aria-label="Câu trước"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={quizIndex >= quizSlides.length - 1}
+                      onClick={() => setQuizIndex((i) => Math.min(quizSlides.length - 1, i + 1))}
+                      className="p-1.5 rounded-lg border border-[#E5EAF1] bg-white hover:bg-[#F5F7FB] text-[#16365C] disabled:opacity-40 cursor-pointer"
+                      aria-label="Câu tiếp theo"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#16365C] text-white text-xs font-bold">
                   <Zap className="w-3.5 h-3.5 text-amber-300" />
-                  {slide.type === "POLL" ? "Bình chọn nhanh" : "Mini-game Quizizz"}
+                  {showingQuizSlide.type === "POLL"
+                    ? "Bình chọn nhanh"
+                    : showingQuizSlide.type === "QUIZ_TRUE_FALSE"
+                      ? "Mini-game Đúng / Sai"
+                      : "Mini-game Quizizz"}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-extrabold font-mono ${
-                    sess.question_state === "OPEN"
-                      ? displaySeconds <= 5
-                        ? "bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]"
-                        : "bg-[#EDF5FD] border-[#C8E0F8] text-[#1677D2]"
-                      : "bg-[#F5F7FB] border-[#E5EAF1] text-slate-600"
-                  }`}
-                >
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full border bg-[#EDF5FD] border-[#C8E0F8] text-[#1677D2] text-xs font-extrabold font-mono">
                   <Clock className="w-3.5 h-3.5" />
-                  {sess.question_state === "OPEN"
+                  {viewMode === "FOLLOW_TV" && sess.question_state === "OPEN"
                     ? `${displaySeconds}s`
-                    : sess.question_state === "REVEALED"
-                      ? "Đã hiện đáp án"
-                      : "Chờ GV mở câu hỏi"}
+                    : showingResponse
+                      ? "Đã hoàn thành"
+                      : `${showingQuizSlide.timeLimitSeconds || 20}s · Chọn đáp án`}
                 </span>
               </div>
 
               <h3 className="text-base sm:text-xl font-extrabold text-[#16365C] leading-snug">
-                {slide.questionPrompt || slide.title}
+                {showingQuizSlide.questionPrompt || showingQuizSlide.title}
               </h3>
 
-              {/* Phản hồi ngay khi HS đã gửi đáp án */}
-              {(myResponse || localFeedback) && (
+              {/* Phản hồi tức thì khi HS đã bấm chọn đáp án */}
+              {(showingResponse || feedbackBySlideId[showingQuizSlide.slideId]) && (
                 <div
                   className={`p-3.5 rounded-xl border text-xs sm:text-sm font-bold flex items-center gap-2.5 ${
-                    myResponse
-                      ? myResponse.is_correct
+                    showingResponse
+                      ? showingResponse.is_correct
                         ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]"
                         : "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]"
                       : "bg-[#EDF5FD] border-[#C8E0F8] text-[#16365C]"
                   }`}
                 >
-                  {myResponse ? (
-                    myResponse.is_correct ? (
+                  {showingResponse ? (
+                    showingResponse.is_correct ? (
                       <CheckCircle2 className="w-5 h-5 text-[#059669] shrink-0" />
                     ) : (
                       <XCircle className="w-5 h-5 text-[#DC2626] shrink-0" />
@@ -330,14 +447,14 @@ export function SmartLessonStudentLiveView({
                     <Sparkles className="w-5 h-5 text-[#1677D2] shrink-0" />
                   )}
                   <div className="flex-1">
-                    {localFeedback ||
-                      (myResponse.is_correct
-                        ? `Chính xác! +${myResponse.points_earned} điểm · ${(myResponse.response_time_ms / 1000).toFixed(1)}s`
+                    {feedbackBySlideId[showingQuizSlide.slideId] ||
+                      (showingResponse.is_correct
+                        ? `Chính xác! +${showingResponse.points_earned} điểm · ${(showingResponse.response_time_ms / 1000).toFixed(1)}s`
                         : "Chưa chính xác (0 điểm)")}
                   </div>
-                  {myResponse && myResponse.streak_count >= 2 && (
+                  {showingResponse && showingResponse.streak_count >= 2 && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold shrink-0">
-                      <Flame className="w-3.5 h-3.5" /> x{myResponse.streak_count}
+                      <Flame className="w-3.5 h-3.5" /> x{showingResponse.streak_count}
                     </span>
                   )}
                 </div>
@@ -345,30 +462,35 @@ export function SmartLessonStudentLiveView({
 
               {/* 4 Nút đáp án cảm ứng lớn chuẩn Quizizz */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {(slide.options || []).map((opt: string, idx: number) => {
-                  const isMine = myResponse && Number(myResponse.selected_option_index) === idx;
-                  const isRevealed = sess.question_state === "REVEALED";
+                {(showingQuizSlide.options || []).map((opt: string, idx: number) => {
+                  const isMine = showingResponse && Number(showingResponse.selected_option_index) === idx;
+                  const isRevealed =
+                    Boolean(showingResponse) ||
+                    (viewMode === "FOLLOW_TV" && sess.question_state === "REVEALED");
                   const isCorrect =
-                    isRevealed && slide.type !== "POLL" && Number(slide.correctOptionIndex) === idx;
+                    isRevealed &&
+                    showingQuizSlide.type !== "POLL" &&
+                    showingQuizSlide.correctOptionIndex !== null &&
+                    Number(showingQuizSlide.correctOptionIndex) === idx;
                   const disabled =
-                    submittingAnswer || Boolean(myResponse) || sess.question_state !== "OPEN";
+                    submittingAnswer ||
+                    Boolean(showingResponse) ||
+                    (viewMode === "FOLLOW_TV" && sess.question_state === "REVEALED");
 
                   return (
                     <button
                       key={idx}
                       type="button"
                       disabled={disabled}
-                      onClick={() => void handleSubmitOption(idx)}
+                      onClick={() => void handleSubmitOption(showingQuizSlide, idx)}
                       className={`min-h-[64px] p-4 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer disabled:cursor-not-allowed ${
                         isRevealed
                           ? isCorrect
                             ? "bg-[#059669] border-[#047857] text-white ring-2 ring-[#059669]/30"
                             : isMine
                               ? "bg-[#FEF2F2] border-[#DC2626] text-[#991B1B]"
-                              : "bg-[#F8FAFD] border-[#E5EAF1] text-slate-500 opacity-70"
-                          : isMine
-                            ? `${QUIZ_BTN_STYLES[idx % 4]} ring-2 ring-offset-2 ring-[#1677D2]`
-                            : `${QUIZ_BTN_STYLES[idx % 4]} ${disabled ? "opacity-55" : ""}`
+                              : "bg-[#F8FAFD] border-[#E5EAF1] text-slate-500 opacity-75"
+                          : `${QUIZ_BTN_STYLES[idx % 4]}`
                       }`}
                     >
                       <span className="w-9 h-9 rounded-lg bg-black/15 font-extrabold text-base flex items-center justify-center shrink-0">
@@ -381,9 +503,23 @@ export function SmartLessonStudentLiveView({
                 })}
               </div>
 
-              {sess.question_state === "REVEALED" && slide.explanation && (
-                <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-xs sm:text-sm text-[#065F46]">
-                  <strong>Giải thích đáp án:</strong> {slide.explanation}
+              {(Boolean(showingResponse) || (viewMode === "FOLLOW_TV" && sess.question_state === "REVEALED")) &&
+                showingQuizSlide.explanation && (
+                  <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-xs sm:text-sm text-[#065F46]">
+                    <strong>Giải thích đáp án:</strong> {showingQuizSlide.explanation}
+                  </div>
+                )}
+
+              {viewMode === "QUIZ_MODE" && showingResponse && quizIndex < quizSlides.length - 1 && (
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setQuizIndex((i) => Math.min(quizSlides.length - 1, i + 1))}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#1677D2] hover:bg-[#1261AD] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Câu tiếp theo
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
             </div>

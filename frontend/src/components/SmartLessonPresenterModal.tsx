@@ -732,6 +732,32 @@ export function SmartLessonPresenterModal({
             </button>
           </div>
 
+          {/* Thanh nhảy nhanh từng Slide & Câu hỏi Mini-game */}
+          <div className="hidden md:flex items-center gap-1 overflow-x-auto max-w-md">
+            {(state?.slidesOutline || []).map((s: any, idx: number) => {
+              const isQuizItem = s.type !== "CONTENT";
+              const active = idx === curIdx;
+              return (
+                <button
+                  key={s.slideId}
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => void sendControl("SET_SLIDE", idx)}
+                  title={`${idx + 1}. ${s.title}`}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer shrink-0 ${
+                    active
+                      ? "bg-[#1677D2] border-[#60A5FA] text-white"
+                      : isQuizItem
+                        ? "bg-amber-400/20 border-amber-300/40 text-amber-200 hover:bg-amber-400/35"
+                        : "bg-white/10 border-white/15 text-slate-200 hover:bg-white/20"
+                  }`}
+                >
+                  {isQuizItem ? `⚡${idx + 1}` : idx + 1}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             {isQuiz && sess?.question_state === "IDLE" && (
               <button
